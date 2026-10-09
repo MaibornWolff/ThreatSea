@@ -202,6 +202,9 @@ catalogs:
       specifier: 4.1.12
       version: 4.1.12
 
+overrides:
+  postcss-nested@6>postcss-selector-parser: 7.1.6
+
 patchedDependencies:
   png-js@3.0.0: 7e3b0e475dd1cc143202276ca5bd101847617ce55c2f3cdb3f23e54cd59e95f9
 
