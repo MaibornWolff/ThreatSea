@@ -67,7 +67,7 @@ jobs:
             || { echo "::error::charts/threatsea/README.md is stale — run helm-docs and commit the result"; exit 1; }
 
       - name: Lint chart
-        run: helm lint charts/threatsea
+        run: helm lint charts/threatsea --values charts/threatsea/ci/default-values.yaml
 
       - name: Run chart unit tests
         run: helm unittest charts/threatsea
