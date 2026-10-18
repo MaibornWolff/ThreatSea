@@ -2,7 +2,6 @@
  * Tests that the system save hands out project-local component numbers: new components get
  * the next number, stored numbers are kept, client numbers are ignored, and numbers are never reused.
  */
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { nanoid } from "nanoid";
 import { eq } from "drizzle-orm";

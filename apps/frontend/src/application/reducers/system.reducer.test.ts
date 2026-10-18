@@ -335,12 +335,21 @@ describe("systemReducer", () => {
             expect(next.components.ids).toEqual(["c1"]);
         });
 
-        it("does not mark the system as changed or block auto-save", () => {
+        it("applies numbers without touching the auto-save block set by user edits", () => {
             const component = createSystemComponent({ id: "c1" });
-            const next = systemReducer(seedComponents(component), fulfilled([{ ...component, number: 3 }]));
+            const seeded = { ...seedComponents(component), hasChanged: true, blockAutoSave: true };
+            const next = systemReducer(seeded, fulfilled([{ ...component, number: 3 }]));
 
             expect(next.hasChanged).toBe(false);
-            expect(next.blockAutoSave).toBe(false);
+            expect(next.blockAutoSave).toBe(true);
+        });
+
+        it("keeps the component entity untouched when the numbers are already applied", () => {
+            const component = createSystemComponent({ id: "c1", number: 3 });
+            const seeded = seedComponents(component);
+            const next = systemReducer(seeded, fulfilled([{ ...component, number: 3 }]));
+
+            expect(next.components.entities["c1"]).toBe(seeded.components.entities["c1"]);
         });
     });
 });
