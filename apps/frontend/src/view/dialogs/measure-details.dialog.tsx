@@ -3,6 +3,7 @@
  *     for the measures under risk.
  */
 
+import { formatReference } from "#utils/reference.ts";
 import { Box, DialogActions, DialogTitle, Tab, Tabs, Typography } from "@mui/material";
 import type { DialogProps } from "@mui/material/Dialog";
 import { useState, type ChangeEvent, type SyntheticEvent } from "react";
@@ -254,7 +255,7 @@ const MeasureDetailsDialog = ({ project, measure, initialTab, ...props }: Measur
                                 textAlign: "right",
                             }}
                         >
-                            ID: {measureId}
+                            ID: {formatReference("measure", measure.number)}
                         </Typography>
                     )}
                     <BoxNameTextField

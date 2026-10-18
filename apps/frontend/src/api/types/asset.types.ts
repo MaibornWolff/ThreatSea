@@ -14,6 +14,7 @@ export type UpdateAssetRequest = Partial<CreateAssetRequest> & { id: number; pro
 
 export interface Asset {
     id: number;
+    number: number;
     name: string;
     description: string;
     confidentiality: number;

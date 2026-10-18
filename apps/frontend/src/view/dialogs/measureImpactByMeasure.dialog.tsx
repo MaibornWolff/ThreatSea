@@ -3,6 +3,7 @@
  *     for the measures under risk.
  */
 
+import { formatReference } from "#utils/reference.ts";
 import {
     Box,
     Checkbox,
@@ -89,6 +90,9 @@ const MeasureImpactByMeasureDialog = ({
     });
 
     const disableSelect = !!measureImpact;
+    const referencedMeasure = [...appliedMeasures, ...suggestedMeasures, ...remainingMeasures].find(
+        (measure) => measure.id === measureImpact?.measureId
+    );
     const [measureSelectOpen, setMeasureSelectOpen] = useState(false);
 
     const {
@@ -242,7 +246,7 @@ const MeasureImpactByMeasureDialog = ({
                 sx={{ display: "flex", flexDirection: "column" }}
                 onSubmit={handleSubmit(handleConfirmDialog)}
             >
-                {disableSelect && (
+                {referencedMeasure && (
                     <Typography
                         style={{
                             fontSize: "small",
@@ -250,7 +254,7 @@ const MeasureImpactByMeasureDialog = ({
                             textAlign: "right",
                         }}
                     >
-                        ID: {measureImpact.measureId}
+                        ID: {formatReference("measure", referencedMeasure.number)}
                     </Typography>
                 )}
                 <Box sx={{ display: "flex", alignItems: "center", mt: 2, mb: 1 }}>

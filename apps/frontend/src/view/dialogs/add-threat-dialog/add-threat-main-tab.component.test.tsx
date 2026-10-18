@@ -14,7 +14,7 @@ interface RenderMainTabOptions {
     allThreatMeasures?: ThreatMeasure[];
     lineOfToleranceGreen?: number;
     lineOfToleranceRed?: number;
-    threatId?: number;
+    threatNumber?: number;
     genericThreatName?: string;
     genericThreatDescription?: string;
     defaultValues?: DefaultValues<ThreatFormValues>;
@@ -25,7 +25,7 @@ const renderMainTab = ({
     allThreatMeasures = [],
     lineOfToleranceGreen = 3,
     lineOfToleranceRed = 6,
-    threatId = 42,
+    threatNumber = 42,
     genericThreatName = "Default generic threat",
     genericThreatDescription = "Default generic wording",
     defaultValues,
@@ -51,7 +51,7 @@ const renderMainTab = ({
         return (
             <AddThreatMainTab
                 active={true}
-                threatId={threatId}
+                threatNumber={threatNumber}
                 assets={assets}
                 lineOfToleranceGreen={lineOfToleranceGreen}
                 lineOfToleranceRed={lineOfToleranceRed}
@@ -71,10 +71,10 @@ const renderMainTab = ({
 };
 
 describe("AddThreatMainTab", () => {
-    it("renders the threat id", () => {
-        renderMainTab({ threatId: 99 });
+    it("renders the threat reference", () => {
+        renderMainTab({ threatNumber: 12 });
 
-        expect(screen.getByText(/ID:\s*99/)).toBeInTheDocument();
+        expect(screen.getByText("ID: T-12")).toBeInTheDocument();
     });
 
     it("renders the C/I/A protection-goal switches, the status select and the probability field", () => {

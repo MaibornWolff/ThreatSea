@@ -357,7 +357,7 @@ const AddThreatDialog = ({
                 </Tabs>
                 <AddThreatMainTab
                     active={tab === "MAIN"}
-                    threatId={threatId}
+                    threatNumber={threat.number}
                     genericThreatName={threat.genericThreatName}
                     genericThreatDescription={threat.genericThreatDescription}
                     assets={threat.assets}

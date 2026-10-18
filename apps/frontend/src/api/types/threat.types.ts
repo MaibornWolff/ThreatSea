@@ -5,6 +5,7 @@ import type { THREAT_STATUSES } from "#api/types/threat-statuses.types.ts";
 
 export interface Threat {
     id: number;
+    number: number;
     projectId: number;
     genericThreatId: number;
     pointOfAttackId: string;

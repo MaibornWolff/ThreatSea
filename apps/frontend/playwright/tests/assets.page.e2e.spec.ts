@@ -9,7 +9,7 @@ import { CONFIDENTIALITY_LEVELS } from "#utils/confidentiality.ts";
 import assetsFixture from "../fixtures/assets.json" with { type: "json" };
 import { expectReadableAddButtonFirst } from "../utils/toolbar.utils.ts";
 
-const assets: Omit<Asset, "id" | "updatedAt">[] = [];
+const assets: Omit<Asset, "id" | "number" | "updatedAt">[] = [];
 const invalidAssets: Partial<Asset>[] = [];
 let projectId: number;
 

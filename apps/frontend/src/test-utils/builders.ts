@@ -34,6 +34,7 @@ import type { Milestone } from "#utils/report-risk.ts";
 
 export const createAsset = (overrides: Partial<Asset> = {}): Asset => ({
     id: 1,
+    number: 1,
     name: "Test Asset",
     description: "",
     confidentiality: 3,
@@ -50,6 +51,7 @@ export const createAsset = (overrides: Partial<Asset> = {}): Asset => ({
 
 export const createThreat = (overrides: Partial<ExtendedThreat> = {}): ExtendedThreat => ({
     id: 1,
+    number: 1,
     projectId: 1,
     genericThreatId: 1,
     pointOfAttackId: "poa-1",
@@ -268,6 +270,7 @@ export function createAnnotation<T extends AnnotationType>(
 
 export const createMeasure = (overrides: Partial<Measure> = {}): Measure => ({
     id: 1,
+    number: 1,
     name: "Test Measure",
     description: "",
     scheduledAt: "2025-01-01",
@@ -329,6 +332,7 @@ export const createReportThreatMeasure = (overrides: Partial<ReportThreatMeasure
 
 export const createReportThreat = (overrides: Partial<ThreatReport> = {}): ThreatReport => ({
     id: 1,
+    number: 1,
     projectId: 1,
     genericThreatId: 1,
     pointOfAttackId: "poa-1",

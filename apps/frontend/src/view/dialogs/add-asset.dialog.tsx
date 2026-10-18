@@ -3,6 +3,7 @@
  *     for adding an asset.
  */
 
+import { formatReference } from "#utils/reference.ts";
 import {
     Box,
     Collapse,
@@ -182,7 +183,7 @@ const AddAssetDialog = ({ projectId, asset, userRole, onDialogClose, ...props }:
                             textAlign: "right",
                         }}
                     >
-                        ID: {asset.id}
+                        ID: {formatReference("asset", asset.number)}
                     </Typography>
                 )}
                 <NameTextField

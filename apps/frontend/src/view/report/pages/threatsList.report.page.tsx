@@ -108,7 +108,7 @@ export const ThreatsListPage = ({
                                 .map((id) => threatsById.get(id))
                                 .filter((threat): threat is ThreatReport => threat !== undefined)
                                 .map((threat, i) => (
-                                    <IndexThreatRow key={i} number={i + 1} {...threat} />
+                                    <IndexThreatRow key={i} {...threat} number={i + 1} />
                                 ))}
                         </View>
                     ))}

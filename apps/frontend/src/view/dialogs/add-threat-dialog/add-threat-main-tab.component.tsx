@@ -1,3 +1,4 @@
+import { formatReference } from "#utils/reference.ts";
 import { useState } from "react";
 import {
     Box,
@@ -32,7 +33,7 @@ import { THREAT_STATUSES } from "#api/types/threat-statuses.types.ts";
 
 interface AddThreatMainTabProps {
     active: boolean;
-    threatId: number;
+    threatNumber: number;
     assets: Asset[];
     lineOfToleranceGreen: number;
     lineOfToleranceRed: number;
@@ -46,7 +47,7 @@ interface AddThreatMainTabProps {
 
 export const AddThreatMainTab = ({
     active,
-    threatId,
+    threatNumber,
     assets,
     lineOfToleranceGreen,
     lineOfToleranceRed,
@@ -99,7 +100,7 @@ export const AddThreatMainTab = ({
                     textAlign: "right",
                 }}
             >
-                ID: {threatId}
+                ID: {formatReference("threat", threatNumber)}
             </Typography>
 
             <BoxNameTextField register={register} error={errors?.name} margin="normal" data-testid="EditThreatName" />
