@@ -609,31 +609,35 @@ it("should be a empty system", async () => {
 });
 
 it("should save a valid system", async () => {
-    const res = await request(app)
+    const response = await request(app)
         .put(`/api/projects/${projectId}/system`)
         .send(VALID_SYSTEM)
         .set("X-CSRF-TOKEN", csrfToken)
         .set("Cookie", cookies);
-    expect(res.statusCode).toEqual(200);
-    expect(res.body.image).toBe(VALID_SYSTEM.image);
-    expect(res.body.data.components).toEqual(VALID_SYSTEM.data.components);
-    expect(res.body.data.connections).toEqual(VALID_SYSTEM.data.connections);
-    expect(res.body.data.connectionPoints).toEqual(VALID_SYSTEM.data.connectionPoints);
-    expect(res.body.data.connectionPoints).toEqual(VALID_SYSTEM.data.connectionPoints);
+    expect(response.statusCode).toEqual(200);
+    expect(response.body.image).toBe(VALID_SYSTEM.image);
+    expect(response.body.data.components).toEqual(
+        VALID_SYSTEM.data.components.map((component) => ({ ...component, number: expect.any(Number) }))
+    );
+    expect(response.body.data.connections).toEqual(VALID_SYSTEM.data.connections);
+    expect(response.body.data.connectionPoints).toEqual(VALID_SYSTEM.data.connectionPoints);
+    expect(response.body.data.connectionPoints).toEqual(VALID_SYSTEM.data.connectionPoints);
 });
 
 it("should update a system", async () => {
-    const res = await request(app)
+    const response = await request(app)
         .put(`/api/projects/${projectId}/system`)
         .send(VALID_UPDATE_SYSTEM)
         .set("X-CSRF-TOKEN", csrfToken)
         .set("Cookie", cookies);
-    expect(res.statusCode).toEqual(200);
-    expect(res.body.image).toBe(VALID_UPDATE_SYSTEM.image);
-    expect(res.body.data.components).toEqual(VALID_UPDATE_SYSTEM.data.components);
-    expect(res.body.data.connections).toEqual(VALID_UPDATE_SYSTEM.data.connections);
-    expect(res.body.data.connectionPoints).toEqual(VALID_UPDATE_SYSTEM.data.connectionPoints);
-    expect(res.body.data.connectionPoints).toEqual(VALID_UPDATE_SYSTEM.data.connectionPoints);
+    expect(response.statusCode).toEqual(200);
+    expect(response.body.image).toBe(VALID_UPDATE_SYSTEM.image);
+    expect(response.body.data.components).toEqual(
+        VALID_UPDATE_SYSTEM.data.components.map((component) => ({ ...component, number: expect.any(Number) }))
+    );
+    expect(response.body.data.connections).toEqual(VALID_UPDATE_SYSTEM.data.connections);
+    expect(response.body.data.connectionPoints).toEqual(VALID_UPDATE_SYSTEM.data.connectionPoints);
+    expect(response.body.data.connectionPoints).toEqual(VALID_UPDATE_SYSTEM.data.connectionPoints);
 });
 
 it("should keep the system on its project when the body names another project", async () => {
@@ -657,7 +661,9 @@ it("should keep the system on its project when the body names another project", 
         .set("X-CSRF-TOKEN", csrfToken)
         .set("Cookie", cookies);
     expect(systemResponse.statusCode).toEqual(200);
-    expect(systemResponse.body.data.components).toEqual(VALID_SYSTEM.data.components);
+    expect(systemResponse.body.data.components).toEqual(
+        VALID_SYSTEM.data.components.map((component) => ({ ...component, number: expect.any(Number) }))
+    );
 });
 
 it("should keep the stored image when the body has no image", async () => {
@@ -674,7 +680,9 @@ it("should keep the stored image when the body has no image", async () => {
         .set("Cookie", cookies);
     expect(response.statusCode).toEqual(200);
     expect(response.body.image).toBe(VALID_SYSTEM.image);
-    expect(response.body.data.components).toEqual(VALID_UPDATE_SYSTEM.data.components);
+    expect(response.body.data.components).toEqual(
+        VALID_UPDATE_SYSTEM.data.components.map((component) => ({ ...component, number: expect.any(Number) }))
+    );
 });
 
 const systemWithComponentSymbol = (symbol: string) => ({

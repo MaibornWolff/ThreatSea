@@ -18,6 +18,7 @@ import {
     deleteGenericThreatsByPointOfAttackId,
     getGenericThreatsByProjectId,
 } from "#services/generic-threats.service.js";
+import { assignComponentNumbers } from "#services/project-references.service.js";
 import * as systemService from "#services/system.service.js";
 
 /**
@@ -28,16 +29,29 @@ import * as systemService from "#services/system.service.js";
  * @returns {Promise<System>} A promise that resolves to the updated system.
  */
 export async function updateSystem(projectId: number, updateSystemData: UpdateSystemRequest): Promise<System> {
-    const oldSystem = await systemService.findSystem(projectId);
-
-    if (!oldSystem) {
-        throw new NotFoundError("System not found");
-    }
-
     return await db.transaction(async (tx) => {
+        const oldSystem = await systemService.findSystemForUpdate(projectId, tx);
+
+        if (!oldSystem) {
+            throw new NotFoundError("System not found");
+        }
+
+        const data = await keepProjectAssetIds(projectId, updateSystemData.data, tx);
+        const components = data?.components;
         const systemUpdate = {
             ...updateSystemData,
-            data: await keepProjectAssetIds(projectId, updateSystemData.data, tx),
+            data:
+                data && components
+                    ? {
+                          ...data,
+                          components: await assignComponentNumbers(
+                              oldSystem.data?.components ?? [],
+                              components,
+                              projectId,
+                              tx
+                          ),
+                      }
+                    : data,
         };
         const updatedSystem = await systemService.updateSystem(projectId, systemUpdate, tx);
 

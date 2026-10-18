@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { TransactionType } from "#db/index.js";
 import { projects } from "#db/schema.js";
 import { NotFoundError } from "#errors/not-found.error.js";
+import { Component } from "#types/system.types.js";
 
 export type ReferenceCounter = "asset" | "threat" | "measure" | "component";
 
@@ -52,4 +53,38 @@ export async function allocateReferenceNumbers(
 
     const firstNumber = project.nextNumber - count;
     return Array.from({ length: count }, (_, offset) => firstNumber + offset);
+}
+
+/**
+ * Sets the server-owned number on every component of a system save.
+ *
+ * A component id that was already stored with a number keeps it; every other distinct id gets
+ * the next numbers of the project's component counter, in payload order. Numbers a client sends are ignored.
+ *
+ * @param {Component[]} previousComponents - The components stored before the save.
+ * @param {Component[]} nextComponents - The components of the save payload.
+ * @param {number} projectId - The id of the project.
+ * @param {TransactionType} transaction - drizzle transaction.
+ * @returns {Promise<Component[]>} The next components in the same order, each with its number.
+ */
+export async function assignComponentNumbers(
+    previousComponents: Component[],
+    nextComponents: Component[],
+    projectId: number,
+    transaction: TransactionType
+): Promise<Component[]> {
+    const numbersById = new Map<string, number>();
+    for (const component of previousComponents) {
+        if (component.number !== undefined) {
+            numbersById.set(component.id, component.number);
+        }
+    }
+
+    const newIds = [...new Set(nextComponents.map((component) => component.id))].filter(
+        (componentId) => !numbersById.has(componentId)
+    );
+    const newNumbers = await allocateReferenceNumbers(projectId, "component", newIds.length, transaction);
+    newIds.forEach((componentId, index) => numbersById.set(componentId, newNumbers[index]!));
+
+    return nextComponents.map((component) => ({ ...component, number: numbersById.get(component.id)! }));
 }
