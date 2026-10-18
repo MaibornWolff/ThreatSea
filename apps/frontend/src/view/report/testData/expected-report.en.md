@@ -136,7 +136,7 @@ Public-facing web form handling user authentication.
 
 ### <a id="asset-A-01"></a>A-01 Customer Database
 
-*ID: 1*
+*ID: A-7*
 
 | Confidentiality | Integrity | Availability |
 |---|---|---|
@@ -160,7 +160,7 @@ Required during business hours.
 
 ### <a id="asset-A-02"></a>A-02 Authentication Service
 
-*ID: 2*
+*ID: A-8*
 
 | Confidentiality | Integrity | Availability |
 |---|---|---|
@@ -189,7 +189,7 @@ Login must always be reachable.
 
 ### <a id="measure-M-01"></a>M-01 Input Validation
 
-*ID: 1*
+*ID: M-14*
 
 *2024-06-01*
 
@@ -199,7 +199,7 @@ Use parameterised queries and input sanitisation to prevent injection attacks.
 
 **Threats:**
 
-- [1 SQL Injection](#threat-T-01)
+- [T-21 SQL Injection](#threat-T-01)
 
 
 ---
@@ -224,7 +224,7 @@ Generic injection threats targeting stored data.
 
 #### <a id="threat-T-01"></a>T-01 SQL Injection
 
-*ID: 1*
+*ID: T-21*
 
 *Confidentiality, Integrity*
 
@@ -258,7 +258,7 @@ Generic threats against the authentication mechanism.
 
 #### <a id="threat-T-02"></a>T-02 Brute Force Login
 
-*ID: 2*
+*ID: T-22*
 
 *Confidentiality*
 

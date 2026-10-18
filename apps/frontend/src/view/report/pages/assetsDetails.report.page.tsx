@@ -8,6 +8,7 @@ import { Page } from "#view/report/components/page.report.component.tsx";
 import { assetCardFitsOnOnePage } from "#view/report/pages/report-card-page-fit.ts";
 import { useTranslation } from "react-i18next";
 import { Text } from "#view/report/components/text.report.component.tsx";
+import { formatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 type AssetWithReportId = Asset & { reportId: string };
@@ -27,7 +28,7 @@ interface AssetCardProps extends AssetWithReportId {
 
 interface HeaderProps {
     reportId: string;
-    id: number;
+    reference: string;
     name: string;
     language: string;
     confidentiality: number;
@@ -88,7 +89,7 @@ export const AssetsDetailsPage = ({ indexCallback, language, project, logo, date
 
 const AssetCard = ({
     name,
-    id,
+    number,
     description,
     confidentiality,
     confidentialityJustification,
@@ -129,7 +130,7 @@ const AssetCard = ({
             >
                 <Header
                     reportId={reportId}
-                    id={id}
+                    reference={formatReference("asset", number)}
                     name={name}
                     language={language}
                     confidentiality={confidentiality}
@@ -170,7 +171,7 @@ const AssetCard = ({
     );
 };
 
-const Header = ({ reportId, id, name, language, confidentiality, integrity, availability }: HeaderProps) => {
+const Header = ({ reportId, reference, name, language, confidentiality, integrity, availability }: HeaderProps) => {
     const { t } = useTranslation("report", { lng: language });
     return (
         <View
@@ -198,7 +199,7 @@ const Header = ({ reportId, id, name, language, confidentiality, integrity, avai
                         fontStyle: "italic",
                     }}
                 >
-                    ID: {id}
+                    ID: {reference}
                 </Text>
             </View>
             <View

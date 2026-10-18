@@ -72,6 +72,7 @@ function transformThreats(
                 return {
                     name: matchingAsset?.name,
                     id: matchingAsset?.id,
+                    number: matchingAsset?.number,
                     reportId: matchingAsset?.reportId,
                 };
             });
@@ -81,6 +82,7 @@ function transformThreats(
                 return {
                     ...measureImpact,
                     reportId: measure?.reportId,
+                    number: measure?.number,
                     name: measure?.name,
                     scheduledAt: measure?.scheduledAt,
                 };
@@ -136,7 +138,12 @@ function transformThreats(
 }
 
 type TransformedMeasure = Measure & {
-    threats: { id: number | undefined; reportId: string | undefined; name: string | undefined }[];
+    threats: {
+        id: number | undefined;
+        number: number | undefined;
+        reportId: string | undefined;
+        name: string | undefined;
+    }[];
 };
 
 function transformMeasures(
@@ -150,6 +157,7 @@ function transformMeasures(
             const matchingThreat = threats.find((threat) => threat.id === measureImpact.threatId);
             return {
                 id: matchingThreat?.id,
+                number: matchingThreat?.number,
                 reportId: matchingThreat?.reportId,
                 name: matchingThreat?.name,
             };
@@ -312,9 +320,13 @@ export async function getReportData(projectId: number) {
         };
     });
 
+    const measureNumbersById = new Map(measuresWithIds.map((measure) => [measure.id, measure.number]));
+    const threatNumbersById = new Map(threatsWithIds.map((threat) => [threat.id, threat.number]));
     const measureImpactsWithIds = measureImpacts.map((measureImpact) => {
         return {
             ...measureImpact,
+            measureNumber: measureNumbersById.get(measureImpact.measureId),
+            threatNumber: threatNumbersById.get(measureImpact.threatId),
             measureReportId: measureReportIdsDict.get(measureImpact.measureId),
             threatReportId: threatReportIdsDict.get(measureImpact.threatId),
         };

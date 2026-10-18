@@ -6,6 +6,7 @@ import { s1, backgroundColor, s5 } from "#view/report/report.style.ts";
 import { MATRIX_COLOR } from "#view/colors/matrix.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import type { IndexCallback, ProjectReport, ThreatReport } from "#api/types/project.types.ts";
+import { formatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 interface ThreatsListPageProps {
@@ -20,10 +21,11 @@ interface ThreatsListPageProps {
 
 interface IndexThreatRowProps {
     reportId: string;
-    id: number;
+    reference: string;
     name: string;
     componentName: string | null;
     nettoColor: MatrixColorKey;
+    /** Deprecated positional index within the generic threat group. */
     number: number;
 }
 
@@ -108,7 +110,15 @@ export const ThreatsListPage = ({
                                 .map((id) => threatsById.get(id))
                                 .filter((threat): threat is ThreatReport => threat !== undefined)
                                 .map((threat, i) => (
-                                    <IndexThreatRow key={i} {...threat} number={i + 1} />
+                                    <IndexThreatRow
+                                        key={threat.id}
+                                        reportId={threat.reportId}
+                                        reference={formatReference("threat", threat.number)}
+                                        name={threat.name}
+                                        componentName={threat.componentName}
+                                        nettoColor={threat.nettoColor}
+                                        number={i + 1}
+                                    />
                                 ))}
                         </View>
                     ))}
@@ -182,7 +192,7 @@ const IndexGenericThreatRow = ({
     );
 };
 
-const IndexThreatRow = ({ reportId, id, name, componentName, nettoColor }: IndexThreatRowProps) => {
+const IndexThreatRow = ({ reportId, reference, name, componentName, nettoColor }: IndexThreatRowProps) => {
     return (
         <Link
             src={`#threat-${reportId}`}
@@ -212,7 +222,7 @@ const IndexThreatRow = ({ reportId, id, name, componentName, nettoColor }: Index
                         width: 25,
                     }}
                 >
-                    {id}
+                    {reference}
                 </Text>
             </View>
             <View

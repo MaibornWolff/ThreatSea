@@ -26,7 +26,8 @@
             "projectId": 1,
             "reportId": "A-01",
             "createdAt": "2024-01-01T00:00:00.000Z",
-            "updatedAt": "2024-01-01T00:00:00.000Z"
+            "updatedAt": "2024-01-01T00:00:00.000Z",
+            "number": 7
         },
         {
             "id": 2,
@@ -41,7 +42,8 @@
             "projectId": 1,
             "reportId": "A-02",
             "createdAt": "2024-01-01T00:00:00.000Z",
-            "updatedAt": "2024-01-01T00:00:00.000Z"
+            "updatedAt": "2024-01-01T00:00:00.000Z",
+            "number": 8
         }
     ],
     "components": [
@@ -108,7 +110,8 @@
                 {
                     "id": 1,
                     "name": "Customer Database",
-                    "reportId": "A-01"
+                    "reportId": "A-01",
+                    "number": 7
                 }
             ],
             "measures": [
@@ -127,13 +130,15 @@
                     "name": "Input Validation",
                     "scheduledAt": "2024-06-01",
                     "createdAt": "2024-01-01T00:00:00.000Z",
-                    "updatedAt": "2024-01-01T00:00:00.000Z"
+                    "updatedAt": "2024-01-01T00:00:00.000Z",
+                    "number": 14
                 }
             ],
             "createdAt": "2024-01-01T00:00:00.000Z",
             "updatedAt": "2024-01-01T00:00:00.000Z",
             "componentReportId": "C.1",
-            "genericThreatId": 101
+            "genericThreatId": 101,
+            "number": 21
         },
         {
             "id": 2,
@@ -164,14 +169,16 @@
                 {
                     "id": 2,
                     "name": "Authentication Service",
-                    "reportId": "A-02"
+                    "reportId": "A-02",
+                    "number": 8
                 }
             ],
             "measures": [],
             "createdAt": "2024-01-01T00:00:00.000Z",
             "updatedAt": "2024-01-01T00:00:00.000Z",
             "componentReportId": "C.2",
-            "genericThreatId": 102
+            "genericThreatId": 102,
+            "number": 22
         }
     ],
     "measures": [
@@ -187,11 +194,13 @@
                 {
                     "id": 1,
                     "reportId": "T-01",
-                    "name": "SQL Injection"
+                    "name": "SQL Injection",
+                    "number": 21
                 }
             ],
             "createdAt": "2024-01-01T00:00:00.000Z",
-            "updatedAt": "2024-01-01T00:00:00.000Z"
+            "updatedAt": "2024-01-01T00:00:00.000Z",
+            "number": 14
         }
     ],
     "measureImpacts": [
@@ -209,7 +218,9 @@
             "measureReportId": "M-01",
             "threatReportId": "T-01",
             "createdAt": "2024-01-01T00:00:00.000Z",
-            "updatedAt": "2024-01-01T00:00:00.000Z"
+            "updatedAt": "2024-01-01T00:00:00.000Z",
+            "measureNumber": 14,
+            "threatNumber": 21
         }
     ],
     "threatGroups": [

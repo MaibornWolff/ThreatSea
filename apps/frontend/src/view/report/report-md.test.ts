@@ -28,6 +28,21 @@ describe("generateMarkdownReport – snapshot", () => {
 });
 
 // ---------------------------------------------------------------------------
+// References
+// ---------------------------------------------------------------------------
+
+describe("generateMarkdownReport – references", () => {
+    it("prints references instead of database ids", () => {
+        const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
+        expect(md).toContain("*ID: A-7*");
+        expect(md).toContain("*ID: M-14*");
+        expect(md).toContain("*ID: T-21*");
+        expect(md).toContain("[T-21 SQL Injection](#threat-T-01)");
+        expect(md).not.toMatch(/\*ID: \d+\*/);
+    });
+});
+
+// ---------------------------------------------------------------------------
 // Section toggling
 // ---------------------------------------------------------------------------
 

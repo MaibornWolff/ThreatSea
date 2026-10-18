@@ -7,6 +7,7 @@ import { measureCardFitsOnOnePage } from "#view/report/pages/report-card-page-fi
 import { Text } from "#view/report/components/text.report.component.tsx";
 import { backgroundColor, s1 } from "#view/report/report.style.ts";
 import type { IndexCallback, ProjectReport } from "#api/types/project.types.ts";
+import { formatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 type ReportMeasure = Omit<ProjectReport["measures"][number], "scheduledAt"> & {
@@ -85,7 +86,7 @@ export const MeasuresDetailsPage = ({
     );
 };
 
-const MeasureCard = ({ language, reportId, id, name, description, scheduledAt, threats }: MeasureCardProps) => {
+const MeasureCard = ({ language, reportId, number, name, description, scheduledAt, threats }: MeasureCardProps) => {
     const fitsOnOnePage = measureCardFitsOnOnePage({ name, description, threats });
     return (
         <View
@@ -125,7 +126,7 @@ const MeasureCard = ({ language, reportId, id, name, description, scheduledAt, t
                             fontStyle: "italic",
                         }}
                     >
-                        ID: {id}
+                        ID: {formatReference("measure", number)}
                     </Text>
                 </View>
                 <Text
@@ -208,7 +209,7 @@ const ThreatsList = ({ threats, language }: ThreatsListProps) => {
                             marginTop: s1 / 4,
                         }}
                     >
-                        {threat.id} {threat.name}
+                        {formatReference("threat", threat.number)} {threat.name}
                     </Text>
                 </Link>
             ))}

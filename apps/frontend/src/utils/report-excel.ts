@@ -1,4 +1,5 @@
 import type { ProjectReport } from "#api/types/project.types.ts";
+import { formatReference } from "#utils/reference.ts";
 import type { Tab } from "#utils/export.ts";
 
 /**
@@ -11,13 +12,16 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
 
     const finalThreats = threats
         .map((threat) => {
-            const assetIds = threat.assets.map((asset) => asset.id).join(", ");
+            const assetIds = threat.assets.map((asset) => formatReference("asset", asset.number)).join(", ");
             const assetNames = threat.assets.map((asset) => asset.name ?? "").join(", ");
             if (threat.measures.length > 0) {
-                const relevantMeasures = threat.measures.map((measure) => measure.measureId).join(", ");
+                const relevantMeasures = threat.measures
+                    .map((measure) => formatReference("measure", measure.number))
+                    .join(", ");
                 const relevantMeasureNames = threat.measures.map((measure) => measure.name ?? "").join(", ");
                 return {
                     ...threat,
+                    id: formatReference("threat", threat.number),
                     assetIds,
                     assetNames,
                     relevantMeasures,
@@ -26,6 +30,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
             } else {
                 return {
                     ...threat,
+                    id: formatReference("threat", threat.number),
                     assetIds,
                     assetNames,
                     relevantMeasures: "",
@@ -33,14 +38,15 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
                 };
             }
         })
-        .sort((a, b) => a.id - b.id);
+        .sort((a, b) => a.number - b.number);
 
     const modifiedMeasures = measures.map((measure) => {
-        const impactedThreatIds = measure.threats.map((threat) => threat.id).join(", ");
+        const impactedThreatIds = measure.threats.map((threat) => formatReference("threat", threat.number)).join(", ");
         const impactedThreatNames = measure.threats.map((threat) => threat.name ?? "").join(", ");
 
         return {
             ...measure,
+            id: formatReference("measure", measure.number),
             impactedThreatIds,
             impactedThreatNames,
             description: "description" in measure && measure.description ? measure.description : "",
@@ -50,6 +56,8 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
     const modifiedMeasureImpacts = measureImpacts.map((measureImpact) => {
         return {
             ...measureImpact,
+            measureId: formatReference("measure", measureImpact.measureNumber),
+            threatId: formatReference("threat", measureImpact.threatNumber),
             damage: measureImpact.damage === null ? "no Impact" : measureImpact.damage,
             probability: measureImpact.probability === null ? "no Impact" : measureImpact.probability,
         };
@@ -57,7 +65,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
 
     return [
         {
-            items: assets,
+            items: assets.map((asset) => ({ ...asset, id: formatReference("asset", asset.number) })),
             name: "Assets",
             header: [
                 { label: "ID", property: "id" },

@@ -294,6 +294,39 @@ describe("report risk of out-of-scope threats", () => {
         expect(outOfScopeThreat.netRisk).toEqual(0);
         expect(outOfScopeThreat.risk).toEqual(8);
     });
+
+    it("carries reference numbers on the nested rows and measure impacts", async () => {
+        await seedThreatWithAsset();
+        const [threat] = await db.select().from(threats).where(eq(threats.projectId, projectId));
+        const measure = (
+            await db
+                .insert(measures)
+                .values({ number: 101, name: "Measure 1", description: "", scheduledAt: "2025-01-01", projectId })
+                .returning()
+        ).at(0)!;
+        await db.insert(measureImpacts).values({
+            description: "",
+            setsOutOfScope: false,
+            impactsProbability: true,
+            probability: 1,
+            impactsDamage: false,
+            damage: null,
+            threatId: threat!.id,
+            measureId: measure.id,
+        });
+
+        const res = await request(app)
+            .get("/api/projects/" + projectId + "/report")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.threats[0].assets[0].number).toEqual(100);
+        expect(res.body.threats[0].measures[0].number).toEqual(101);
+        expect(res.body.measures[0].threats[0].number).toEqual(threat!.number);
+        expect(res.body.measureImpacts[0].measureNumber).toEqual(101);
+        expect(res.body.measureImpacts[0].threatNumber).toEqual(threat!.number);
+    });
 });
 
 describe("report assets of other projects", () => {

@@ -325,6 +325,7 @@ type ReportMeasure = ProjectReport["measures"][number];
 export const createReportThreatMeasure = (overrides: Partial<ReportThreatMeasure> = {}): ReportThreatMeasure => ({
     ...createMeasureImpact(),
     reportId: "M-01",
+    number: 1,
     name: "Test Measure",
     scheduledAt: "2025-01-01",
     ...overrides,

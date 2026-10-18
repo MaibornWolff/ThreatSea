@@ -9,6 +9,7 @@ import { Text } from "#view/report/components/text.report.component.tsx";
 import { MATRIX_COLOR } from "#view/colors/matrix.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import type { IndexCallback, ProjectReport, ThreatReport } from "#api/types/project.types.ts";
+import { formatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 import { getOutOfScopeReason, type OutOfScopeReason } from "#utils/report-risk.ts";
 
@@ -52,7 +53,7 @@ interface RiskInfoProps {
 interface HeaderProps {
     language: string;
     reportId: string;
-    id: number;
+    reference: string;
     name: string;
     confidentiality: boolean;
     integrity: boolean;
@@ -183,7 +184,7 @@ const GenericThreatHeader = ({ reportId, name, description, language }: GenericT
 
 const ThreatCard = ({
     reportId,
-    id,
+    number,
     name,
     description,
     confidentiality,
@@ -243,7 +244,7 @@ const ThreatCard = ({
                     <Header
                         language={language}
                         reportId={reportId}
-                        id={id}
+                        reference={formatReference("threat", number)}
                         name={name}
                         confidentiality={confidentiality}
                         integrity={integrity}
@@ -468,7 +469,7 @@ const RiskInfo = ({
     );
 };
 
-const Header = ({ language, reportId, id, name, confidentiality, integrity, availability }: HeaderProps) => {
+const Header = ({ language, reportId, reference, name, confidentiality, integrity, availability }: HeaderProps) => {
     const { t } = useTranslation("report", { lng: language });
     return (
         <View
@@ -510,7 +511,7 @@ const Header = ({ language, reportId, id, name, confidentiality, integrity, avai
                         fontStyle: "italic",
                     }}
                 >
-                    ID: {id}
+                    ID: {reference}
                 </Text>
             </View>
             <View

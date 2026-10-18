@@ -3,6 +3,7 @@ import { POINTS_OF_ATTACK } from "#api/types/points-of-attack.types.ts";
 import { ATTACKERS } from "#api/types/attackers.types.ts";
 import { POA_COLORS } from "#view/colors/pointsOfAttack.colors.ts";
 import i18next from "i18next";
+import { formatReference } from "#utils/reference.ts";
 import { getOutOfScopeReason, type Milestone, type RiskMatrix } from "#utils/report-risk.ts";
 
 // ---------------------------------------------------------------------------
@@ -502,7 +503,7 @@ function assetsSection(T: Translations, assets: AssetWithReportId[]): string {
         const id = `asset-${asset.reportId}`;
         lines.push(`### ${anchor(id)}${escapeInline(asset.reportId)} ${escapeInline(asset.name)}`);
         lines.push("");
-        lines.push(`*ID: ${escapeInline(String(asset.id))}*`);
+        lines.push(`*ID: ${formatReference("asset", asset.number)}*`);
         lines.push("");
         lines.push(`| ${T.confidentiality} | ${T.integrity} | ${T.availability} |`);
         lines.push(`|---|---|---|`);
@@ -550,7 +551,7 @@ function measuresSection(T: Translations, measures: ReportMeasure[]): string {
         const id = `measure-${rid}`;
         lines.push(`### ${anchor(id)}${rid} ${escapeInline(measure.name)}`);
         lines.push("");
-        lines.push(`*ID: ${escapeInline(String(measure.id))}*`);
+        lines.push(`*ID: ${formatReference("measure", measure.number)}*`);
         lines.push("");
 
         lines.push(`*${measure.scheduledAt}*`);
@@ -568,7 +569,7 @@ function measuresSection(T: Translations, measures: ReportMeasure[]): string {
             lines.push("");
             measure.threats.forEach((threat) => {
                 const threatRid = threat.reportId ?? String(threat.id);
-                const linkText = escapeLinkText(`${threat.id} ${threat.name ?? ""}`);
+                const linkText = escapeLinkText(`${formatReference("threat", threat.number)} ${threat.name ?? ""}`);
                 const link = `[${linkText}](#${threatAnchorId(threatRid)})`;
                 lines.push(`- ${link}`);
             });
@@ -655,7 +656,7 @@ function threatsDetailSection(
 
             lines.push(`#### ${anchor(id)}${escapeInline(threat.reportId)} ${escapeInline(threat.name)}`);
             lines.push("");
-            lines.push(`*ID: ${escapeInline(String(threat.id))}*`);
+            lines.push(`*ID: ${formatReference("threat", threat.number)}*`);
             lines.push("");
 
             if (affectedGoals) {

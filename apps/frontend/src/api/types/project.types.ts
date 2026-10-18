@@ -55,9 +55,10 @@ export interface ProjectReport {
         interfaceName: string | null;
         damage: number;
         risk: number;
-        assets: { name: string | undefined; id: number; reportId: string | undefined }[];
+        assets: { name: string | undefined; id: number; number: number | undefined; reportId: string | undefined }[];
         measures: (MeasureImpact & {
             reportId: string | undefined;
+            number: number | undefined;
             name: string | undefined;
             scheduledAt: string | undefined;
         })[];
@@ -69,9 +70,14 @@ export interface ProjectReport {
         nettoColor: MatrixColorKey;
     })[];
     measures: (Measure & {
-        threats: { id: number; reportId: string | undefined; name: string | undefined }[];
+        threats: { id: number; number: number | undefined; reportId: string | undefined; name: string | undefined }[];
     })[];
-    measureImpacts: (MeasureImpact & { measureReportId: string | undefined; threatReportId: string | undefined })[];
+    measureImpacts: (MeasureImpact & {
+        measureReportId: string | undefined;
+        threatReportId: string | undefined;
+        measureNumber: number | undefined;
+        threatNumber: number | undefined;
+    })[];
     threatGroups: ReportThreatGroup[];
 }
 
