@@ -22,6 +22,7 @@ import {
     Project,
 } from "#db/schema.js";
 import { Annotation, Component, Connection, ConnectionPoint, PointOfAttack } from "#types/system.types.js";
+import { assignComponentNumbers } from "#services/project-references.service.js";
 import { createProject } from "#services/projects.service.js";
 import { importAssets } from "#services/assets.service.js";
 import { createCustomCatalog, getCatalogsByUserId } from "#services/catalogs.service.js";
@@ -209,7 +210,10 @@ export async function importProject(request: Request<void>, response: Response, 
             const newProject = await createProject(user!.id!, projectBody, tx);
             const newProjectId = newProject.id;
 
-            const oldAssets: Asset[] = JSON.parse(stringify(body.assets) ?? "");
+            // References follow the old id order, so sort the source array itself: the id dictionary below pairs by index.
+            const oldAssets: Asset[] = (JSON.parse(stringify(body.assets) ?? "") as Asset[]).sort(
+                (first, second) => first.id - second.id
+            );
             const oldAssetsCopy: CreateAsset[] = oldAssets.map((asset) => {
                 return {
                     ...asset,
@@ -265,11 +269,20 @@ export async function importProject(request: Request<void>, response: Response, 
                 annotation.projectId = newProjectId;
             }
 
+            if (Array.isArray(body.system.data?.components)) {
+                body.system.data.components = await assignComponentNumbers(
+                    [],
+                    body.system.data.components as Component[],
+                    newProjectId,
+                    tx
+                );
+            }
+
             await createEmptySystem(newProjectId, tx);
             await updateSystem(newProjectId, body.system, tx);
             Logger.debug("log saveSystem");
 
-            for (const oldMeasure of body.measures as Measure[]) {
+            for (const oldMeasure of sortedById(body.measures as Measure[])) {
                 if (oldMeasure.catalogMeasureId != null) {
                     oldMeasure.catalogMeasureId = catalogMeasuresDict.get(oldMeasure.catalogMeasureId) ?? null;
                 }
@@ -301,7 +314,7 @@ export async function importProject(request: Request<void>, response: Response, 
             }
             Logger.debug("imported generic threats");
 
-            for (const oldThreat of body.threats as Threat[]) {
+            for (const oldThreat of sortedById(body.threats as Threat[])) {
                 oldThreat.projectId = newProjectId;
                 oldThreat.genericThreatId = genericThreatIdsDict.get(oldThreat.genericThreatId)!;
 
@@ -348,6 +361,10 @@ export async function importProject(request: Request<void>, response: Response, 
         );
         next(new BadRequestError(`Error while importing project.${logId != null ? ` (Error ID: ${logId})` : ""}`));
     }
+}
+
+function sortedById<Type extends { id: number }>(items: Type[]): Type[] {
+    return [...items].sort((first, second) => first.id - second.id);
 }
 
 /**

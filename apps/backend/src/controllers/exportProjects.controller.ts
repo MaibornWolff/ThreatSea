@@ -57,18 +57,38 @@ export async function exportProject(
 
     const measureImpacts = await getMeasureImpactsByProject(projectId);
 
+    // References are server-owned and never part of the export file.
+    const {
+        nextAssetNumber: _nextAssetNumber,
+        nextThreatNumber: _nextThreatNumber,
+        nextMeasureNumber: _nextMeasureNumber,
+        nextComponentNumber: _nextComponentNumber,
+        ...exportedProject
+    } = project;
+    const withoutNumber = <Type extends { number?: number }>({
+        number: _number,
+        ...rest
+    }: Type): Omit<Type, "number"> => rest;
+    const exportedSystem =
+        system !== null && Array.isArray(system.data?.components)
+            ? {
+                  ...system,
+                  data: { ...system.data, components: system.data.components.map(withoutNumber) },
+              }
+            : system;
+
     response.json({
         datamodelVersion: DATAMODEL_VERSION,
-        project,
-        assets,
-        system,
+        project: exportedProject,
+        assets: assets.map(withoutNumber),
+        system: exportedSystem,
         catalog,
         catalogThreats,
         catalogMeasures,
         componentTypes,
-        measures,
+        measures: measures.map(withoutNumber),
         genericThreats,
-        threats,
+        threats: threats.map(withoutNumber),
         measureImpacts,
     });
 }
