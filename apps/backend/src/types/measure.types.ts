@@ -62,6 +62,7 @@ export class CreateMeasureRequest extends UpdateMeasureRequest {
 
 export interface MeasureResponse extends CreateMeasureRequest {
     id: number;
+    number: number;
     projectId: number;
     catalogMeasureId: number | null;
     createdAt: string;

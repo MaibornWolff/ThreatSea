@@ -6,6 +6,7 @@ import { eq, inArray, and, ne } from "drizzle-orm";
 import { db, TransactionType } from "#db/index.js";
 import { Asset, assets, CreateAsset, UpdateAsset } from "#db/schema.js";
 import { ConflictError } from "#errors/conflict.error.js";
+import { allocateReferenceNumbers } from "#services/project-references.service.js";
 
 /**
  * Gets all assets of the specified project.
@@ -66,13 +67,19 @@ export async function createAsset(createAssetData: CreateAsset): Promise<Asset> 
         throw new ConflictError("Asset name is not unique");
     }
 
-    const [asset] = await db.insert(assets).values(createAssetData).returning();
+    return await db.transaction(async (transaction) => {
+        const [number] = await allocateReferenceNumbers(createAssetData.projectId, "asset", 1, transaction);
+        const [asset] = await transaction
+            .insert(assets)
+            .values({ ...createAssetData, number: number! })
+            .returning();
 
-    if (!asset) {
-        throw new Error("Failed to create asset");
-    }
+        if (!asset) {
+            throw new Error("Failed to create asset");
+        }
 
-    return asset;
+        return asset;
+    });
 }
 
 /**
@@ -87,7 +94,18 @@ export async function importAssets(
     createAssetsData: CreateAsset[],
     transaction: TransactionType | undefined = undefined
 ): Promise<Asset[]> {
-    return await (transaction ?? db).insert(assets).values(createAssetsData).returning();
+    const projectId = createAssetsData[0]?.projectId;
+    if (projectId === undefined) {
+        return [];
+    }
+
+    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+        const numbers = await allocateReferenceNumbers(projectId, "asset", createAssetsData.length, nestedTransaction);
+        return await nestedTransaction
+            .insert(assets)
+            .values(createAssetsData.map((assetData, index) => ({ ...assetData, number: numbers[index]! })))
+            .returning();
+    });
 }
 
 /**
@@ -108,7 +126,11 @@ export async function updateAsset(projectId: number, assetId: number, updateAsse
         throw new ConflictError("Asset name is not unique");
     }
 
-    const [asset] = await db.update(assets).set(updateAssetData).where(eq(assets.id, assetId)).returning();
+    const [asset] = await db
+        .update(assets)
+        .set({ ...updateAssetData, number: undefined })
+        .where(eq(assets.id, assetId))
+        .returning();
 
     if (!asset) {
         throw new Error("Failed to update asset");

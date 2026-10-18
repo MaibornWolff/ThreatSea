@@ -6,6 +6,7 @@ import { asc, eq, ne, and } from "drizzle-orm";
 import { db, TransactionType } from "#db/index.js";
 import { CreateMeasure, Measure, measures, UpdateMeasure } from "#db/schema.js";
 import { ConflictError } from "#errors/conflict.error.js";
+import { allocateReferenceNumbers } from "#services/project-references.service.js";
 
 /**
  * Gets all measures of a project.
@@ -53,13 +54,19 @@ export async function createMeasure(
         throw new ConflictError("Measure name is not unique");
     }
 
-    const [measure] = await (transaction ?? db).insert(measures).values(createMeasureData).returning();
+    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+        const [number] = await allocateReferenceNumbers(createMeasureData.projectId, "measure", 1, nestedTransaction);
+        const [measure] = await nestedTransaction
+            .insert(measures)
+            .values({ ...createMeasureData, number: number! })
+            .returning();
 
-    if (!measure) {
-        throw new Error("Failed to create measure");
-    }
+        if (!measure) {
+            throw new Error("Failed to create measure");
+        }
 
-    return measure;
+        return measure;
+    });
 }
 
 /**
@@ -88,7 +95,11 @@ export async function updateMeasure(
         throw new ConflictError("Measure name is not unique");
     }
 
-    const [measure] = await db.update(measures).set(updateMeasureData).where(eq(measures.id, measureId)).returning();
+    const [measure] = await db
+        .update(measures)
+        .set({ ...updateMeasureData, number: undefined })
+        .where(eq(measures.id, measureId))
+        .returning();
 
     if (!measure) {
         throw new Error("Failed to update measure");

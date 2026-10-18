@@ -208,6 +208,7 @@ describe("report risk of out-of-scope threats", () => {
             await db
                 .insert(assets)
                 .values({
+                    number: 100,
                     name: "Asset 1",
                     description: "",
                     confidentiality: 4,
@@ -268,7 +269,7 @@ describe("report risk of out-of-scope threats", () => {
         const measure = (
             await db
                 .insert(measures)
-                .values({ name: "Measure 1", description: "", scheduledAt: "2025-01-01", projectId })
+                .values({ number: 101, name: "Measure 1", description: "", scheduledAt: "2025-01-01", projectId })
                 .returning()
         ).at(0)!;
         await db.insert(measureImpacts).values({
@@ -296,7 +297,8 @@ describe("report risk of out-of-scope threats", () => {
 });
 
 describe("report assets of other projects", () => {
-    const assetWithRating = (name: string, rating: number, assetProjectId: number) => ({
+    const assetWithRating = (number: number, name: string, rating: number, assetProjectId: number) => ({
+        number,
         name,
         description: "",
         confidentiality: rating,
@@ -326,8 +328,8 @@ describe("report assets of other projects", () => {
         const [ownAsset, otherProjectAsset] = await db
             .insert(assets)
             .values([
-                assetWithRating("Own asset", 1, projectId),
-                assetWithRating("Other project's asset", 5, otherProjectResponse.body.id),
+                assetWithRating(102, "Own asset", 1, projectId),
+                assetWithRating(100, "Other project's asset", 5, otherProjectResponse.body.id),
             ])
             .returning();
 

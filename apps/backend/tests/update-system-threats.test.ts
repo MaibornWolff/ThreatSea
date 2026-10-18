@@ -105,7 +105,7 @@ beforeEach(async () => {
     assetId = (
         await db
             .insert(assets)
-            .values({ ...ASSET, projectId })
+            .values({ ...ASSET, number: 101, projectId })
             .returning()
     ).at(0)!.id;
 });
@@ -206,7 +206,7 @@ describe("updateSystem generic threat/threat generation", () => {
         const measure = (
             await db
                 .insert(measures)
-                .values({ name: "Firewall", description: "d", scheduledAt: "2025-01-01", projectId })
+                .values({ number: 100, name: "Firewall", description: "d", scheduledAt: "2025-01-01", projectId })
                 .returning()
         ).at(0)!;
         await db.insert(measureImpacts).values({
@@ -326,7 +326,7 @@ describe("updateSystem asset ids of points of attack", () => {
         return (
             await db
                 .insert(assets)
-                .values({ ...ASSET, projectId: otherProjectResponse.body.id })
+                .values({ ...ASSET, number: 100, projectId: otherProjectResponse.body.id })
                 .returning()
         ).at(0)!;
     };
@@ -336,7 +336,7 @@ describe("updateSystem asset ids of points of attack", () => {
         const deletedAsset = (
             await db
                 .insert(assets)
-                .values({ ...ASSET, projectId })
+                .values({ ...ASSET, number: 102, projectId })
                 .returning()
         ).at(0)!;
         await db.delete(assets).where(eq(assets.id, deletedAsset.id));

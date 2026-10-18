@@ -9,6 +9,7 @@ import { getGenericThreat } from "#services/generic-threats.service.js";
 import { getCatalogThreatById } from "#services/catalog-threats.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
+import { allocateReferenceNumbers } from "#services/project-references.service.js";
 
 /**
  * Gets all threats of a generic threat.
@@ -64,13 +65,19 @@ export async function createThreat(
     createThreatData: CreateThreat,
     transaction: TransactionType | undefined = undefined
 ): Promise<Threat> {
-    const [threat] = await (transaction ?? db).insert(threats).values(createThreatData).returning();
+    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+        const [number] = await allocateReferenceNumbers(createThreatData.projectId, "threat", 1, nestedTransaction);
+        const [threat] = await nestedTransaction
+            .insert(threats)
+            .values({ ...createThreatData, number: number! })
+            .returning();
 
-    if (!threat) {
-        throw new Error("Failed to create threat");
-    }
+        if (!threat) {
+            throw new Error("Failed to create threat");
+        }
 
-    return threat;
+        return threat;
+    });
 }
 
 /**
@@ -84,7 +91,26 @@ export async function createThreats(
     createThreatsData: CreateThreat[],
     transaction: TransactionType | undefined = undefined
 ): Promise<Threat[]> {
-    return await (transaction ?? db).insert(threats).values(createThreatsData).returning();
+    const projectId = createThreatsData[0]?.projectId;
+    if (projectId === undefined) {
+        return [];
+    }
+    if (createThreatsData.some((threatData) => threatData.projectId !== projectId)) {
+        throw new Error("All threats must belong to the same project");
+    }
+
+    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+        const numbers = await allocateReferenceNumbers(
+            projectId,
+            "threat",
+            createThreatsData.length,
+            nestedTransaction
+        );
+        return await nestedTransaction
+            .insert(threats)
+            .values(createThreatsData.map((threatData, index) => ({ ...threatData, number: numbers[index]! })))
+            .returning();
+    });
 }
 
 /** The user-editable subset of a threat; identity fields are excluded on purpose. */
@@ -153,7 +179,11 @@ export function buildThreatForGenericThreat(
  * @throws {Error} If the threat could not be updated.
  */
 export async function updateThreat(threatId: number, updateThreatData: UpdateThreat): Promise<Threat> {
-    const [threat] = await db.update(threats).set(updateThreatData).where(eq(threats.id, threatId)).returning();
+    const [threat] = await db
+        .update(threats)
+        .set({ ...updateThreatData, number: undefined })
+        .where(eq(threats.id, threatId))
+        .returning();
 
     if (!threat) {
         throw new Error("Failed to update threat");

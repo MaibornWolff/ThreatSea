@@ -138,6 +138,7 @@ export class CreateThreatRequest {
 
 export interface ThreatResponse extends UpdateThreatRequest {
     id: number;
+    number: number;
     projectId: number;
     genericThreatId: number;
     pointOfAttackId: string;

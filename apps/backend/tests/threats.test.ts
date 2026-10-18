@@ -221,6 +221,7 @@ beforeEach(async () => {
     genericThreatId = genericThreat.id;
 
     await db.insert(threats).values({
+        number: 100,
         ...VALID_THREAT_1,
         genericThreatId,
         projectId,
@@ -231,7 +232,7 @@ beforeEach(async () => {
     const asset = (
         await db
             .insert(assets)
-            .values({ ...VALID_ASSET, projectId })
+            .values({ ...VALID_ASSET, number: 101, projectId })
             .returning()
     ).at(0)!;
     assetId = asset.id;
@@ -270,7 +271,7 @@ describe("get or create threats", () => {
         const otherProjectAsset = (
             await db
                 .insert(assets)
-                .values({ ...VALID_ASSET, projectId: otherProjectResponse.body.id })
+                .values({ ...VALID_ASSET, number: 100, projectId: otherProjectResponse.body.id })
                 .returning()
         ).at(0)!;
         await setPointOfAttackAssets([assetId, otherProjectAsset.id]);
@@ -422,6 +423,7 @@ describe("get, delete or update a single threat", () => {
             await db
                 .insert(threats)
                 .values({
+                    number: 102,
                     ...VALID_THREAT_1,
                     genericThreatId,
                     projectId,

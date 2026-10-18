@@ -357,7 +357,16 @@ export async function createProject(
     transaction: TransactionType | undefined = undefined
 ): Promise<Project> {
     return await (transaction ?? db).transaction(async (t) => {
-        const [project] = await t.insert(projects).values(createProjectData).returning();
+        const [project] = await t
+            .insert(projects)
+            .values({
+                ...createProjectData,
+                nextAssetNumber: undefined,
+                nextThreatNumber: undefined,
+                nextMeasureNumber: undefined,
+                nextComponentNumber: undefined,
+            })
+            .returning();
 
         if (!project) {
             throw new Error("Failed to create project");
@@ -382,7 +391,17 @@ export async function createProject(
  * @throws {Error} If the project could not be updated.
  */
 export async function updateProject(projectId: number, updateProjectData: UpdateProject): Promise<Project> {
-    const [project] = await db.update(projects).set(updateProjectData).where(eq(projects.id, projectId)).returning();
+    const [project] = await db
+        .update(projects)
+        .set({
+            ...updateProjectData,
+            nextAssetNumber: undefined,
+            nextThreatNumber: undefined,
+            nextMeasureNumber: undefined,
+            nextComponentNumber: undefined,
+        })
+        .where(eq(projects.id, projectId))
+        .returning();
 
     if (!project) {
         throw new Error("Failed to update project");
