@@ -170,6 +170,28 @@ describe("useMatrix", () => {
         });
     });
 
+    describe("threat search", () => {
+        const searchSetup = (): SetupArgs => ({
+            threats: [createThreat({ id: 42, number: 7, name: "Spoofing", description: "" })],
+        });
+
+        it("finds a threat by its number and by its reference, but not by its database id", () => {
+            const { result } = renderUseMatrix(searchSetup());
+            const searchResultCount = (searchValue: string) => {
+                act(() => {
+                    result.current.setThreatSearchValue(searchValue);
+                });
+                return result.current.threats.length;
+            };
+
+            expect(searchResultCount("7")).toBe(1);
+            expect(searchResultCount("T-7")).toBe(1);
+            expect(searchResultCount(" t-7 ")).toBe(1);
+            expect(searchResultCount("42")).toBe(0);
+            expect(searchResultCount("T-42")).toBe(0);
+        });
+    });
+
     describe("out-of-scope status", () => {
         // A threat with a damaging asset so its gross net values are non-zero unless out of scope.
         const scopedSetup = (status: THREAT_STATUSES): SetupArgs => ({

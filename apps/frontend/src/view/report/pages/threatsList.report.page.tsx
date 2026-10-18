@@ -25,8 +25,6 @@ interface IndexThreatRowProps {
     name: string;
     componentName: string | null;
     nettoColor: MatrixColorKey;
-    /** Deprecated positional index within the generic threat group. */
-    number: number;
 }
 
 export const ThreatsListPage = ({
@@ -109,7 +107,7 @@ export const ThreatsListPage = ({
                             {group.threatIds
                                 .map((id) => threatsById.get(id))
                                 .filter((threat): threat is ThreatReport => threat !== undefined)
-                                .map((threat, i) => (
+                                .map((threat) => (
                                     <IndexThreatRow
                                         key={threat.id}
                                         reportId={threat.reportId}
@@ -117,7 +115,6 @@ export const ThreatsListPage = ({
                                         name={threat.name}
                                         componentName={threat.componentName}
                                         nettoColor={threat.nettoColor}
-                                        number={i + 1}
                                     />
                                 ))}
                         </View>
@@ -219,7 +216,7 @@ const IndexThreatRow = ({ reportId, reference, name, componentName, nettoColor }
                     size="small"
                     style={{
                         textAlign: "left",
-                        width: 25,
+                        width: 40,
                     }}
                 >
                     {reference}
