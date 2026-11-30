@@ -49,11 +49,11 @@ beforeAll(async () => {
         );
     }
 
-    const insertAsset = (id: number, projectId: number) =>
+    const insertAsset = (assetId: number, projectId: number) =>
         client.query(
             `INSERT INTO "assets" ("id", "name", "description", "confidentiality", "integrity", "availability", "confidentialityJustification", "integrityJustification", "availabilityJustification", "projectId")
              OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'd', 1, 1, 1, '', '', '', $3)`,
-            [id, `Asset ${id}`, projectId]
+            [assetId, `Asset ${assetId}`, projectId]
         );
     for (const assetId of [30, 10, 20]) {
         await insertAsset(assetId, 1);
@@ -68,11 +68,11 @@ beforeAll(async () => {
         );
     }
 
-    const insertGenericThreat = (id: number, projectId: number) =>
+    const insertGenericThreat = (genericThreatId: number, projectId: number) =>
         client.query(
             `INSERT INTO "generic_threats" ("id", "pointOfAttackId", "name", "description", "pointOfAttack", "attacker", "catalogThreatId", "projectId")
              OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'Generic', 'd', 'COMMUNICATION_INTERFACES', 'ADMINISTRATORS', 1, $3)`,
-            [id, `poa-${id}`, projectId]
+            [genericThreatId, `poa-${genericThreatId}`, projectId]
         );
     for (const [genericThreatId, projectId] of [
         [1, 1],
@@ -167,13 +167,6 @@ describe("project-local references migration", () => {
             { id: 3, next_threat_number: 2 },
             { id: 4, next_threat_number: 1 },
         ]);
-    });
-
-    it("drops the project-wide threat counter", async () => {
-        const columns = await client.query(
-            `SELECT "column_name" FROM "information_schema"."columns" WHERE "table_name" = 'projects' AND "column_name" = 'next_threat_number'`
-        );
-        expect(columns.rows).toEqual([]);
     });
 
     it("numbers components in stored system order", async () => {

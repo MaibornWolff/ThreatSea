@@ -1,7 +1,6 @@
-import "#utils/translations.ts"; // initialises i18next with all namespaces as a side effect
-import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import type { ProjectReport } from "#api/types/project.types.ts";
+import { renderWithProviders } from "#test-utils/render-with-providers.tsx";
 import { AssetsDetailsPage } from "#view/report/pages/assetsDetails.report.page.tsx";
 import { ComponentsDetailsPage } from "#view/report/pages/componentsDetails.report.page.tsx";
 import { MeasuresDetailsPage } from "#view/report/pages/measures.report.page.tsx";
@@ -15,12 +14,12 @@ const threatPageProps = { ...pageProps, logo: undefined };
 
 // The react-pdf primitives are plain element names ("VIEW", "TEXT", "LINK"), so a page renders into the DOM
 // without producing a PDF.
-const renderPage = (page: ReactElement): HTMLElement => render(page).container;
+const renderPage = (page: ReactElement): HTMLElement => renderWithProviders(page).container;
 
 const anchorIds = (page: HTMLElement): string[] =>
     [...page.querySelectorAll("[id]")]
         .map((element) => element.getAttribute("id") ?? "")
-        .filter((id) => !id.startsWith("chapter-"));
+        .filter((anchorId) => !anchorId.startsWith("chapter-"));
 
 const links = (page: HTMLElement): [string | null, string | null][] =>
     [...page.querySelectorAll("link[src]")].map((link) => [link.getAttribute("src"), link.textContent]);

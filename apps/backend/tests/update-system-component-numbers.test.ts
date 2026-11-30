@@ -159,8 +159,8 @@ describe("updateSystem component numbering", () => {
         );
     });
 
-    it.each([undefined, "", 7])("rejects a component whose id is %s", async (id) => {
-        await expect(saveComponents([makeComponent("a", { id: id as unknown as string })])).rejects.toThrow(
+    it.each([undefined, "", 7])("rejects a component whose id is %s", async (componentId) => {
+        await expect(saveComponents([makeComponent("a", { id: componentId as unknown as string })])).rejects.toThrow(
             "Every component needs a non-empty id"
         );
     });

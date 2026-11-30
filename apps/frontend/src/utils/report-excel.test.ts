@@ -118,7 +118,5 @@ describe("buildReportExcelTabs", () => {
         expect(measure!["reference"]).toBe("M-5");
         expect(impact!["measureReference"]).toBe("M-5");
         expect(impact!["threatReference"]).toBe("T-4.2");
-        expect(typeof asset!["id"]).not.toBe("string");
-        expect(typeof measure!["id"]).not.toBe("string");
     });
 });

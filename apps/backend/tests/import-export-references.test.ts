@@ -57,11 +57,11 @@ function buildBody(projectName: string): ImportBody {
     const [measure] = body.measures;
     const [threat] = body.threats;
     const [component] = body.system.data.components;
-    for (const id of [2, 3]) {
-        body.assets.push({ ...asset!, id, name: `asset ${id}` });
-        body.measures.push({ ...measure!, id, name: `measure ${id}` });
-        body.threats.push({ ...threat!, id, name: `threat ${id}` });
-        body.system.data.components.push({ ...component!, id: `component-${id}`, name: `component ${id}` });
+    for (const sourceId of [2, 3]) {
+        body.assets.push({ ...asset!, id: sourceId, name: `asset ${sourceId}` });
+        body.measures.push({ ...measure!, id: sourceId, name: `measure ${sourceId}` });
+        body.threats.push({ ...threat!, id: sourceId, name: `threat ${sourceId}` });
+        body.system.data.components.push({ ...component!, id: `component-${sourceId}`, name: `component ${sourceId}` });
     }
     asset!.name = "asset 1";
     measure!.name = "measure 1";
