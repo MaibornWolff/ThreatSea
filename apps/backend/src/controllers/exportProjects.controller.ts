@@ -13,6 +13,8 @@ import { getThreatsByProjectId } from "#services/threats.service.js";
 import { findSystem } from "#services/system.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { ProjectIdParam } from "#types/project.types.js";
+import { REFERENCE_COUNTER_FIELDS } from "#types/reference-counters.types.js";
+import { omitKeys } from "#utils/omit-keys.js";
 
 /**
  * Exports the specified project and all associated data.
@@ -58,42 +60,30 @@ export async function exportProject(
     const measureImpacts = await getMeasureImpactsByProject(projectId);
 
     // References are server-owned and never part of the export file.
-    const {
-        nextAssetNumber: _nextAssetNumber,
-        nextGenericThreatNumber: _nextGenericThreatNumber,
-        nextMeasureNumber: _nextMeasureNumber,
-        nextComponentNumber: _nextComponentNumber,
-        ...exportedProject
-    } = project;
-    const withoutThreatCounter = <Type extends { number?: number; nextThreatNumber?: number }>({
-        number: _number,
-        nextThreatNumber: _nextThreatNumber,
-        ...rest
-    }: Type): Omit<Type, "number" | "nextThreatNumber"> => rest;
-    const withoutNumber = <Type extends { number?: number }>({
-        number: _number,
-        ...rest
-    }: Type): Omit<Type, "number"> => rest;
+    const exportedProject = omitKeys(project, REFERENCE_COUNTER_FIELDS);
     const exportedSystem =
         system !== null && Array.isArray(system.data?.components)
             ? {
                   ...system,
-                  data: { ...system.data, components: system.data.components.map(withoutNumber) },
+                  data: {
+                      ...system.data,
+                      components: system.data.components.map((component) => omitKeys(component, ["number"])),
+                  },
               }
             : system;
 
     response.json({
         datamodelVersion: DATAMODEL_VERSION,
         project: exportedProject,
-        assets: assets.map(withoutNumber),
+        assets: assets.map((asset) => omitKeys(asset, ["number"])),
         system: exportedSystem,
         catalog,
         catalogThreats,
         catalogMeasures,
         componentTypes,
-        measures: measures.map(withoutNumber),
-        genericThreats: genericThreats.map(withoutThreatCounter),
-        threats: threats.map(withoutNumber),
+        measures: measures.map((measure) => omitKeys(measure, ["number"])),
+        genericThreats: genericThreats.map((genericThreat) => omitKeys(genericThreat, ["number", "nextThreatNumber"])),
+        threats: threats.map((threat) => omitKeys(threat, ["number"])),
         measureImpacts,
     });
 }

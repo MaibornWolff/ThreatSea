@@ -3,6 +3,8 @@
  */
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { db, TransactionType } from "#db/index.js";
+import { REFERENCE_COUNTER_FIELDS } from "#types/reference-counters.types.js";
+import { omitKeys } from "#utils/omit-keys.js";
 import {
     Asset,
     Threat,
@@ -328,13 +330,8 @@ export async function createProject(
     return await (transaction ?? db).transaction(async (t) => {
         const [project] = await t
             .insert(projects)
-            .values({
-                ...createProjectData,
-                nextAssetNumber: undefined,
-                nextGenericThreatNumber: undefined,
-                nextMeasureNumber: undefined,
-                nextComponentNumber: undefined,
-            })
+            // The import passes file content here; counters always start from the column default.
+            .values(omitKeys(createProjectData, REFERENCE_COUNTER_FIELDS))
             .returning();
 
         if (!project) {
@@ -360,17 +357,7 @@ export async function createProject(
  * @throws {Error} If the project could not be updated.
  */
 export async function updateProject(projectId: number, updateProjectData: UpdateProject): Promise<Project> {
-    const [project] = await db
-        .update(projects)
-        .set({
-            ...updateProjectData,
-            nextAssetNumber: undefined,
-            nextGenericThreatNumber: undefined,
-            nextMeasureNumber: undefined,
-            nextComponentNumber: undefined,
-        })
-        .where(eq(projects.id, projectId))
-        .returning();
+    const [project] = await db.update(projects).set(updateProjectData).where(eq(projects.id, projectId)).returning();
 
     if (!project) {
         throw new Error("Failed to update project");

@@ -126,11 +126,7 @@ export async function updateAsset(projectId: number, assetId: number, updateAsse
         throw new ConflictError("Asset name is not unique");
     }
 
-    const [asset] = await db
-        .update(assets)
-        .set({ ...updateAssetData, number: undefined })
-        .where(eq(assets.id, assetId))
-        .returning();
+    const [asset] = await db.update(assets).set(updateAssetData).where(eq(assets.id, assetId)).returning();
 
     if (!asset) {
         throw new Error("Failed to update asset");

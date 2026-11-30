@@ -24,14 +24,10 @@ import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 import { STANDARD_ICONS } from "#types/standard-icons.types.js";
+import type { ReferenceCounterField } from "#types/reference-counters.types.js";
 
 type DefaultFields = "id" | "createdAt" | "updatedAt";
 type ServerAssignedFields = DefaultFields | "number";
-type ReferenceCounterFields =
-    | "nextAssetNumber"
-    | "nextGenericThreatNumber"
-    | "nextMeasureNumber"
-    | "nextComponentNumber";
 
 export const LanguagesEnum = pgEnum("language", LANGUAGES);
 
@@ -275,7 +271,7 @@ export const measures = pgTable(
 );
 
 export type Project = typeof projects.$inferSelect;
-export type CreateProject = Omit<typeof projects.$inferInsert, DefaultFields | ReferenceCounterFields>;
+export type CreateProject = Omit<typeof projects.$inferInsert, DefaultFields | ReferenceCounterField>;
 export type UpdateProject = Omit<CreateProject, "catalogId"> & Partial<Pick<CreateProject, "catalogId">>;
 
 export const projects = pgTable(

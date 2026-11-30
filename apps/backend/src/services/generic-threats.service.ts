@@ -9,6 +9,7 @@ import { allocateReferenceNumbers } from "#services/project-references.service.j
 import { GenericThreatWithExtendedThreatsResponse } from "#types/generic-threat.types.js";
 import { getPointsOfAttack } from "#services/points-of-attack.service.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
+import { omitKeys } from "#utils/omit-keys.js";
 
 /**
  * Gets a specific generic threat by its id.
@@ -117,7 +118,8 @@ export async function createGenericThreat(
         );
         const [genericThreat] = await nestedTransaction
             .insert(genericThreats)
-            .values({ ...createGenericThreatData, number: number!, nextThreatNumber: undefined })
+            // The import passes file content here, so a client-sent threat counter must not reach the insert.
+            .values({ ...omitKeys(createGenericThreatData, ["nextThreatNumber"]), number: number! })
             .returning();
 
         if (!genericThreat) {
@@ -159,9 +161,8 @@ export async function createGenericThreats(
             .insert(genericThreats)
             .values(
                 createGenericThreatsData.map((genericThreatData, index) => ({
-                    ...genericThreatData,
+                    ...omitKeys(genericThreatData, ["nextThreatNumber"]),
                     number: numbers[index]!,
-                    nextThreatNumber: undefined,
                 }))
             )
             .returning();

@@ -95,11 +95,7 @@ export async function updateMeasure(
         throw new ConflictError("Measure name is not unique");
     }
 
-    const [measure] = await db
-        .update(measures)
-        .set({ ...updateMeasureData, number: undefined })
-        .where(eq(measures.id, measureId))
-        .returning();
+    const [measure] = await db.update(measures).set(updateMeasureData).where(eq(measures.id, measureId)).returning();
 
     if (!measure) {
         throw new Error("Failed to update measure");

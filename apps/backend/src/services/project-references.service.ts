@@ -8,15 +8,7 @@ import { genericThreats, projects } from "#db/schema.js";
 import { BadRequestError } from "#errors/bad-request.error.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { Component } from "#types/system.types.js";
-
-export type ReferenceCounter = "asset" | "genericThreat" | "measure" | "component";
-
-const COUNTER_COLUMNS = {
-    asset: "nextAssetNumber",
-    genericThreat: "nextGenericThreatNumber",
-    measure: "nextMeasureNumber",
-    component: "nextComponentNumber",
-} as const;
+import { REFERENCE_COUNTER_FIELD_BY_TYPE, type ReferenceCounter } from "#types/reference-counters.types.js";
 
 /**
  * Reserves consecutive reference numbers for a project.
@@ -41,10 +33,10 @@ export async function allocateReferenceNumbers(
         return [];
     }
 
-    const column = projects[COUNTER_COLUMNS[counter]];
+    const column = projects[REFERENCE_COUNTER_FIELD_BY_TYPE[counter]];
     const [project] = await transaction
         .update(projects)
-        .set({ [COUNTER_COLUMNS[counter]]: sql`${column} + ${count}` })
+        .set({ [REFERENCE_COUNTER_FIELD_BY_TYPE[counter]]: sql`${column} + ${count}` })
         .where(eq(projects.id, projectId))
         .returning({ nextNumber: column });
 
