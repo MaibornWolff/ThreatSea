@@ -5,7 +5,7 @@
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { genericThreats, GenericThreat, CreateGenericThreat } from "#db/schema.js";
-import { allocateReferenceNumbers } from "#services/project-references.service.js";
+import { allocateNumbersForRows } from "#services/project-references.service.js";
 import { GenericThreatWithExtendedThreatsResponse } from "#types/generic-threat.types.js";
 import { getPointsOfAttack } from "#services/points-of-attack.service.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
@@ -130,21 +130,12 @@ export async function createGenericThreats(
     createGenericThreatsData: CreateGenericThreat[],
     transaction: TransactionType | undefined = undefined
 ): Promise<GenericThreat[]> {
-    const projectId = createGenericThreatsData[0]?.projectId;
-    if (projectId === undefined) {
+    if (createGenericThreatsData.length === 0) {
         return [];
-    }
-    if (createGenericThreatsData.some((genericThreatData) => genericThreatData.projectId !== projectId)) {
-        throw new Error("All generic threats must belong to the same project");
     }
 
     return await runInTransaction(transaction, async (nestedTransaction) => {
-        const numbers = await allocateReferenceNumbers(
-            projectId,
-            "genericThreat",
-            createGenericThreatsData.length,
-            nestedTransaction
-        );
+        const numbers = await allocateNumbersForRows(createGenericThreatsData, "genericThreat", nestedTransaction);
         return await nestedTransaction
             .insert(genericThreats)
             .values(

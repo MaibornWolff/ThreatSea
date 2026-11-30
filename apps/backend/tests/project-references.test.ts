@@ -4,8 +4,12 @@ import { nanoid } from "nanoid";
 import { db } from "#db/index.js";
 import { catalogs, catalogThreats, genericThreats, projects, threats, usersCatalogs } from "#db/schema.js";
 import { app } from "#server.js";
-import { allocateReferenceNumbers, allocateThreatNumbers } from "#services/project-references.service.js";
-import { importAssets } from "#services/assets.service.js";
+import {
+    allocateNumbersForRows,
+    allocateReferenceNumbers,
+    allocateThreatNumbers,
+} from "#services/project-references.service.js";
+import { createAssets } from "#services/assets.service.js";
 import { createThreatForGenericThreat, createThreats } from "#services/threats.service.js";
 import { createGenericThreat as createGenericThreatRecord } from "#services/generic-threats.service.js";
 import { waitUntilBlockedBy } from "./wait-until-blocked.js";
@@ -370,15 +374,15 @@ describe("project-local reference numbers", () => {
         ).rejects.toThrow("Generic threat not found");
     });
 
-    it("rejects importing assets of different projects in one call", async () => {
+    it("rejects creating assets of different projects in one call", async () => {
         const otherProjectId = await createProject();
 
         await expect(
-            importAssets([
+            createAssets([
                 { ...VALID_ASSET, name: "A", projectId },
                 { ...VALID_ASSET, name: "B", projectId: otherProjectId },
             ])
-        ).rejects.toThrow("All assets must belong to the same project");
+        ).rejects.toThrow("All rows must belong to the same project");
     });
 
     it("ignores counters sent in project create and update bodies", async () => {
@@ -411,5 +415,33 @@ describe("project-local reference numbers", () => {
         await expect(
             db.transaction((transaction) => allocateReferenceNumbers(2_000_000_000, "asset", 1, transaction))
         ).rejects.toThrow("Project not found");
+    });
+});
+
+describe("allocateNumbersForRows", () => {
+    it("returns no numbers for no rows and leaves the counter alone", async () => {
+        const numbers = await db.transaction((transaction) => allocateNumbersForRows([], "asset", transaction));
+
+        expect(numbers).toEqual([]);
+        const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+        expect(project!.nextAssetNumber).toBe(1);
+    });
+
+    it("numbers rows of one project in order", async () => {
+        const numbers = await db.transaction((transaction) =>
+            allocateNumbersForRows([{ projectId }, { projectId }], "measure", transaction)
+        );
+
+        expect(numbers).toEqual([1, 2]);
+    });
+
+    it("rejects rows of two projects", async () => {
+        const otherProjectId = await createProject();
+
+        await expect(
+            db.transaction((transaction) =>
+                allocateNumbersForRows([{ projectId }, { projectId: otherProjectId }], "asset", transaction)
+            )
+        ).rejects.toThrow("All rows must belong to the same project");
     });
 });

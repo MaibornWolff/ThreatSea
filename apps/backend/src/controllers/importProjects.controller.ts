@@ -24,7 +24,7 @@ import {
 import { Annotation, Component, Connection, ConnectionPoint, PointOfAttack } from "#types/system.types.js";
 import { assignComponentNumbers } from "#services/project-references.service.js";
 import { createProject } from "#services/projects.service.js";
-import { importAssets } from "#services/assets.service.js";
+import { createAssets } from "#services/assets.service.js";
 import { createCustomCatalog, getCatalogsByUserId } from "#services/catalogs.service.js";
 import { getCatalogThreatsByCatalogId } from "#services/catalog-threats.service.js";
 import { getCatalogMeasuresByCatalogId } from "#services/catalog-measures.service.js";
@@ -222,7 +222,7 @@ export async function importProject(request: Request<void>, response: Response, 
                     availabilityJustification: asset.availabilityJustification ?? "",
                 };
             });
-            const newAssets = oldAssetsCopy.length > 0 ? await importAssets(oldAssetsCopy, transaction) : [];
+            const newAssets = oldAssetsCopy.length > 0 ? await createAssets(oldAssetsCopy, transaction) : [];
 
             for (let i = 0; i < newAssets.length; i++) {
                 assetsIdsDict.set(oldAssets[i]!.id, newAssets[i]!.id);

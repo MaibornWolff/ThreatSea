@@ -6,7 +6,7 @@ import { eq, inArray, and, ne } from "drizzle-orm";
 import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { Asset, assets, CreateAsset, UpdateAsset } from "#db/schema.js";
 import { ConflictError } from "#errors/conflict.error.js";
-import { allocateReferenceNumbers } from "#services/project-references.service.js";
+import { allocateNumbersForRows } from "#services/project-references.service.js";
 
 /**
  * Gets all assets of the specified project.
@@ -67,7 +67,7 @@ export async function createAsset(createAssetData: CreateAsset): Promise<Asset> 
         throw new ConflictError("Asset name is not unique");
     }
 
-    const [asset] = await importAssets([createAssetData]);
+    const [asset] = await createAssets([createAssetData]);
 
     if (!asset) {
         throw new Error("Failed to create asset");
@@ -77,28 +77,23 @@ export async function createAsset(createAssetData: CreateAsset): Promise<Asset> 
 }
 
 /**
- * Imports multiple assets.
+ * Creates multiple assets in a single insert.
  *
- * @param {CreateAsset[]} createAssetsData - Array of objects
- *     that hold the data of the imported assets.
+ * @param {CreateAsset[]} createAssetsData - The data of the assets.
  * @param {TransactionType} transaction - drizzle transaction
- * @returns {Promise<Asset[]>} A promise that resolves to the imported assets.
+ * @returns {Promise<Asset[]>} A promise that resolves to the created assets.
  * @throws {Error} If the assets do not belong to the same project.
  */
-export async function importAssets(
+export async function createAssets(
     createAssetsData: CreateAsset[],
     transaction: TransactionType | undefined = undefined
 ): Promise<Asset[]> {
-    const projectId = createAssetsData[0]?.projectId;
-    if (projectId === undefined) {
+    if (createAssetsData.length === 0) {
         return [];
-    }
-    if (createAssetsData.some((assetData) => assetData.projectId !== projectId)) {
-        throw new Error("All assets must belong to the same project");
     }
 
     return await runInTransaction(transaction, async (nestedTransaction) => {
-        const numbers = await allocateReferenceNumbers(projectId, "asset", createAssetsData.length, nestedTransaction);
+        const numbers = await allocateNumbersForRows(createAssetsData, "asset", nestedTransaction);
         return await nestedTransaction
             .insert(assets)
             .values(createAssetsData.map((assetData, index) => ({ ...assetData, number: numbers[index]! })))

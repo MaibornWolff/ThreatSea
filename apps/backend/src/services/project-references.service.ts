@@ -60,6 +60,34 @@ export async function allocateReferenceNumbers(
 }
 
 /**
+ * Reserves one number per row for rows that are created together.
+ *
+ * Rows of several projects would need one counter update each, so they are rejected here
+ * instead of being numbered against the wrong project.
+ *
+ * @param {readonly { projectId: number }[]} rows - The rows about to be inserted.
+ * @param {ReferenceCounter} counter - The kind of object the rows are.
+ * @param {TransactionType} transaction - drizzle transaction.
+ * @returns {Promise<number[]>} One number per row, in row order; empty without touching the database for no rows.
+ * @throws {Error} If the rows belong to more than one project.
+ */
+export async function allocateNumbersForRows(
+    rows: readonly { projectId: number }[],
+    counter: ReferenceCounter,
+    transaction: TransactionType
+): Promise<number[]> {
+    const projectId = rows[0]?.projectId;
+    if (projectId === undefined) {
+        return [];
+    }
+    if (rows.some((row) => row.projectId !== projectId)) {
+        throw new Error("All rows must belong to the same project");
+    }
+
+    return await allocateReferenceNumbers(projectId, counter, rows.length, transaction);
+}
+
+/**
  * Reserves consecutive threat numbers within one generic threat.
  *
  * The update takes a row lock on the generic threat, which serializes concurrent allocations
@@ -112,15 +140,15 @@ export async function assignComponentNumbers(
     projectId: number,
     transaction: TransactionType
 ): Promise<Component[]> {
-    const nextIds = new Set<string>();
+    const nextComponentIds = new Set<string>();
     for (const component of nextComponents) {
         if (typeof component.id !== "string" || component.id === "") {
             throw new BadRequestError("Every component needs a non-empty id");
         }
-        if (nextIds.has(component.id)) {
+        if (nextComponentIds.has(component.id)) {
             throw new BadRequestError(`Component id "${component.id}" is used more than once`);
         }
-        nextIds.add(component.id);
+        nextComponentIds.add(component.id);
     }
 
     const numbersById = new Map<string, number>();
@@ -130,11 +158,16 @@ export async function assignComponentNumbers(
         }
     }
 
-    const newIds = nextComponents
+    const unnumberedComponentIds = nextComponents
         .map((component) => component.id)
         .filter((componentId) => !numbersById.has(componentId));
-    const newNumbers = await allocateReferenceNumbers(projectId, "component", newIds.length, transaction);
-    newIds.forEach((componentId, index) => numbersById.set(componentId, newNumbers[index]!));
+    const newNumbers = await allocateReferenceNumbers(
+        projectId,
+        "component",
+        unnumberedComponentIds.length,
+        transaction
+    );
+    unnumberedComponentIds.forEach((componentId, index) => numbersById.set(componentId, newNumbers[index]!));
 
     return nextComponents.map((component) => ({ ...component, number: numbersById.get(component.id)! }));
 }
