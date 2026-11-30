@@ -48,7 +48,7 @@ describe("MeasureImpactByMeasureDialog — reference", () => {
         expect(screen.queryByText(/^M-\d+$/)).not.toBeInTheDocument();
     });
 
-    it("shows the reference of a measure that is not offered for this threat", () => {
+    it("shows the reference of a measure without a catalog link", () => {
         mockUseMeasures({ items: [createMeasure({ id: 90, number: 4, catalogMeasureId: null })] });
 
         renderDialog(90);
