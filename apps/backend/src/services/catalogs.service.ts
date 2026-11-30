@@ -5,7 +5,7 @@
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { createDefaultCatalogThreats, importCatalogThreats } from "#services/catalog-threats.service.js";
 import { createDefaultCatalogMeasures, importCatalogMeasures } from "#services/catalog-measures.service.js";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
 import {
     Catalog,
     catalogs,
@@ -148,17 +148,17 @@ export async function createCustomCatalog(
     userId: number,
     transaction: TransactionType | undefined = undefined
 ): Promise<Catalog> {
-    return await (transaction ?? db).transaction(async (tx) => {
-        const catalog = await createCatalogAndAssignOwner(tx, createCatalogData, userId);
+    return await runInTransaction(transaction, async (nestedTransaction) => {
+        const catalog = await createCatalogAndAssignOwner(nestedTransaction, createCatalogData, userId);
 
         await importCatalogThreats(
             createCatalogThreatsData.map((catalogThreat) => ({ ...catalogThreat, catalogId: catalog.id })),
-            tx
+            nestedTransaction
         );
 
         await importCatalogMeasures(
             createCatalogMeasuresData.map((catalogThreat) => ({ ...catalogThreat, catalogId: catalog.id })),
-            tx
+            nestedTransaction
         );
 
         return catalog;

@@ -3,7 +3,7 @@
  * of generic threats.
  */
 import { and, eq, getTableColumns } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { genericThreats, GenericThreat, CreateGenericThreat } from "#db/schema.js";
 import { allocateReferenceNumbers } from "#services/project-references.service.js";
 import { GenericThreatWithExtendedThreatsResponse } from "#types/generic-threat.types.js";
@@ -138,7 +138,7 @@ export async function createGenericThreats(
         throw new Error("All generic threats must belong to the same project");
     }
 
-    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+    return await runInTransaction(transaction, async (nestedTransaction) => {
         const numbers = await allocateReferenceNumbers(
             projectId,
             "genericThreat",

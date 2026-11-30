@@ -3,7 +3,7 @@
  * of threats.
  */
 import { and, eq, inArray } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { projects, threats, Threat, CreateThreat, UpdateThreat, CatalogThreat, GenericThreat } from "#db/schema.js";
 import { getGenericThreat } from "#services/generic-threats.service.js";
 import { getCatalogThreatById } from "#services/catalog-threats.service.js";
@@ -89,7 +89,7 @@ export async function createThreats(
         return [];
     }
 
-    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+    return await runInTransaction(transaction, async (nestedTransaction) => {
         // A project delete locks the project before its generic threats, so threat creation takes the same order.
         const projectIds = [...new Set(createThreatsData.map((threatData) => threatData.projectId))];
         await nestedTransaction

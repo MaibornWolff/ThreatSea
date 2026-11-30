@@ -3,7 +3,7 @@
  * for the assets of a project.
  */
 import { eq, inArray, and, ne } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { Asset, assets, CreateAsset, UpdateAsset } from "#db/schema.js";
 import { ConflictError } from "#errors/conflict.error.js";
 import { allocateReferenceNumbers } from "#services/project-references.service.js";
@@ -97,7 +97,7 @@ export async function importAssets(
         throw new Error("All assets must belong to the same project");
     }
 
-    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+    return await runInTransaction(transaction, async (nestedTransaction) => {
         const numbers = await allocateReferenceNumbers(projectId, "asset", createAssetsData.length, nestedTransaction);
         return await nestedTransaction
             .insert(assets)

@@ -3,7 +3,7 @@
  * of the measures.
  */
 import { asc, eq, ne, and } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { CreateMeasure, Measure, measures, UpdateMeasure } from "#db/schema.js";
 import { ConflictError } from "#errors/conflict.error.js";
 import { allocateReferenceNumbers } from "#services/project-references.service.js";
@@ -54,7 +54,7 @@ export async function createMeasure(
         throw new ConflictError("Measure name is not unique");
     }
 
-    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+    return await runInTransaction(transaction, async (nestedTransaction) => {
         const [referenceNumber] = await allocateReferenceNumbers(
             createMeasureData.projectId,
             "measure",

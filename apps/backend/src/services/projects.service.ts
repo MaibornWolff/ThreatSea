@@ -2,7 +2,7 @@
  * Module that acts as a service for the projects.
  */
 import { and, eq, getTableColumns } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { REFERENCE_COUNTER_FIELDS } from "#types/reference-counters.types.js";
 import { omitKeys } from "#utils/omit-keys.js";
 import {
@@ -328,7 +328,7 @@ export async function createProject(
     createProjectData: CreateProject,
     transaction: TransactionType | undefined = undefined
 ): Promise<Project> {
-    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+    return await runInTransaction(transaction, async (nestedTransaction) => {
         const [project] = await nestedTransaction
             .insert(projects)
             // Callers may pass objects carrying counters the type does not declare; counters must always start from the column default.
