@@ -17,8 +17,6 @@ export interface UpdateSystemRequest {
 /**
  * Validates only each placed component's `symbol`; the system route skips whitelisting, so every
  * other system property stays untouched. Without it the save path stores arbitrary symbols unchecked.
- * The list itself is required: component numbers are keyed by the stored components, so a save
- * without it would drop them.
  */
 export class ComponentDto {
     // png/jpeg data URL or legacy asset path only; null/empty skipped. See the pattern.
@@ -30,10 +28,11 @@ export class ComponentDto {
 }
 
 export class SystemDataDto {
+    @ValidateIf((_, value) => value != null)
     @IsArray({ message: FIELD_MUST_BE_ARRAY_MESSAGE("components") })
     @ValidateNested({ each: true })
     @Type(() => ComponentDto)
-    components!: ComponentDto[];
+    components?: ComponentDto[];
 }
 
 export class UpdateSystemRequestDto {

@@ -190,10 +190,12 @@ describe("updateSystem component numbering", () => {
         expect(saved.data!.components).toEqual([]);
     });
 
-    it("answers 400 when data is sent without a components array", async () => {
+    it("saves data sent without a components array", async () => {
         const response = await putSystem({ data: { connections: [] }, image: null });
 
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(200);
+        const stored = await db.query.systems.findFirst({ where: eq(systems.projectId, projectId) });
+        expect(stored!.data!.components).toEqual([]);
     });
 
     it("answers 400 when two components share an id", async () => {
