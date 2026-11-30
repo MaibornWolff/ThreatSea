@@ -286,4 +286,23 @@ describe("updateSystem component numbering", () => {
         );
         expect(genericThreatNumbers).toEqual([2]);
     });
+
+    it("waits for the project row before it locks the system row, like a project delete does", async () => {
+        let savedSystem: Promise<unknown> = Promise.resolve();
+
+        await db.transaction(async (projectLockingTransaction) => {
+            await projectLockingTransaction.select().from(projects).where(eq(projects.id, projectId)).for("update");
+            savedSystem = saveComponents([makeComponent("a")]);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+
+            const lockedSystems = await projectLockingTransaction
+                .select({ projectId: systems.projectId })
+                .from(systems)
+                .where(eq(systems.projectId, projectId))
+                .for("update", { noWait: true });
+            expect(lockedSystems).toEqual([{ projectId }]);
+        });
+
+        await expect(savedSystem).resolves.toMatchObject({ projectId });
+    });
 });
