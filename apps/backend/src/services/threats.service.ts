@@ -2,9 +2,9 @@
  * Module that defines the access and manipulation
  * of threats.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, TransactionType } from "#db/index.js";
-import { threats, Threat, CreateThreat, UpdateThreat, CatalogThreat, GenericThreat } from "#db/schema.js";
+import { projects, threats, Threat, CreateThreat, UpdateThreat, CatalogThreat, GenericThreat } from "#db/schema.js";
 import { getGenericThreat } from "#services/generic-threats.service.js";
 import { getCatalogThreatById } from "#services/catalog-threats.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
@@ -90,6 +90,15 @@ export async function createThreats(
     }
 
     return await (transaction ?? db).transaction(async (nestedTransaction) => {
+        // A project delete locks the project before its generic threats, so threat creation takes the same order.
+        const projectIds = [...new Set(createThreatsData.map((threatData) => threatData.projectId))];
+        await nestedTransaction
+            .select({ id: projects.id })
+            .from(projects)
+            .where(inArray(projects.id, projectIds))
+            .orderBy(projects.id)
+            .for("key share");
+
         const indexesByGenericThreatId = new Map<number, number[]>();
         createThreatsData.forEach((threatData, index) => {
             const indexes = indexesByGenericThreatId.get(threatData.genericThreatId) ?? [];

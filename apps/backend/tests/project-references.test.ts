@@ -2,12 +2,13 @@ import request from "supertest";
 import { desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "#db/index.js";
-import { catalogs, catalogThreats, genericThreats, threats, usersCatalogs } from "#db/schema.js";
+import { catalogs, catalogThreats, genericThreats, projects, threats, usersCatalogs } from "#db/schema.js";
 import { app } from "#server.js";
 import { allocateReferenceNumbers, allocateThreatNumbers } from "#services/project-references.service.js";
 import { importAssets } from "#services/assets.service.js";
 import { createThreatForGenericThreat, createThreats } from "#services/threats.service.js";
 import { createGenericThreat as createGenericThreatRecord } from "#services/generic-threats.service.js";
+import { waitUntilBlockedBy } from "./wait-until-blocked.js";
 import { LANGUAGES } from "#types/languages.type.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
@@ -277,6 +278,26 @@ describe("project-local reference numbers", () => {
         ]);
 
         expect(created.map((threat) => threat.number).sort()).toEqual([1, 2]);
+    });
+
+    it("waits for the project row before it locks the generic threat, like a project delete does", async () => {
+        const genericThreatId = await createGenericThreat();
+        let createdThreat: Promise<unknown> = Promise.resolve();
+
+        await db.transaction(async (projectLockingTransaction) => {
+            await projectLockingTransaction.select().from(projects).where(eq(projects.id, projectId)).for("update");
+            createdThreat = createThreatForGenericThreat(genericThreatId);
+            await waitUntilBlockedBy(projectLockingTransaction);
+
+            const lockedGenericThreats = await projectLockingTransaction
+                .select({ id: genericThreats.id })
+                .from(genericThreats)
+                .where(eq(genericThreats.id, genericThreatId))
+                .for("update", { noWait: true });
+            expect(lockedGenericThreats).toEqual([{ id: genericThreatId }]);
+        });
+
+        await expect(createdThreat).resolves.toMatchObject({ genericThreatId, number: 1 });
     });
 
     it("ignores client-sent number and nextThreatNumber on generic threat create", async () => {
