@@ -365,7 +365,8 @@ describe("updateSystem asset ids of points of attack", () => {
 });
 
 describe("updateSystem numbering of generic threats and threats", () => {
-    const numbersOf = (rows: { number: number }[]) => rows.map((row) => row.number).sort((a, b) => a - b);
+    const numbersOf = (rows: { number: number }[]) =>
+        rows.map((row) => row.number).sort((first, second) => first - second);
 
     const addCatalogThreats = async () => {
         await insertCatalogThreat(catalogId, { name: "Catalog Threat 2" });

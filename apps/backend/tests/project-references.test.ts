@@ -5,6 +5,7 @@ import { db } from "#db/index.js";
 import { catalogs, catalogThreats, genericThreats, threats, usersCatalogs } from "#db/schema.js";
 import { app } from "#server.js";
 import { allocateReferenceNumbers, allocateThreatNumbers } from "#services/project-references.service.js";
+import { importAssets } from "#services/assets.service.js";
 import { createThreatForGenericThreat, createThreats } from "#services/threats.service.js";
 import { createGenericThreat as createGenericThreatRecord } from "#services/generic-threats.service.js";
 import { LANGUAGES } from "#types/languages.type.js";
@@ -365,6 +366,17 @@ describe("project-local reference numbers", () => {
         });
 
         await expect(createThreats([row(projectId), row(projectId + 1)])).rejects.toThrow();
+    });
+
+    it("rejects importing assets of different projects in one call", async () => {
+        const otherProjectId = await createProject();
+
+        await expect(
+            importAssets([
+                { ...VALID_ASSET, name: "A", projectId },
+                { ...VALID_ASSET, name: "B", projectId: otherProjectId },
+            ])
+        ).rejects.toThrow("All assets must belong to the same project");
     });
 
     it("ignores counters sent in project create and update bodies", async () => {

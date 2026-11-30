@@ -67,19 +67,13 @@ export async function createAsset(createAssetData: CreateAsset): Promise<Asset> 
         throw new ConflictError("Asset name is not unique");
     }
 
-    return await db.transaction(async (transaction) => {
-        const [number] = await allocateReferenceNumbers(createAssetData.projectId, "asset", 1, transaction);
-        const [asset] = await transaction
-            .insert(assets)
-            .values({ ...createAssetData, number: number! })
-            .returning();
+    const [asset] = await importAssets([createAssetData]);
 
-        if (!asset) {
-            throw new Error("Failed to create asset");
-        }
+    if (!asset) {
+        throw new Error("Failed to create asset");
+    }
 
-        return asset;
-    });
+    return asset;
 }
 
 /**
@@ -89,6 +83,7 @@ export async function createAsset(createAssetData: CreateAsset): Promise<Asset> 
  *     that hold the data of the imported assets.
  * @param {TransactionType} transaction - drizzle transaction
  * @returns {Promise<Asset[]>} A promise that resolves to the imported assets.
+ * @throws {Error} If the assets do not belong to the same project.
  */
 export async function importAssets(
     createAssetsData: CreateAsset[],
@@ -97,6 +92,9 @@ export async function importAssets(
     const projectId = createAssetsData[0]?.projectId;
     if (projectId === undefined) {
         return [];
+    }
+    if (createAssetsData.some((assetData) => assetData.projectId !== projectId)) {
+        throw new Error("All assets must belong to the same project");
     }
 
     return await (transaction ?? db).transaction(async (nestedTransaction) => {

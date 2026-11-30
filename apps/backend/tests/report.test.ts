@@ -134,21 +134,21 @@ describe("report", () => {
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
 
-        const res = await request(app)
+        const response = await request(app)
             .get("/api/projects/" + projectId + "/report")
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
 
-        expect(res.statusCode).toEqual(200);
-        expect(res.body.components.map((component: { name: string }) => component.name)).toEqual([
+        expect(response.statusCode).toEqual(200);
+        expect(response.body.components.map((component: { name: string }) => component.name)).toEqual([
             "Alpha Service",
             "Zebra Service",
         ]);
-        const numbers = res.body.components.map((component: { number: number }) => component.number);
+        const numbers = response.body.components.map((component: { number: number }) => component.number);
         expect(numbers).toHaveLength(2);
         expect(numbers.every((number: unknown) => typeof number === "number")).toBe(true);
         expect(new Set(numbers).size).toBe(2);
-        expect(hasReportIdKey(res.body)).toBe(false);
+        expect(hasReportIdKey(response.body)).toBe(false);
     });
 
     it("carries the component description through into the report", async () => {
@@ -326,22 +326,26 @@ describe("report risk of out-of-scope threats", () => {
             measureId: measure.id,
         });
 
-        const res = await request(app)
+        const response = await request(app)
             .get("/api/projects/" + projectId + "/report")
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
 
-        expect(res.statusCode).toEqual(200);
-        expect(res.body.threats[0].assets[0].number).toEqual(100);
-        expect(res.body.threats[0].measures[0].number).toEqual(101);
-        expect(res.body.measures[0].threats[0].number).toEqual(threat!.number);
-        expect(res.body.measureImpacts[0].measureNumber).toEqual(101);
-        expect(res.body.measureImpacts[0].threatNumber).toEqual(threat!.number);
-        expect(res.body.measureImpacts[0].genericThreatNumber).toEqual(res.body.threats[0].genericThreatNumber);
-        expect(res.body.measures[0].threats[0].genericThreatNumber).toEqual(res.body.threats[0].genericThreatNumber);
-        expect(res.body.threatGroups[0].number).toEqual(res.body.threats[0].genericThreatNumber);
-        expect(res.body.threats[0].componentNumber).toBeNull();
-        expect(hasReportIdKey(res.body)).toBe(false);
+        expect(response.statusCode).toEqual(200);
+        expect(response.body.threats[0].assets[0].number).toEqual(100);
+        expect(response.body.threats[0].measures[0].number).toEqual(101);
+        expect(response.body.measures[0].threats[0].number).toEqual(threat!.number);
+        expect(response.body.measureImpacts[0].measureNumber).toEqual(101);
+        expect(response.body.measureImpacts[0].threatNumber).toEqual(threat!.number);
+        expect(response.body.measureImpacts[0].genericThreatNumber).toEqual(
+            response.body.threats[0].genericThreatNumber
+        );
+        expect(response.body.measures[0].threats[0].genericThreatNumber).toEqual(
+            response.body.threats[0].genericThreatNumber
+        );
+        expect(response.body.threatGroups[0].number).toEqual(response.body.threats[0].genericThreatNumber);
+        expect(response.body.threats[0].componentNumber).toBeNull();
+        expect(hasReportIdKey(response.body)).toBe(false);
     });
 
     it("keeps net-risk order with references out of numeric order", async () => {
@@ -387,22 +391,22 @@ describe("report risk of out-of-scope threats", () => {
             .set({ number: HIGH_RISK_NUMBER })
             .where(and(eq(genericThreats.projectId, projectId), eq(genericThreats.name, "High Risk Threat")));
 
-        const res = await request(app)
+        const response = await request(app)
             .get("/api/projects/" + projectId + "/report")
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
-        expect(res.statusCode).toEqual(200);
+        expect(response.statusCode).toEqual(200);
 
-        const groupNumbers = res.body.threatGroups.map((group: { number: number }) => group.number);
+        const groupNumbers = response.body.threatGroups.map((group: { number: number }) => group.number);
         expect(groupNumbers).toHaveLength(2);
-        expect(res.body.threatGroups.map((group: { name: string }) => group.name)).toEqual([
+        expect(response.body.threatGroups.map((group: { name: string }) => group.name)).toEqual([
             "High Risk Threat",
             "Low Risk Threat",
         ]);
         expect(groupNumbers).toEqual([HIGH_RISK_NUMBER, LOW_RISK_NUMBER]);
         expect(groupNumbers[0]).toBeGreaterThan(groupNumbers[1]);
-        for (const threat of res.body.threats) {
-            const group = res.body.threatGroups.find((candidate: { threatIds: number[] }) =>
+        for (const threat of response.body.threats) {
+            const group = response.body.threatGroups.find((candidate: { threatIds: number[] }) =>
                 candidate.threatIds.includes(threat.id)
             );
             expect(threat.genericThreatNumber).toEqual(group.number);

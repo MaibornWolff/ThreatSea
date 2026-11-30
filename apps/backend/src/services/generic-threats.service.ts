@@ -109,25 +109,13 @@ export async function createGenericThreat(
     createGenericThreatData: CreateGenericThreat,
     transaction: TransactionType | undefined = undefined
 ): Promise<GenericThreat> {
-    return await (transaction ?? db).transaction(async (nestedTransaction) => {
-        const [number] = await allocateReferenceNumbers(
-            createGenericThreatData.projectId,
-            "genericThreat",
-            1,
-            nestedTransaction
-        );
-        const [genericThreat] = await nestedTransaction
-            .insert(genericThreats)
-            // The import passes file content here, so a client-sent threat counter must not reach the insert.
-            .values({ ...omitKeys(createGenericThreatData, ["nextThreatNumber"]), number: number! })
-            .returning();
+    const [genericThreat] = await createGenericThreats([createGenericThreatData], transaction);
 
-        if (!genericThreat) {
-            throw new Error("Failed to create generic threat");
-        }
+    if (!genericThreat) {
+        throw new Error("Failed to create generic threat");
+    }
 
-        return genericThreat;
-    });
+    return genericThreat;
 }
 
 /**
@@ -161,6 +149,7 @@ export async function createGenericThreats(
             .insert(genericThreats)
             .values(
                 createGenericThreatsData.map((genericThreatData, index) => ({
+                    // The import passes file content here, so a client-sent threat counter must not reach the insert.
                     ...omitKeys(genericThreatData, ["nextThreatNumber"]),
                     number: numbers[index]!,
                 }))

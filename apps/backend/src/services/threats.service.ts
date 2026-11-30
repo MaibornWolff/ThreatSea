@@ -65,19 +65,13 @@ export async function createThreat(
     createThreatData: CreateThreat,
     transaction: TransactionType | undefined = undefined
 ): Promise<Threat> {
-    return await (transaction ?? db).transaction(async (nestedTransaction) => {
-        const [number] = await allocateThreatNumbers(createThreatData.genericThreatId, 1, nestedTransaction);
-        const [threat] = await nestedTransaction
-            .insert(threats)
-            .values({ ...createThreatData, number: number! })
-            .returning();
+    const [threat] = await createThreats([createThreatData], transaction);
 
-        if (!threat) {
-            throw new Error("Failed to create threat");
-        }
+    if (!threat) {
+        throw new Error("Failed to create threat");
+    }
 
-        return threat;
-    });
+    return threat;
 }
 
 /**
@@ -115,19 +109,12 @@ export async function createThreats(
             indexes.forEach((threatIndex, position) => numbersByIndex.set(threatIndex, numbers[position]!));
         }
 
-        const createdThreats = await nestedTransaction
+        return await nestedTransaction
             .insert(threats)
             .values(
                 createThreatsData.map((threatData, index) => ({ ...threatData, number: numbersByIndex.get(index)! }))
             )
             .returning();
-
-        const createdThreatsByKey = new Map(
-            createdThreats.map((threat) => [`${threat.genericThreatId}:${threat.number}`, threat])
-        );
-        return createThreatsData.map((threatData, index) =>
-            createdThreatsByKey.get(`${threatData.genericThreatId}:${numbersByIndex.get(index)}`)!
-        );
     });
 }
 

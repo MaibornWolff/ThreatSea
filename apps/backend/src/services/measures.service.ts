@@ -55,10 +55,15 @@ export async function createMeasure(
     }
 
     return await (transaction ?? db).transaction(async (nestedTransaction) => {
-        const [number] = await allocateReferenceNumbers(createMeasureData.projectId, "measure", 1, nestedTransaction);
+        const [referenceNumber] = await allocateReferenceNumbers(
+            createMeasureData.projectId,
+            "measure",
+            1,
+            nestedTransaction
+        );
         const [measure] = await nestedTransaction
             .insert(measures)
-            .values({ ...createMeasureData, number: number! })
+            .values({ ...createMeasureData, number: referenceNumber! })
             .returning();
 
         if (!measure) {

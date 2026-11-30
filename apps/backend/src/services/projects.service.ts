@@ -195,8 +195,9 @@ export async function getReportData(projectId: number) {
     // Gets the images of the parsed system.
     const { image = null } = system || {};
 
-    // Gets the components of the parsed system, sorted by name.
-    const components = (system?.data?.components ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const components = (system?.data?.components ?? [])
+        .slice()
+        .sort((first, second) => first.name.localeCompare(second.name));
 
     // Maps each point of attack to its component's number so a threat can link
     // to the component it targets.
@@ -233,11 +234,9 @@ export async function getReportData(projectId: number) {
         }))
         .map(withInterfaceComponentName);
 
-    // Get all the assets of the project, sorted by name.
-    const assets = (await getAssets(projectId)).sort((a, b) => a.name.localeCompare(b.name));
+    const assets = (await getAssets(projectId)).sort((first, second) => first.name.localeCompare(second.name));
 
-    // Fetches the planned measures, sorted by name.
-    const measures = (await getMeasures(projectId)).sort((a, b) => a.name.localeCompare(b.name));
+    const measures = (await getMeasures(projectId)).sort((first, second) => first.name.localeCompare(second.name));
 
     let measureImpacts = await getMeasureImpactsByProject(projectId);
     measureImpacts = measureImpacts.filter((measureImpact) =>

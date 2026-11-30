@@ -11,6 +11,18 @@ import { Component } from "#types/system.types.js";
 import { REFERENCE_COUNTER_FIELD_BY_TYPE, type ReferenceCounter } from "#types/reference-counters.types.js";
 
 /**
+ * Lists the numbers a counter handed out when it advanced by count to nextNumber.
+ *
+ * @param {number} nextNumber - The counter value after the update.
+ * @param {number} count - How many numbers were reserved.
+ * @returns {number[]} The reserved numbers in ascending order.
+ */
+function consecutiveNumbersBefore(nextNumber: number, count: number): number[] {
+    const firstNumber = nextNumber - count;
+    return Array.from({ length: count }, (_, offset) => firstNumber + offset);
+}
+
+/**
  * Reserves consecutive reference numbers for a project.
  *
  * The update takes a row lock on the project, which serializes concurrent allocations
@@ -44,8 +56,7 @@ export async function allocateReferenceNumbers(
         throw new NotFoundError("Project not found");
     }
 
-    const firstNumber = project.nextNumber - count;
-    return Array.from({ length: count }, (_, offset) => firstNumber + offset);
+    return consecutiveNumbersBefore(project.nextNumber, count);
 }
 
 /**
@@ -79,8 +90,7 @@ export async function allocateThreatNumbers(
         throw new NotFoundError("Generic threat not found");
     }
 
-    const firstNumber = genericThreat.nextNumber - count;
-    return Array.from({ length: count }, (_, offset) => firstNumber + offset);
+    return consecutiveNumbersBefore(genericThreat.nextNumber, count);
 }
 
 /**
