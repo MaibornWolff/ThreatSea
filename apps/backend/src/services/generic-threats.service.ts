@@ -9,6 +9,7 @@ import { allocateNumbersForRows } from "#services/project-references.service.js"
 import { GenericThreatWithExtendedThreatsResponse } from "#types/generic-threat.types.js";
 import { getPointsOfAttack } from "#services/points-of-attack.service.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
+import { GENERIC_THREAT_REFERENCE_FIELDS } from "#types/reference-counters.types.js";
 import { omitKeys } from "#utils/omit-keys.js";
 
 /**
@@ -141,7 +142,7 @@ export async function createGenericThreats(
             .values(
                 createGenericThreatsData.map((genericThreatData, index) => ({
                     // The import passes file content here, so a client-sent threat counter must not reach the insert.
-                    ...omitKeys(genericThreatData, ["nextThreatNumber"]),
+                    ...omitKeys(genericThreatData, GENERIC_THREAT_REFERENCE_FIELDS),
                     number: numbers[index]!,
                 }))
             )

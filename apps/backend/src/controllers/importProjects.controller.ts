@@ -366,11 +366,11 @@ async function generateNewCatalog(
     userId: number,
     transaction: TransactionType
 ): Promise<Catalog> {
-    const trimmedCatalog = removeAttributesFromObject(catalog, ["id", "createdAt", "updatedAt"]) as CreateCatalog;
+    const trimmedCatalog = omitKeys(catalog, ["id", "createdAt", "updatedAt"]) as CreateCatalog;
 
     const trimmedThreats: CreateCatalogThreat[] = [];
     for (const catalogThreat of catalogThreats) {
-        const trimmedThreat = removeAttributesFromObject({ ...catalogThreat }, [
+        const trimmedThreat = omitKeys(catalogThreat, [
             "id",
             "createdAt",
             "updatedAt",
@@ -381,7 +381,7 @@ async function generateNewCatalog(
 
     const trimmedMeasures: CreateCatalogMeasure[] = [];
     for (const catalogMeasure of catalogMeasures) {
-        const trimmedMeasure = removeAttributesFromObject({ ...catalogMeasure }, [
+        const trimmedMeasure = omitKeys(catalogMeasure, [
             "id",
             "createdAt",
             "updatedAt",
@@ -424,14 +424,14 @@ async function checkCatalogAlreadyExists(
             ) {
                 //All threats are the same
                 for (let u = 0; u < existingThreats.length; u++) {
-                    const trimmedExistingThreat = removeAttributesFromObject(existingThreats[u], [
+                    const trimmedExistingThreat = omitKeys(existingThreats[u]!, [
                         "id",
                         "createdAt",
                         "updatedAt",
                         "catalogId",
                     ]);
 
-                    const trimmedNewThreat = removeAttributesFromObject({ ...catalogThreats[u] }, [
+                    const trimmedNewThreat = omitKeys(catalogThreats[u]!, [
                         "id",
                         "createdAt",
                         "updatedAt",
@@ -445,14 +445,14 @@ async function checkCatalogAlreadyExists(
 
                 //All measures are the same
                 for (let k = 0; k < existingMeasures.length; k++) {
-                    const trimmedExistingMeasure = removeAttributesFromObject(existingMeasures[k], [
+                    const trimmedExistingMeasure = omitKeys(existingMeasures[k]!, [
                         "id",
                         "createdAt",
                         "updatedAt",
                         "catalogId",
                     ]);
 
-                    const trimmedNewMeasure = removeAttributesFromObject({ ...catalogMeasures[k] }, [
+                    const trimmedNewMeasure = omitKeys(catalogMeasures[k]!, [
                         "id",
                         "createdAt",
                         "updatedAt",
@@ -468,18 +468,4 @@ async function checkCatalogAlreadyExists(
         }
     }
     return -1;
-}
-
-/**
- * Removes the specified attributes from a JavaScript object.
- * @param {object} obj - The object to modify.
- * @param {string[]} attrs - An array of strings containing the names of the attributes to remove.
- * @returns {object} The modified object with the specified attributes removed. If any of the specified attributes are missing from the object, the function returns the original object unchanged.
- */
-function removeAttributesFromObject<Type>(obj: Type, attributesToRemove: string[]): Partial<Type> {
-    for (const attributeName of attributesToRemove) {
-        const attributeKey = attributeName as keyof Type;
-        delete obj[attributeKey];
-    }
-    return obj;
 }

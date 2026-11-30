@@ -13,7 +13,11 @@ import { getThreatsByProjectId } from "#services/threats.service.js";
 import { findSystem } from "#services/system.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { ProjectIdParam } from "#types/project.types.js";
-import { REFERENCE_COUNTER_FIELDS } from "#types/reference-counters.types.js";
+import {
+    GENERIC_THREAT_REFERENCE_FIELDS,
+    REFERENCE_COUNTER_FIELDS,
+    REFERENCE_NUMBER_FIELDS,
+} from "#types/reference-counters.types.js";
 import { omitKeys } from "#utils/omit-keys.js";
 
 /**
@@ -67,7 +71,9 @@ export async function exportProject(
                   ...system,
                   data: {
                       ...system.data,
-                      components: system.data.components.map((component) => omitKeys(component, ["number"])),
+                      components: system.data.components.map((component) =>
+                          omitKeys(component, REFERENCE_NUMBER_FIELDS)
+                      ),
                   },
               }
             : system;
@@ -75,15 +81,15 @@ export async function exportProject(
     response.json({
         datamodelVersion: DATAMODEL_VERSION,
         project: exportedProject,
-        assets: assets.map((asset) => omitKeys(asset, ["number"])),
+        assets: assets.map((asset) => omitKeys(asset, REFERENCE_NUMBER_FIELDS)),
         system: exportedSystem,
         catalog,
         catalogThreats,
         catalogMeasures,
         componentTypes,
-        measures: measures.map((measure) => omitKeys(measure, ["number"])),
-        genericThreats: genericThreats.map((genericThreat) => omitKeys(genericThreat, ["number", "nextThreatNumber"])),
-        threats: threats.map((threat) => omitKeys(threat, ["number"])),
+        measures: measures.map((measure) => omitKeys(measure, REFERENCE_NUMBER_FIELDS)),
+        genericThreats: genericThreats.map((genericThreat) => omitKeys(genericThreat, GENERIC_THREAT_REFERENCE_FIELDS)),
+        threats: threats.map((threat) => omitKeys(threat, REFERENCE_NUMBER_FIELDS)),
         measureImpacts,
     });
 }

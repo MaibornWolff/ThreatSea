@@ -24,10 +24,14 @@ import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 import { STANDARD_ICONS } from "#types/standard-icons.types.js";
-import type { ReferenceCounterField } from "#types/reference-counters.types.js";
+import type {
+    GENERIC_THREAT_REFERENCE_FIELDS,
+    ReferenceCounterField,
+    REFERENCE_NUMBER_FIELDS,
+} from "#types/reference-counters.types.js";
 
 type DefaultFields = "id" | "createdAt" | "updatedAt";
-type ServerAssignedFields = DefaultFields | "number";
+type ServerAssignedFields = DefaultFields | (typeof REFERENCE_NUMBER_FIELDS)[number];
 
 export const LanguagesEnum = pgEnum("language", LANGUAGES);
 
@@ -340,7 +344,7 @@ export const systems = pgTable(
 export type GenericThreat = typeof genericThreats.$inferSelect;
 export type CreateGenericThreat = Omit<
     typeof genericThreats.$inferInsert,
-    DefaultFields | "number" | "nextThreatNumber"
+    DefaultFields | (typeof GENERIC_THREAT_REFERENCE_FIELDS)[number]
 >;
 
 export const genericThreats = pgTable(
