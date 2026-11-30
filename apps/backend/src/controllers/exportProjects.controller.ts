@@ -65,6 +65,11 @@ export async function exportProject(
         nextComponentNumber: _nextComponentNumber,
         ...exportedProject
     } = project;
+    const withoutThreatCounter = <Type extends { number?: number; nextThreatNumber?: number }>({
+        number: _number,
+        nextThreatNumber: _nextThreatNumber,
+        ...rest
+    }: Type): Omit<Type, "number" | "nextThreatNumber"> => rest;
     const withoutNumber = <Type extends { number?: number }>({
         number: _number,
         ...rest
@@ -87,7 +92,7 @@ export async function exportProject(
         catalogMeasures,
         componentTypes,
         measures: measures.map(withoutNumber),
-        genericThreats,
+        genericThreats: genericThreats.map(withoutThreatCounter),
         threats: threats.map(withoutNumber),
         measureImpacts,
     });

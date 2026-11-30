@@ -8,6 +8,7 @@ import { db } from "#db/index.js";
 import { projects } from "#db/schema.js";
 import { getAssets, createAsset } from "#services/assets.service.js";
 import { getMeasures } from "#services/measures.service.js";
+import { getGenericThreatsByProjectId } from "#services/generic-threats.service.js";
 import { getThreatsByProjectId } from "#services/threats.service.js";
 import { findSystem } from "#services/system.service.js";
 import VALID_TEST_PROJECT from "./testData/testData.json" with { type: "json" };
@@ -29,18 +30,22 @@ interface ImportRow {
     id: number;
     name: string;
     number?: number;
+    pointOfAttackId?: string;
 }
 interface ImportBody {
     project: {
         name: string;
         nextAssetNumber?: number;
         nextThreatNumber?: number;
+        nextGenericThreatNumber?: number;
         nextMeasureNumber?: number;
         nextComponentNumber?: number;
     };
     assets: ImportRow[];
     measures: ImportRow[];
-    threats: ImportRow[];
+    genericThreats: (ImportRow & { nextThreatNumber?: number })[];
+    threats: (ImportRow & { genericThreatId: number })[];
+    measureImpacts: unknown[];
     system: { data: { components: (Omit<ImportRow, "id"> & { id: string })[] } };
 }
 
@@ -68,6 +73,7 @@ interface ExportedProject {
     project: Record<string, unknown>;
     assets: Record<string, unknown>[];
     measures: Record<string, unknown>[];
+    genericThreats: Record<string, unknown>[];
     threats: Record<string, unknown>[];
     system: { data: { components: Record<string, unknown>[] } };
 }
@@ -87,6 +93,22 @@ async function exportProject(projectId: number): Promise<ExportedProject> {
         .set("Cookie", cookies);
     expect(res.statusCode).toEqual(200);
     return res.body as ExportedProject;
+}
+
+/** Replaces the file's generic threats with ones of old ids 20 then 10, and gives threats 7, 3 (of 10) and 5 (of 20). */
+function useTwoGenericThreats(body: ImportBody): void {
+    const [genericThreat] = body.genericThreats;
+    const [threat] = body.threats;
+    body.genericThreats = [
+        { ...genericThreat!, id: 20, name: "generic 20" },
+        { ...genericThreat!, id: 10, name: "generic 10", pointOfAttackId: "other-point-of-attack" },
+    ];
+    body.threats = [
+        { ...threat!, id: 7, name: "threat 7", genericThreatId: 10 },
+        { ...threat!, id: 5, name: "threat 5", genericThreatId: 20 },
+        { ...threat!, id: 3, name: "threat 3", genericThreatId: 10 },
+    ];
+    body.measureImpacts = [];
 }
 
 const byNumber = <Type extends { number: number }>(items: Type[]) => [...items].sort((a, b) => a.number - b.number);
@@ -147,6 +169,60 @@ describe("legacy import numbering", () => {
         expect(extraAsset.number).toBe(4);
     });
 
+    it("numbers imported generic threats by old id", async () => {
+        const body = buildBody("references-generic-order");
+        useTwoGenericThreats(body);
+
+        const projectId = await importBody(body);
+
+        const rows = await getGenericThreatsByProjectId(projectId);
+        expect(byNumber(rows).map((row) => [row.number, row.name])).toEqual([
+            [1, "generic 10"],
+            [2, "generic 20"],
+        ]);
+    });
+
+    it("numbers imported threats per generic threat by old id", async () => {
+        const body = buildBody("references-threat-order");
+        useTwoGenericThreats(body);
+
+        const projectId = await importBody(body);
+
+        const genericThreats = await getGenericThreatsByProjectId(projectId);
+        const idByName = new Map(genericThreats.map((row) => [row.name, row.id]));
+        const threats = await getThreatsByProjectId(projectId);
+        const numbersOf = (genericThreatName: string) =>
+            byNumber(threats.filter((row) => row.genericThreatId === idByName.get(genericThreatName))).map((row) => [
+                row.number,
+                row.name,
+            ]);
+        expect(numbersOf("generic 10")).toEqual([
+            [1, "threat 3"],
+            [2, "threat 7"],
+        ]);
+        expect(numbersOf("generic 20")).toEqual([[1, "threat 5"]]);
+    });
+
+    it("ignores number and nextThreatNumber in the file", async () => {
+        const body = buildBody("references-generic-ignored");
+        useTwoGenericThreats(body);
+        for (const genericThreat of body.genericThreats) {
+            genericThreat.number = 99;
+            genericThreat.nextThreatNumber = 99;
+        }
+        body.project.nextGenericThreatNumber = 99;
+
+        const projectId = await importBody(body);
+
+        const rows = await getGenericThreatsByProjectId(projectId);
+        expect(byNumber(rows).map((row) => row.number)).toEqual([1, 2]);
+        const counters = new Map(rows.map((row) => [row.name, row.nextThreatNumber]));
+        expect(counters.get("generic 10")).toBe(3);
+        expect(counters.get("generic 20")).toBe(2);
+        const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
+        expect(project!.nextGenericThreatNumber).toBe(3);
+    });
+
     it("numbers imported components in system order", async () => {
         const body = buildBody("references-components");
         body.system.data.components.forEach((component) => (component.number = 77));
@@ -188,13 +264,22 @@ describe("export strips references", () => {
         expect(Object.keys(exported.assets[0]!).sort()).toEqual(assetKeys);
         expect(Object.keys(exported.threats[0]!)).not.toContain("number");
         expect(Object.keys(exported.measures[0]!)).not.toContain("number");
+        expect(Object.keys(exported.genericThreats[0]!).sort()).toEqual(
+            Object.keys(VALID_TEST_PROJECT.genericThreats[0] ?? {}).sort()
+        );
         expect(Object.keys(exported.threats[0]!).sort()).toEqual(
             Object.keys(VALID_TEST_PROJECT.threats[0] ?? {}).sort()
         );
         expect(Object.keys(exported.measures[0]!).sort()).toEqual(
             Object.keys(VALID_TEST_PROJECT.measures[0] ?? {}).sort()
         );
-        for (const counter of ["nextAssetNumber", "nextThreatNumber", "nextMeasureNumber", "nextComponentNumber"]) {
+        for (const counter of [
+            "nextAssetNumber",
+            "nextThreatNumber",
+            "nextGenericThreatNumber",
+            "nextMeasureNumber",
+            "nextComponentNumber",
+        ]) {
             expect(exported.project).not.toHaveProperty(counter);
         }
         expect(exported.system.data.components.length).toBe(3);

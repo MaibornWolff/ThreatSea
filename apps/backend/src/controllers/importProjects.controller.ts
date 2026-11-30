@@ -296,13 +296,15 @@ export async function importProject(request: Request<void>, response: Response, 
                 measureIdsDict.set(oldMeasureId, newMeasure!.id);
             }
 
-            for (const oldGenericThreat of body.genericThreats as GenericThreat[]) {
+            for (const oldGenericThreat of sortedById(body.genericThreats as GenericThreat[])) {
                 oldGenericThreat.projectId = newProjectId;
                 oldGenericThreat.catalogThreatId = catalogThreatsDict.get(oldGenericThreat.catalogThreatId)!;
 
                 const oldGenericThreatId = oldGenericThreat.id;
                 const trimmedGenericThreat = removeAttributesFromObject(oldGenericThreat, [
                     "id",
+                    "number",
+                    "nextThreatNumber",
                     "createdAt",
                     "updatedAt",
                 ]) as CreateGenericThreat;
