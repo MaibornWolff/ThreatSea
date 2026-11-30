@@ -5,7 +5,7 @@ import * as path from "node:path";
 
 const MIGRATION_DATABASE = "threatsea_migration_test";
 const DRIZZLE_DIRECTORY = path.resolve(import.meta.dirname, "../drizzle");
-const LAST_MIGRATION_BEFORE_REFERENCES = 10;
+const REFERENCES_MIGRATION = "0012_project-local-references";
 
 let administrationClient: Client;
 let client: Client;
@@ -26,7 +26,11 @@ beforeAll(async () => {
     const journal = JSON.parse(await fs.readFile(path.join(DRIZZLE_DIRECTORY, "meta/_journal.json"), "utf-8")) as {
         entries: { idx: number; tag: string }[];
     };
-    for (const entry of journal.entries.filter((candidate) => candidate.idx <= LAST_MIGRATION_BEFORE_REFERENCES)) {
+    const referencesEntry = journal.entries.find((entry) => entry.tag === REFERENCES_MIGRATION);
+    if (!referencesEntry) {
+        throw new Error(`${REFERENCES_MIGRATION} is missing from the migration journal`);
+    }
+    for (const entry of journal.entries.filter((candidate) => candidate.idx < referencesEntry.idx)) {
         await runMigrationFile(entry.tag);
     }
 
@@ -108,7 +112,7 @@ beforeAll(async () => {
     await insertSystem(3, { components: [] });
     await insertSystem(4, { connections: [] });
 
-    await runMigrationFile("0012_project-local-references");
+    await runMigrationFile(REFERENCES_MIGRATION);
 });
 
 afterAll(async () => {

@@ -114,6 +114,11 @@ user plus a default catalog; the global teardown drops the schema again. The dev
 `threatsea` is never touched. Since the `pre-push` hook runs these tests too, start Postgres
 before you push.
 
+`project-references-migration.test.ts` is the exception: it creates its own database
+`threatsea_migration_test` through a connection to the `postgres` maintenance database, applies
+the migration files up to the one under test against hand-inserted rows, and drops the database
+afterwards. The database user therefore needs the `CREATEDB` privilege.
+
 **Authentication is mocked.** `vitest.setup.ts` mocks `jose`'s `jwtVerify`, so by default every
 request is authenticated as the seeded user and tests don't log in.
 
