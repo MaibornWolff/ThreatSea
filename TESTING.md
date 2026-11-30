@@ -22,7 +22,7 @@
 
 ```text
                       ┌───────────────────────────────┐
-                      │  E2E (Playwright, 168 tests)  │
+                      │  E2E (Playwright, 167 tests)  │
                       │  apps/frontend/playwright/    │
                       └───────────────────────────────┘
                                   ▲
@@ -165,7 +165,7 @@ Key patterns:
 apps/frontend/playwright/
 ├── auth.setup.ts       # Per-browser login → tmp/.auth/<browser>-user.json
 ├── pages/               # 12 Page Objects (base.page.ts + one per route)
-├── tests/               # 13 spec files, 168 tests total, e.g.:
+├── tests/               # 13 spec files, 167 tests total, e.g.:
 │   ├── projects.page.e2e.spec.ts   # 7 tests
 │   ├── editor.page.e2e.spec.ts     # 35 tests (some parameterized, e.g. per icon)
 │   ├── members.page.e2e.spec.ts    # 25 tests (most run once for projects, once for catalogs)
