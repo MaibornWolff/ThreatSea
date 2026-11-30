@@ -203,7 +203,8 @@ catalogs:
       version: 4.1.12
 
 patchedDependencies:
-  png-js: 15c9d450d22f0091ff0a799b93383f4efbabb42465728c64188c898926887412
+  png-js@2.0.0: 15c9d450d22f0091ff0a799b93383f4efbabb42465728c64188c898926887412
+  png-js@3.0.0: 7e3b0e475dd1cc143202276ca5bd101847617ce55c2f3cdb3f23e54cd59e95f9
 
 importers:
 
@@ -6146,7 +6147,7 @@ snapshots:
     dependencies:
       '@react-pdf/svg': 1.1.1
       jay-peg: 1.1.2
-      png-js: 3.0.0(patch_hash=15c9d450d22f0091ff0a799b93383f4efbabb42465728c64188c898926887412)
+      png-js: 3.0.0(patch_hash=7e3b0e475dd1cc143202276ca5bd101847617ce55c2f3cdb3f23e54cd59e95f9)
 
   '@react-pdf/layout@5.2.2':
     dependencies:
@@ -8455,7 +8456,7 @@ snapshots:
       fflate: 0.8.3
       fontkit: 3.0.0
       linebreak: 2.0.0
-      png-js: 3.0.0(patch_hash=15c9d450d22f0091ff0a799b93383f4efbabb42465728c64188c898926887412)
+      png-js: 3.0.0(patch_hash=7e3b0e475dd1cc143202276ca5bd101847617ce55c2f3cdb3f23e54cd59e95f9)
 
   pg-cloudflare@1.4.1:
     optional: true
@@ -8519,7 +8520,7 @@ snapshots:
     dependencies:
       fflate: 0.8.3
 
-  png-js@3.0.0(patch_hash=15c9d450d22f0091ff0a799b93383f4efbabb42465728c64188c898926887412):
+  png-js@3.0.0(patch_hash=7e3b0e475dd1cc143202276ca5bd101847617ce55c2f3cdb3f23e54cd59e95f9):
     dependencies:
       fflate: 0.8.3
 

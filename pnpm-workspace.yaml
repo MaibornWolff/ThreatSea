@@ -21,4 +21,5 @@ trustPolicy: no-downgrade
 trustPolicyExclude:
   - "semver@6.3.1"
 patchedDependencies:
-  png-js: patches/png-js.patch
+  png-js@2.0.0: patches/png-js@2.0.0.patch
+  png-js@3.0.0: patches/png-js@3.0.0.patch

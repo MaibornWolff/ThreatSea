@@ -1,0 +1,52 @@
+diff --git a/lib/png-js.browser.cjs b/lib/png-js.browser.cjs
+index 4361f1f..d2966eb 100644
+--- a/lib/png-js.browser.cjs
++++ b/lib/png-js.browser.cjs
+@@ -2,7 +2,20 @@
+ 
+ var fflate = require('fflate');
+ 
+-const inflate = fflate.unzlib ;
++// PATCH (ThreatSea): fflate's async unzlib spawns a nested Web Worker, which
++// intermittently never responds inside a Firefox worker, hanging PNG decoding
++// (and any PDF render waiting on it) forever. unzlibSync is the same codec
++// without the worker round-trip.
++const inflate = (data, callback) => {
++  let result;
++  try {
++    result = fflate.unzlibSync(data);
++  } catch (error) {
++    callback(error);
++    return;
++  }
++  callback(null, result);
++};
+ const inflateSync = fflate.unzlibSync ;
+ 
+ // Decodes an inflated PNG data stream into raw pixel bytes. Takes plain
+diff --git a/lib/png-js.browser.js b/lib/png-js.browser.js
+index b024494..f576aa5 100644
+--- a/lib/png-js.browser.js
++++ b/lib/png-js.browser.js
+@@ -1,6 +1,19 @@
+-import { unzlib, unzlibSync } from 'fflate';
++import { unzlibSync } from 'fflate';
+ 
+-const inflate = unzlib ;
++// PATCH (ThreatSea): fflate's async unzlib spawns a nested Web Worker, which
++// intermittently never responds inside a Firefox worker, hanging PNG decoding
++// (and any PDF render waiting on it) forever. unzlibSync is the same codec
++// without the worker round-trip.
++const inflate = (data, callback) => {
++  let result;
++  try {
++    result = unzlibSync(data);
++  } catch (error) {
++    callback(error);
++    return;
++  }
++  callback(null, result);
++};
+ const inflateSync = unzlibSync ;
+ 
+ // Decodes an inflated PNG data stream into raw pixel bytes. Takes plain
