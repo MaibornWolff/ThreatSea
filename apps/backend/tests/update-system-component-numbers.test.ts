@@ -94,6 +94,13 @@ const systemWith = (components: Component[], pointsOfAttack: PointOfAttack[] = [
 
 const saveComponents = (components: Component[]) => updateSystem(projectId, { data: systemWith(components) });
 
+const putSystem = (body: object) =>
+    request(app)
+        .put(`/api/projects/${projectId}/system`)
+        .send(body)
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
+
 const numbersByName = (system: { data: SystemData | null }) =>
     Object.fromEntries(system.data!.components.map((component) => [component.name, component.number]));
 
@@ -105,60 +112,113 @@ describe("updateSystem component numbering", () => {
     });
 
     it("keeps stored numbers and numbers only the new component", async () => {
-        const a = makeComponent("a");
-        const b = makeComponent("b");
-        await saveComponents([a, b]);
+        const componentA = makeComponent("a");
+        const componentB = makeComponent("b");
+        await saveComponents([componentA, componentB]);
 
-        const saved = await saveComponents([b, makeComponent("c"), a]);
+        const saved = await saveComponents([componentB, makeComponent("c"), componentA]);
 
         expect(numbersByName(saved)).toEqual({ a: 1, b: 2, c: 3 });
         expect(saved.data!.components.map((component) => component.name)).toEqual(["b", "c", "a"]);
     });
 
     it("overwrites numbers the client sends", async () => {
-        const a = makeComponent("a");
-        await saveComponents([a]);
+        const componentA = makeComponent("a");
+        await saveComponents([componentA]);
 
-        const saved = await saveComponents([{ ...a, number: 7 }, makeComponent("b", { number: 99 })]);
+        const saved = await saveComponents([{ ...componentA, number: 7 }, makeComponent("b", { number: 99 })]);
 
         expect(numbersByName(saved)).toEqual({ a: 1, b: 2 });
     });
 
     it("never reuses a deleted component's number", async () => {
-        const a = makeComponent("a");
-        await saveComponents([a, makeComponent("b")]);
-        await saveComponents([a]);
+        const componentA = makeComponent("a");
+        await saveComponents([componentA, makeComponent("b")]);
+        await saveComponents([componentA]);
 
-        const saved = await saveComponents([a, makeComponent("c")]);
+        const saved = await saveComponents([componentA, makeComponent("c")]);
 
         expect(numbersByName(saved)).toEqual({ a: 1, c: 3 });
     });
 
     it("gives a pasted copy (new id) its own number", async () => {
-        const a = makeComponent("a");
-        await saveComponents([a]);
+        const componentA = makeComponent("a");
+        await saveComponents([componentA]);
 
-        const saved = await saveComponents([a, { ...a, id: nanoid() }]);
+        const saved = await saveComponents([componentA, { ...componentA, id: nanoid() }]);
 
         expect(saved.data!.components.map((component) => component.number)).toEqual([1, 2]);
     });
 
-    it("gives one number to a component id that appears twice in a payload", async () => {
-        const a = makeComponent("a");
+    it("rejects a payload in which a component id appears twice", async () => {
+        const component = makeComponent("a");
 
-        const saved = await saveComponents([a, a, makeComponent("b")]);
+        await expect(saveComponents([component, component])).rejects.toThrow(
+            `Component id "${component.id}" is used more than once`
+        );
+    });
 
-        expect(saved.data!.components.map((component) => component.number)).toEqual([1, 1, 2]);
+    it.each([undefined, "", 7])("rejects a component whose id is %s", async (id) => {
+        await expect(saveComponents([makeComponent("a", { id: id as unknown as string })])).rejects.toThrow(
+            "Every component needs a non-empty id"
+        );
+    });
+
+    it("gives a deleted component a new number when it comes back with the same id", async () => {
+        const component = makeComponent("a");
+        await saveComponents([component]);
+        await saveComponents([]);
+
+        const saved = await saveComponents([component]);
+
+        expect(numbersByName(saved)).toEqual({ a: 2 });
+    });
+
+    it("gives components a new number after the system was wiped with data: null", async () => {
+        const component = makeComponent("a");
+        await saveComponents([component]);
+        await updateSystem(projectId, { data: null });
+
+        const saved = await saveComponents([component]);
+
+        expect(numbersByName(saved)).toEqual({ a: 2 });
+    });
+
+    it("saves an empty component list on a system that has no data yet", async () => {
+        const saved = await saveComponents([]);
+
+        expect(saved.data!.components).toEqual([]);
+    });
+
+    it("answers 400 when data is sent without a components array", async () => {
+        const response = await putSystem({ data: { connections: [] }, image: null });
+
+        expect(response.status).toBe(400);
+    });
+
+    it("answers 400 when two components share an id", async () => {
+        const component = makeComponent("a");
+
+        const response = await putSystem({ data: systemWith([component, component]), image: null });
+
+        expect(response.status).toBe(400);
+        expect(JSON.stringify(response.body)).toContain(component.id);
+    });
+
+    it("answers 200 for data: null", async () => {
+        const response = await putSystem({ data: null, image: null });
+
+        expect(response.status).toBe(200);
     });
 
     it("numbers a component once when two saves with it run concurrently", async () => {
-        const a = makeComponent("a");
+        const componentA = makeComponent("a");
 
-        await Promise.all([saveComponents([a]), saveComponents([a])]);
+        await Promise.all([saveComponents([componentA]), saveComponents([componentA])]);
 
         const stored = await db.query.systems.findFirst({ where: eq(systems.projectId, projectId) });
         expect(stored!.data!.components.map((component) => component.number)).toEqual([1]);
-        const saved = await saveComponents([a, makeComponent("b")]);
+        const saved = await saveComponents([componentA, makeComponent("b")]);
         expect(numbersByName(saved)).toEqual({ a: 1, b: 2 });
     });
 

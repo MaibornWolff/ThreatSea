@@ -17,12 +17,12 @@ let cookies: string[];
 let csrfToken: string;
 
 beforeAll(async () => {
-    const csrfRes = await request(app).get("/api/csrf-token");
-    csrfToken = csrfRes.body.token;
-    const setCookieHeader = csrfRes.headers["set-cookie"];
+    const csrfResponse = await request(app).get("/api/csrf-token");
+    csrfToken = csrfResponse.body.token;
+    const setCookieHeader = csrfResponse.headers["set-cookie"];
     cookies = setCookieHeader !== undefined ? [setCookieHeader] : [];
     cookies = [...cookies, "accessToken=fakeaccessToken"];
-    expect(csrfRes.status).toBe(200);
+    expect(csrfResponse.status).toBe(200);
 });
 
 // Loose view of the import file: tests reshape it freely, so typing it strictly adds nothing.
@@ -79,20 +79,24 @@ interface ExportedProject {
 }
 
 async function importBody(body: ImportBody): Promise<number> {
-    const res = await request(app).post("/api/import").send(body).set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
-    expect(res.statusCode).toEqual(204);
+    const response = await request(app)
+        .post("/api/import")
+        .send(body)
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
+    expect(response.statusCode).toEqual(204);
     const project = await db.query.projects.findFirst({ where: eq(projects.name, body.project.name) });
     expect(project).toBeTruthy();
     return project!.id;
 }
 
 async function exportProject(projectId: number): Promise<ExportedProject> {
-    const res = await request(app)
+    const response = await request(app)
         .get("/api/export/" + projectId)
         .set("X-CSRF-TOKEN", csrfToken)
         .set("Cookie", cookies);
-    expect(res.statusCode).toEqual(200);
-    return res.body as ExportedProject;
+    expect(response.statusCode).toEqual(200);
+    return response.body as ExportedProject;
 }
 
 /** Replaces the file's generic threats with ones of old ids 20 then 10, and gives threats 7, 3 (of 10) and 5 (of 20). */
@@ -111,7 +115,8 @@ function useTwoGenericThreats(body: ImportBody): void {
     body.measureImpacts = [];
 }
 
-const byNumber = <Type extends { number: number }>(items: Type[]) => [...items].sort((a, b) => a.number - b.number);
+const byNumber = <Type extends { number: number }>(items: Type[]) =>
+    [...items].sort((first, second) => first.number - second.number);
 
 describe("legacy import numbering", () => {
     it("numbers imported assets, measures and threats in order of their old ids", async () => {
@@ -238,6 +243,23 @@ describe("legacy import numbering", () => {
         ]);
         const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
         expect(project!.nextComponentNumber).toBe(4);
+    });
+});
+
+describe("import with unsafe component ids", () => {
+    it("rejects an import whose system has two components with the same id", async () => {
+        const body = buildBody("references-duplicate-component");
+        body.system.data.components.push({ ...body.system.data.components[0]! });
+
+        const response = await request(app)
+            .post("/api/import")
+            .send(body)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(response.statusCode).toEqual(400);
+        // Counting all projects would race with other test files; the unique name pins this import.
+        expect(await db.query.projects.findFirst({ where: eq(projects.name, body.project.name) })).toBeUndefined();
     });
 });
 

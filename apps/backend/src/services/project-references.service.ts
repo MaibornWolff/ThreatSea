@@ -5,6 +5,7 @@
 import { eq, sql } from "drizzle-orm";
 import { TransactionType } from "#db/index.js";
 import { genericThreats, projects } from "#db/schema.js";
+import { BadRequestError } from "#errors/bad-request.error.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { Component } from "#types/system.types.js";
 
@@ -93,7 +94,7 @@ export async function allocateThreatNumbers(
 /**
  * Sets the server-owned number on every component of a system save.
  *
- * A component id that was already stored with a number keeps it; every other distinct id gets
+ * A component id that was already stored with a number keeps it; every other id gets
  * the next numbers of the project's component counter, in payload order. Numbers a client sends are ignored.
  *
  * @param {Component[]} previousComponents - The components stored before the save.
@@ -101,6 +102,7 @@ export async function allocateThreatNumbers(
  * @param {number} projectId - The id of the project.
  * @param {TransactionType} transaction - drizzle transaction.
  * @returns {Promise<Component[]>} The next components in the same order, each with its number.
+ * @throws {BadRequestError} If a component has no id or an id occurs more than once.
  */
 export async function assignComponentNumbers(
     previousComponents: Component[],
@@ -108,6 +110,17 @@ export async function assignComponentNumbers(
     projectId: number,
     transaction: TransactionType
 ): Promise<Component[]> {
+    const nextIds = new Set<string>();
+    for (const component of nextComponents) {
+        if (typeof component.id !== "string" || component.id === "") {
+            throw new BadRequestError("Every component needs a non-empty id");
+        }
+        if (nextIds.has(component.id)) {
+            throw new BadRequestError(`Component id "${component.id}" is used more than once`);
+        }
+        nextIds.add(component.id);
+    }
+
     const numbersById = new Map<string, number>();
     for (const component of previousComponents) {
         if (component.number !== undefined) {
@@ -115,9 +128,9 @@ export async function assignComponentNumbers(
         }
     }
 
-    const newIds = [...new Set(nextComponents.map((component) => component.id))].filter(
-        (componentId) => !numbersById.has(componentId)
-    );
+    const newIds = nextComponents
+        .map((component) => component.id)
+        .filter((componentId) => !numbersById.has(componentId));
     const newNumbers = await allocateReferenceNumbers(projectId, "component", newIds.length, transaction);
     newIds.forEach((componentId, index) => numbersById.set(componentId, newNumbers[index]!));
 

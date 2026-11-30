@@ -29,49 +29,47 @@ import * as systemService from "#services/system.service.js";
  * @returns {Promise<System>} A promise that resolves to the updated system.
  */
 export async function updateSystem(projectId: number, updateSystemData: UpdateSystemRequest): Promise<System> {
-    return await db.transaction(async (tx) => {
-        const oldSystem = await systemService.findSystemForUpdate(projectId, tx);
+    return await db.transaction(async (transaction) => {
+        const oldSystem = await systemService.findSystemForUpdate(projectId, transaction);
 
         if (!oldSystem) {
             throw new NotFoundError("System not found");
         }
 
-        const data = await keepProjectAssetIds(projectId, updateSystemData.data, tx);
-        const components = data?.components;
+        const data = await keepProjectAssetIds(projectId, updateSystemData.data, transaction);
         const systemUpdate = {
             ...updateSystemData,
-            data:
-                data && components
-                    ? {
-                          ...data,
-                          components: await assignComponentNumbers(
-                              oldSystem.data?.components ?? [],
-                              components,
-                              projectId,
-                              tx
-                          ),
-                      }
-                    : data,
+            data: data
+                ? {
+                      ...data,
+                      components: await assignComponentNumbers(
+                          oldSystem.data?.components ?? [],
+                          data.components ?? [],
+                          projectId,
+                          transaction
+                      ),
+                  }
+                : data,
         };
-        const updatedSystem = await systemService.updateSystem(projectId, systemUpdate, tx);
+        const updatedSystem = await systemService.updateSystem(projectId, systemUpdate, transaction);
 
-        await deleteThreatsByPointsOfAttack(getDeletedPointsOfAttack(oldSystem, updatedSystem), projectId, tx);
+        await deleteThreatsByPointsOfAttack(getDeletedPointsOfAttack(oldSystem, updatedSystem), projectId, transaction);
 
-        const catalogThreats = await getCatalogThreatsByProjectId(projectId, tx);
+        const catalogThreats = await getCatalogThreatsByProjectId(projectId, transaction);
 
         await createThreatsByPointsOfAttack(
             getCreatedPointsOfAttack(oldSystem, updatedSystem),
             catalogThreats,
             projectId,
-            tx
+            transaction
         );
 
         await createThreatsForAssetAssignedPointsOfAttack(
             getPointsOfAttackWithAssets(updatedSystem),
-            await getGenericThreatsByProjectId(projectId, tx),
+            await getGenericThreatsByProjectId(projectId, transaction),
             catalogThreats,
             projectId,
-            tx
+            transaction
         );
 
         return updatedSystem;
