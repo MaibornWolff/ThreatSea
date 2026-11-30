@@ -42,7 +42,7 @@ beforeAll(async () => {
          OVERRIDING SYSTEM VALUE
          VALUES (1, 'Catalog threat', 'd', 'COMMUNICATION_INTERFACES', 'ADMINISTRATORS', 2, true, true, true, 1)`
     );
-    for (const projectId of [1, 2, 3, 4]) {
+    for (const projectId of [1, 2, 3, 4, 5]) {
         await client.query(
             `INSERT INTO "projects" ("id", "name", "description", "catalogId") OVERRIDING SYSTEM VALUE VALUES ($1, 'Project', 'd', 1)`,
             [projectId]
@@ -111,6 +111,7 @@ beforeAll(async () => {
     await insertSystem(2, null);
     await insertSystem(3, { components: [] });
     await insertSystem(4, { connections: [] });
+    await insertSystem(5, { components: [null, { id: "z", name: "Z" }, "text"] });
 
     await runMigrationFile(REFERENCES_MIGRATION);
 });
@@ -190,13 +191,18 @@ describe("project-local references migration", () => {
 
     it("leaves systems without components untouched", async () => {
         const systems = await client.query(
-            `SELECT "projectId", "data" FROM "systems" WHERE "projectId" > 1 ORDER BY "projectId"`
+            `SELECT "projectId", "data" FROM "systems" WHERE "projectId" IN (2, 3, 4) ORDER BY "projectId"`
         );
         expect(systems.rows).toEqual([
             { projectId: 2, data: null },
             { projectId: 3, data: { components: [] } },
             { projectId: 4, data: { connections: [] } },
         ]);
+    });
+
+    it("numbers a component by its position and keeps entries that are not objects as they are", async () => {
+        const system = await client.query(`SELECT "data" FROM "systems" WHERE "projectId" = 5`);
+        expect(system.rows[0].data.components).toEqual([null, { id: "z", name: "Z", number: 2 }, "text"]);
     });
 
     it("sets each counter to the highest assigned number plus one, or 1 when the project has none", async () => {
@@ -231,6 +237,13 @@ describe("project-local references migration", () => {
                 next_generic_threat_number: 1,
                 next_measure_number: 1,
                 next_component_number: 1,
+            },
+            {
+                id: 5,
+                next_asset_number: 1,
+                next_generic_threat_number: 1,
+                next_measure_number: 1,
+                next_component_number: 4,
             },
         ]);
     });
