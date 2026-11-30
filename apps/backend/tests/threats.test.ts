@@ -213,6 +213,7 @@ beforeEach(async () => {
             .insert(genericThreats)
             .values({
                 ...VALID_GENERIC_THREAT_1,
+                number: 1,
                 catalogThreatId,
                 projectId,
             })
@@ -295,6 +296,7 @@ describe("get or create threats", () => {
                 .insert(genericThreats)
                 .values({
                     ...VALID_GENERIC_THREAT_1,
+                    number: 2,
                     pointOfAttackId: nanoid(),
                     catalogThreatId,
                     projectId,

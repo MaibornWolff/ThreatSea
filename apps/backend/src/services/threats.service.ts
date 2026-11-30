@@ -9,7 +9,7 @@ import { getGenericThreat } from "#services/generic-threats.service.js";
 import { getCatalogThreatById } from "#services/catalog-threats.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
-import { allocateReferenceNumbers } from "#services/project-references.service.js";
+import { allocateThreatNumbers } from "#services/project-references.service.js";
 
 /**
  * Gets all threats of a generic threat.
@@ -66,7 +66,7 @@ export async function createThreat(
     transaction: TransactionType | undefined = undefined
 ): Promise<Threat> {
     return await (transaction ?? db).transaction(async (nestedTransaction) => {
-        const [number] = await allocateReferenceNumbers(createThreatData.projectId, "threat", 1, nestedTransaction);
+        const [number] = await allocateThreatNumbers(createThreatData.genericThreatId, 1, nestedTransaction);
         const [threat] = await nestedTransaction
             .insert(threats)
             .values({ ...createThreatData, number: number! })
@@ -100,16 +100,32 @@ export async function createThreats(
     }
 
     return await (transaction ?? db).transaction(async (nestedTransaction) => {
-        const numbers = await allocateReferenceNumbers(
-            projectId,
-            "threat",
-            createThreatsData.length,
-            nestedTransaction
-        );
-        return await nestedTransaction
+        const indexesByGenericThreatId = new Map<number, number[]>();
+        createThreatsData.forEach((threatData, index) => {
+            const indexes = indexesByGenericThreatId.get(threatData.genericThreatId) ?? [];
+            indexes.push(index);
+            indexesByGenericThreatId.set(threatData.genericThreatId, indexes);
+        });
+
+        const numbersByIndex = new Map<number, number>();
+        for (const [genericThreatId, indexes] of indexesByGenericThreatId) {
+            const numbers = await allocateThreatNumbers(genericThreatId, indexes.length, nestedTransaction);
+            indexes.forEach((threatIndex, position) => numbersByIndex.set(threatIndex, numbers[position]!));
+        }
+
+        const createdThreats = await nestedTransaction
             .insert(threats)
-            .values(createThreatsData.map((threatData, index) => ({ ...threatData, number: numbers[index]! })))
+            .values(
+                createThreatsData.map((threatData, index) => ({ ...threatData, number: numbersByIndex.get(index)! }))
+            )
             .returning();
+
+        const createdThreatsByKey = new Map(
+            createdThreats.map((threat) => [`${threat.genericThreatId}:${threat.number}`, threat])
+        );
+        return createThreatsData.map((threatData, index) =>
+            createdThreatsByKey.get(`${threatData.genericThreatId}:${numbersByIndex.get(index)}`)!
+        );
     });
 }
 
@@ -181,7 +197,15 @@ export function buildThreatForGenericThreat(
 export async function updateThreat(threatId: number, updateThreatData: UpdateThreat): Promise<Threat> {
     const [threat] = await db
         .update(threats)
-        .set({ ...updateThreatData, number: undefined })
+        .set({
+            name: updateThreatData.name,
+            description: updateThreatData.description,
+            probability: updateThreatData.probability,
+            confidentiality: updateThreatData.confidentiality,
+            integrity: updateThreatData.integrity,
+            availability: updateThreatData.availability,
+            status: updateThreatData.status,
+        })
         .where(eq(threats.id, threatId))
         .returning();
 

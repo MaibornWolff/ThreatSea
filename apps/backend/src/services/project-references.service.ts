@@ -4,15 +4,15 @@
  */
 import { eq, sql } from "drizzle-orm";
 import { TransactionType } from "#db/index.js";
-import { projects } from "#db/schema.js";
+import { genericThreats, projects } from "#db/schema.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { Component } from "#types/system.types.js";
 
-export type ReferenceCounter = "asset" | "threat" | "measure" | "component";
+export type ReferenceCounter = "asset" | "genericThreat" | "measure" | "component";
 
 const COUNTER_COLUMNS = {
     asset: "nextAssetNumber",
-    threat: "nextThreatNumber",
+    genericThreat: "nextGenericThreatNumber",
     measure: "nextMeasureNumber",
     component: "nextComponentNumber",
 } as const;
@@ -52,6 +52,41 @@ export async function allocateReferenceNumbers(
     }
 
     const firstNumber = project.nextNumber - count;
+    return Array.from({ length: count }, (_, offset) => firstNumber + offset);
+}
+
+/**
+ * Reserves consecutive threat numbers within one generic threat.
+ *
+ * The update takes a row lock on the generic threat, which serializes concurrent allocations
+ * until the surrounding transaction commits.
+ *
+ * @param {number} genericThreatId - The id of the generic threat.
+ * @param {number} count - How many numbers to reserve.
+ * @param {TransactionType} transaction - drizzle transaction.
+ * @returns {Promise<number[]>} The reserved numbers in ascending order.
+ * @throws {NotFoundError} If the generic threat does not exist.
+ */
+export async function allocateThreatNumbers(
+    genericThreatId: number,
+    count: number,
+    transaction: TransactionType
+): Promise<number[]> {
+    if (count === 0) {
+        return [];
+    }
+
+    const [genericThreat] = await transaction
+        .update(genericThreats)
+        .set({ nextThreatNumber: sql`${genericThreats.nextThreatNumber} + ${count}` })
+        .where(eq(genericThreats.id, genericThreatId))
+        .returning({ nextNumber: genericThreats.nextThreatNumber });
+
+    if (!genericThreat) {
+        throw new NotFoundError("Generic threat not found");
+    }
+
+    const firstNumber = genericThreat.nextNumber - count;
     return Array.from({ length: count }, (_, offset) => firstNumber + offset);
 }
 

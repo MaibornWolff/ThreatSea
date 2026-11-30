@@ -64,16 +64,31 @@ beforeAll(async () => {
         );
     }
 
-    await client.query(
-        `INSERT INTO "generic_threats" ("id", "pointOfAttackId", "name", "description", "pointOfAttack", "attacker", "catalogThreatId", "projectId")
-         OVERRIDING SYSTEM VALUE VALUES (1, 'poa', 'Generic', 'd', 'COMMUNICATION_INTERFACES', 'ADMINISTRATORS', 1, 1)`
-    );
-    for (const threatId of [9, 4]) {
+    const insertGenericThreat = (id: number, projectId: number) =>
+        client.query(
+            `INSERT INTO "generic_threats" ("id", "pointOfAttackId", "name", "description", "pointOfAttack", "attacker", "catalogThreatId", "projectId")
+             OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'Generic', 'd', 'COMMUNICATION_INTERFACES', 'ADMINISTRATORS', 1, $3)`,
+            [id, `poa-${id}`, projectId]
+        );
+    for (const [genericThreatId, projectId] of [
+        [1, 1],
+        [2, 1],
+        [3, 2],
+        [4, 1],
+    ] as const) {
+        await insertGenericThreat(genericThreatId, projectId);
+    }
+    for (const [threatId, genericThreatId, projectId] of [
+        [11, 1, 1],
+        [10, 1, 1],
+        [12, 2, 1],
+        [13, 3, 2],
+    ] as const) {
         await client.query(
             `INSERT INTO "threats" ("id", "pointOfAttackId", "name", "description", "pointOfAttack", "attacker", "probability", "confidentiality", "integrity", "availability", "genericThreatId", "projectId")
              OVERRIDING SYSTEM VALUE
-             VALUES ($1, 'poa', $2, 'd', 'COMMUNICATION_INTERFACES', 'ADMINISTRATORS', 2, true, true, true, 1, 1)`,
-            [threatId, `Threat ${threatId}`]
+             VALUES ($1, $2, $3, 'd', 'COMMUNICATION_INTERFACES', 'ADMINISTRATORS', 2, true, true, true, $4, $5)`,
+            [threatId, `poa-${genericThreatId}`, `Threat ${threatId}`, genericThreatId, projectId]
         );
     }
 
@@ -103,7 +118,7 @@ afterAll(async () => {
 });
 
 describe("project-local references migration", () => {
-    it("numbers assets, threats and measures per project in order of database id", async () => {
+    it("numbers assets and measures per project in order of database id", async () => {
         const assetRows = await client.query(`SELECT "id", "number" FROM "assets" ORDER BY "id"`);
         expect(assetRows.rows).toEqual([
             { id: 10, number: 1 },
@@ -112,17 +127,48 @@ describe("project-local references migration", () => {
             { id: 40, number: 1 },
         ]);
 
-        const threatRows = await client.query(`SELECT "id", "number" FROM "threats" ORDER BY "id"`);
-        expect(threatRows.rows).toEqual([
-            { id: 4, number: 1 },
-            { id: 9, number: 2 },
-        ]);
-
         const measureRows = await client.query(`SELECT "id", "number" FROM "measures" ORDER BY "id"`);
         expect(measureRows.rows).toEqual([
             { id: 5, number: 1 },
             { id: 7, number: 2 },
         ]);
+    });
+
+    it("numbers generic threats per project in order of database id", async () => {
+        const rows = await client.query(`SELECT "id", "number" FROM "generic_threats" ORDER BY "id"`);
+        expect(rows.rows).toEqual([
+            { id: 1, number: 1 },
+            { id: 2, number: 2 },
+            { id: 3, number: 1 },
+            { id: 4, number: 3 },
+        ]);
+    });
+
+    it("numbers threats per generic threat in order of database id", async () => {
+        const rows = await client.query(`SELECT "id", "number" FROM "threats" ORDER BY "id"`);
+        expect(rows.rows).toEqual([
+            { id: 10, number: 1 },
+            { id: 11, number: 2 },
+            { id: 12, number: 1 },
+            { id: 13, number: 1 },
+        ]);
+    });
+
+    it("sets each generic threat's threat counter to its highest threat number plus one", async () => {
+        const rows = await client.query(`SELECT "id", "next_threat_number" FROM "generic_threats" ORDER BY "id"`);
+        expect(rows.rows).toEqual([
+            { id: 1, next_threat_number: 3 },
+            { id: 2, next_threat_number: 2 },
+            { id: 3, next_threat_number: 2 },
+            { id: 4, next_threat_number: 1 },
+        ]);
+    });
+
+    it("drops the project-wide threat counter", async () => {
+        const columns = await client.query(
+            `SELECT "column_name" FROM "information_schema"."columns" WHERE "table_name" = 'projects' AND "column_name" = 'next_threat_number'`
+        );
+        expect(columns.rows).toEqual([]);
     });
 
     it("numbers components in stored system order", async () => {
@@ -151,13 +197,37 @@ describe("project-local references migration", () => {
 
     it("sets each counter to the highest assigned number plus one, or 1 when the project has none", async () => {
         const projects = await client.query(
-            `SELECT "id", "next_asset_number", "next_threat_number", "next_measure_number", "next_component_number" FROM "projects" ORDER BY "id"`
+            `SELECT "id", "next_asset_number", "next_generic_threat_number", "next_measure_number", "next_component_number" FROM "projects" ORDER BY "id"`
         );
         expect(projects.rows).toEqual([
-            { id: 1, next_asset_number: 4, next_threat_number: 3, next_measure_number: 3, next_component_number: 3 },
-            { id: 2, next_asset_number: 2, next_threat_number: 1, next_measure_number: 1, next_component_number: 1 },
-            { id: 3, next_asset_number: 1, next_threat_number: 1, next_measure_number: 1, next_component_number: 1 },
-            { id: 4, next_asset_number: 1, next_threat_number: 1, next_measure_number: 1, next_component_number: 1 },
+            {
+                id: 1,
+                next_asset_number: 4,
+                next_generic_threat_number: 4,
+                next_measure_number: 3,
+                next_component_number: 3,
+            },
+            {
+                id: 2,
+                next_asset_number: 2,
+                next_generic_threat_number: 2,
+                next_measure_number: 1,
+                next_component_number: 1,
+            },
+            {
+                id: 3,
+                next_asset_number: 1,
+                next_generic_threat_number: 1,
+                next_measure_number: 1,
+                next_component_number: 1,
+            },
+            {
+                id: 4,
+                next_asset_number: 1,
+                next_generic_threat_number: 1,
+                next_measure_number: 1,
+                next_component_number: 1,
+            },
         ]);
     });
 

@@ -1,11 +1,12 @@
 import request from "supertest";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "#db/index.js";
-import { catalogs, catalogThreats, genericThreats, usersCatalogs } from "#db/schema.js";
+import { catalogs, catalogThreats, genericThreats, threats, usersCatalogs } from "#db/schema.js";
 import { app } from "#server.js";
-import { allocateReferenceNumbers } from "#services/project-references.service.js";
-import { createThreats } from "#services/threats.service.js";
+import { allocateReferenceNumbers, allocateThreatNumbers } from "#services/project-references.service.js";
+import { createThreatForGenericThreat, createThreats } from "#services/threats.service.js";
+import { createGenericThreat as createGenericThreatRecord } from "#services/generic-threats.service.js";
 import { LANGUAGES } from "#types/languages.type.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
@@ -61,7 +62,7 @@ async function createAsset(name: string, extra: object = {}, targetProjectId = p
     });
 }
 
-async function createGenericThreat(): Promise<number> {
+async function createGenericThreat(targetProjectId = projectId): Promise<number> {
     const [catalogThreat] = await db
         .insert(catalogThreats)
         .values({
@@ -76,19 +77,16 @@ async function createGenericThreat(): Promise<number> {
             catalogId,
         })
         .returning();
-    const [genericThreat] = await db
-        .insert(genericThreats)
-        .values({
-            pointOfAttackId: nanoid(),
-            name: "Generic threat",
-            description: "d",
-            pointOfAttack: POINTS_OF_ATTACK.COMMUNICATION_INTERFACES,
-            attacker: ATTACKERS.ADMINISTRATORS,
-            catalogThreatId: catalogThreat!.id,
-            projectId,
-        })
-        .returning();
-    return genericThreat!.id;
+    const genericThreat = await createGenericThreatRecord({
+        pointOfAttackId: nanoid(),
+        name: "Generic threat",
+        description: "d",
+        pointOfAttack: POINTS_OF_ATTACK.COMMUNICATION_INTERFACES,
+        attacker: ATTACKERS.ADMINISTRATORS,
+        catalogThreatId: catalogThreat!.id,
+        projectId: targetProjectId,
+    });
+    return genericThreat.id;
 }
 
 beforeEach(async () => {
@@ -172,36 +170,19 @@ describe("project-local reference numbers", () => {
         expect(updated.body.number).toBe(1);
     });
 
-    it("numbers threats created through the threat endpoint", async () => {
-        const genericThreatId = await createGenericThreat();
-        const url = `/api/projects/${projectId}/system/threats/${genericThreatId}`;
-        const first = await authenticated(request(app).post(url)).send({ number: 999 });
-        const second = await authenticated(request(app).post(url)).send({});
+    const threatUrl = (genericThreatId: number) => `/api/projects/${projectId}/system/threats/${genericThreatId}`;
 
-        expect([first.body.number, second.body.number]).toEqual([1, 2]);
+    async function createThreatNumbers(genericThreatId: number, count: number): Promise<number[]> {
+        const numbers = [];
+        for (let index = 0; index < count; index++) {
+            numbers.push((await authenticated(request(app).post(threatUrl(genericThreatId))).send({})).body.number);
+        }
+        return numbers;
+    }
 
-        const updated = await authenticated(
-            request(app).put(`/api/projects/${projectId}/system/threats/${second.body.id}`)
-        ).send({
-            name: "Renamed",
-            description: "d",
-            probability: 2,
-            confidentiality: true,
-            integrity: true,
-            availability: true,
-            status: THREAT_STATUSES.NEW,
-            number: 999,
-        });
-        expect(updated.body.number).toBe(2);
-    });
-
-    it("allocates a block of consecutive numbers for createThreats", async () => {
-        const genericThreatId = await createGenericThreat();
-        const url = `/api/projects/${projectId}/system/threats/${genericThreatId}`;
-        await authenticated(request(app).post(url)).send({});
+    async function buildThreatData(genericThreatId: number, name: string) {
         const [genericThreat] = await db.select().from(genericThreats).where(eq(genericThreats.id, genericThreatId));
-
-        const threatData = (name: string) => ({
+        return {
             pointOfAttackId: genericThreat!.pointOfAttackId,
             name,
             description: "d",
@@ -214,15 +195,143 @@ describe("project-local reference numbers", () => {
             status: THREAT_STATUSES.NEW,
             genericThreatId,
             projectId,
+        };
+    }
+
+    it("numbers generic threats per project from 1", async () => {
+        const first = await createGenericThreat();
+        const second = await createGenericThreat();
+        const otherProjectId = await createProject();
+        const other = await createGenericThreat(otherProjectId);
+
+        const rows = await db.select().from(genericThreats).where(eq(genericThreats.projectId, projectId));
+        expect(rows.sort((left, right) => left.id - right.id).map((row) => [row.id, row.number])).toEqual([
+            [first, 1],
+            [second, 2],
+        ]);
+        const [otherRow] = await db.select().from(genericThreats).where(eq(genericThreats.id, other));
+        expect(otherRow!.number).toBe(1);
+    });
+
+    it("numbers threats per generic threat", async () => {
+        const firstGenericThreatId = await createGenericThreat();
+        const secondGenericThreatId = await createGenericThreat();
+
+        expect(await createThreatNumbers(firstGenericThreatId, 2)).toEqual([1, 2]);
+        expect(await createThreatNumbers(secondGenericThreatId, 2)).toEqual([1, 2]);
+    });
+
+    it("never reuses a deleted threat number within its generic threat", async () => {
+        const genericThreatId = await createGenericThreat();
+        await createThreatNumbers(genericThreatId, 2);
+        const [highest] = await db
+            .select()
+            .from(threats)
+            .where(eq(threats.genericThreatId, genericThreatId))
+            .orderBy(desc(threats.number));
+        await authenticated(request(app).delete(`/api/projects/${projectId}/system/threats/${highest!.id}`));
+
+        expect(await createThreatNumbers(genericThreatId, 1)).toEqual([3]);
+    });
+
+    it("never reuses a generic threat number", async () => {
+        await createGenericThreat();
+        const second = await createGenericThreat();
+        await db.delete(genericThreats).where(eq(genericThreats.id, second));
+
+        const third = await createGenericThreat();
+        const [row] = await db.select().from(genericThreats).where(eq(genericThreats.id, third));
+        expect(row!.number).toBe(3);
+    });
+
+    it("createThreats numbers each generic threat's block in payload order", async () => {
+        const firstGenericThreatId = await createGenericThreat();
+        const secondGenericThreatId = await createGenericThreat();
+
+        const created = await db.transaction(async (transaction) =>
+            createThreats(
+                [
+                    await buildThreatData(secondGenericThreatId, "A"),
+                    await buildThreatData(firstGenericThreatId, "B"),
+                    await buildThreatData(secondGenericThreatId, "C"),
+                ],
+                transaction
+            )
+        );
+
+        expect(created.map((threat) => [threat.name, threat.genericThreatId, threat.number])).toEqual([
+            ["A", secondGenericThreatId, 1],
+            ["B", firstGenericThreatId, 1],
+            ["C", secondGenericThreatId, 2],
+        ]);
+        expect(await createThreatNumbers(secondGenericThreatId, 1)).toEqual([3]);
+    });
+
+    it("concurrent threat creates on one generic threat get distinct numbers", async () => {
+        const genericThreatId = await createGenericThreat();
+
+        const created = await Promise.all([
+            createThreatForGenericThreat(genericThreatId),
+            createThreatForGenericThreat(genericThreatId),
+        ]);
+
+        expect(created.map((threat) => threat.number).sort()).toEqual([1, 2]);
+    });
+
+    it("ignores client-sent number and nextThreatNumber on generic threat create", async () => {
+        const genericThreatId = await createGenericThreat();
+        const [existing] = await db.select().from(genericThreats).where(eq(genericThreats.id, genericThreatId));
+
+        const created = await createGenericThreatRecord({
+            pointOfAttackId: nanoid(),
+            name: "Other",
+            description: "d",
+            pointOfAttack: existing!.pointOfAttack,
+            attacker: existing!.attacker,
+            catalogThreatId: existing!.catalogThreatId,
+            projectId,
+            number: 999,
+            nextThreatNumber: 500,
+        } as Parameters<typeof createGenericThreatRecord>[0]);
+
+        expect([created.number, created.nextThreatNumber]).toEqual([2, 1]);
+    });
+
+    it("updateThreat ignores genericThreatId, projectId and number", async () => {
+        const genericThreatId = await createGenericThreat();
+        const otherGenericThreatId = await createGenericThreat();
+        const otherProjectId = await createProject();
+        const created = await authenticated(request(app).post(threatUrl(genericThreatId))).send({});
+
+        const updated = await authenticated(
+            request(app).put(`/api/projects/${projectId}/system/threats/${created.body.id}`)
+        ).send({
+            name: "Renamed",
+            description: "d",
+            probability: 2,
+            confidentiality: true,
+            integrity: true,
+            availability: true,
+            status: THREAT_STATUSES.NEW,
+            number: 99,
+            genericThreatId: otherGenericThreatId,
+            projectId: otherProjectId,
         });
 
-        const created = await db.transaction((transaction) =>
-            createThreats([threatData("A"), threatData("B"), threatData("C")], transaction)
-        );
-        expect(created.map((threat) => threat.number)).toEqual([2, 3, 4]);
+        expect(updated.statusCode).toBe(200);
+        const [stored] = await db.select().from(threats).where(eq(threats.id, created.body.id));
+        expect([stored!.name, stored!.number, stored!.genericThreatId, stored!.projectId]).toEqual([
+            "Renamed",
+            1,
+            genericThreatId,
+            projectId,
+        ]);
+    });
 
-        const next = await authenticated(request(app).post(url)).send({});
-        expect(next.body.number).toBe(5);
+    it("throws not found when allocating threat numbers for an unknown generic threat", async () => {
+        await expect(
+            db.transaction((transaction) => allocateThreatNumbers(2_000_000_000, 1, transaction))
+        ).rejects.toThrow("Generic threat not found");
     });
 
     it("rejects createThreats rows that span several projects", async () => {

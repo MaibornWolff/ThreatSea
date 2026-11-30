@@ -374,7 +374,7 @@ export async function createProject(
             .values({
                 ...createProjectData,
                 nextAssetNumber: undefined,
-                nextThreatNumber: undefined,
+                nextGenericThreatNumber: undefined,
                 nextMeasureNumber: undefined,
                 nextComponentNumber: undefined,
             })
@@ -408,7 +408,7 @@ export async function updateProject(projectId: number, updateProjectData: Update
         .set({
             ...updateProjectData,
             nextAssetNumber: undefined,
-            nextThreatNumber: undefined,
+            nextGenericThreatNumber: undefined,
             nextMeasureNumber: undefined,
             nextComponentNumber: undefined,
         })

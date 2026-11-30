@@ -60,7 +60,7 @@ export async function exportProject(
     // References are server-owned and never part of the export file.
     const {
         nextAssetNumber: _nextAssetNumber,
-        nextThreatNumber: _nextThreatNumber,
+        nextGenericThreatNumber: _nextGenericThreatNumber,
         nextMeasureNumber: _nextMeasureNumber,
         nextComponentNumber: _nextComponentNumber,
         ...exportedProject

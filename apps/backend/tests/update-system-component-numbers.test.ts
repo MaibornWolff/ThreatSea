@@ -15,6 +15,7 @@ import { ATTACKERS } from "#types/attackers.types.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import type { Component, PointOfAttack, SystemData } from "#types/system.types.js";
 import { updateSystem } from "#services/updateSystem.service.js";
+import { getGenericThreatsByProjectId } from "#services/generic-threats.service.js";
 import { getThreatsByProjectId } from "#services/threats.service.js";
 
 let projectId: number;
@@ -180,7 +181,7 @@ describe("updateSystem component numbering", () => {
         expect(response.body.data.components.map((component: Component) => component.number)).toEqual([1, 2]);
     });
 
-    it("gives regenerated threats fresh numbers", async () => {
+    it("numbers regenerated generic threats from the project counter and their threats from 1", async () => {
         await db.insert(catalogThreats).values([
             {
                 catalogId,
@@ -219,6 +220,10 @@ describe("updateSystem component numbering", () => {
         await updateSystem(projectId, { data: systemWith([], [makePointOfAttack([assetId])]) });
 
         const threatNumbers = (await getThreatsByProjectId(projectId)).map((threat) => threat.number);
-        expect(threatNumbers).toEqual([2]);
+        expect(threatNumbers).toEqual([1]);
+        const genericThreatNumbers = (await getGenericThreatsByProjectId(projectId)).map(
+            (genericThreat) => genericThreat.number
+        );
+        expect(genericThreatNumbers).toEqual([2]);
     });
 });

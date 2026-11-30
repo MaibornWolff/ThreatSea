@@ -150,6 +150,7 @@ export interface ThreatResponse extends UpdateThreatRequest {
 
 export interface ExtendedThreatResponse extends ThreatResponse {
     genericThreatName: string;
+    genericThreatNumber: number;
     genericThreatDescription: string;
     componentName: string | null;
     componentType: number | ComponentType | null;

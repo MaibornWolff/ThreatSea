@@ -354,6 +354,7 @@ describe("delete a catalog threat that is used in a project", () => {
             await db
                 .insert(genericThreats)
                 .values({
+                    number: 1,
                     pointOfAttackId: "point-of-attack-1",
                     name: VALID_CATALOG_THREAT_1.name,
                     description: VALID_CATALOG_THREAT_1.description,

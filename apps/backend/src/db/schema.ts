@@ -27,7 +27,11 @@ import { STANDARD_ICONS } from "#types/standard-icons.types.js";
 
 type DefaultFields = "id" | "createdAt" | "updatedAt";
 type ServerAssignedFields = DefaultFields | "number";
-type ReferenceCounterFields = "nextAssetNumber" | "nextThreatNumber" | "nextMeasureNumber" | "nextComponentNumber";
+type ReferenceCounterFields =
+    | "nextAssetNumber"
+    | "nextGenericThreatNumber"
+    | "nextMeasureNumber"
+    | "nextComponentNumber";
 
 export const LanguagesEnum = pgEnum("language", LANGUAGES);
 
@@ -284,7 +288,7 @@ export const projects = pgTable(
         lineOfToleranceGreen: integer().notNull().default(6),
         lineOfToleranceRed: integer().notNull().default(15),
         nextAssetNumber: integer("next_asset_number").notNull().default(1),
-        nextThreatNumber: integer("next_threat_number").notNull().default(1),
+        nextGenericThreatNumber: integer("next_generic_threat_number").notNull().default(1),
         nextMeasureNumber: integer("next_measure_number").notNull().default(1),
         nextComponentNumber: integer("next_component_number").notNull().default(1),
         createdAt: timestamp({ mode: "string", withTimezone: true })
@@ -338,7 +342,10 @@ export const systems = pgTable(
 );
 
 export type GenericThreat = typeof genericThreats.$inferSelect;
-export type CreateGenericThreat = Omit<typeof genericThreats.$inferInsert, DefaultFields>;
+export type CreateGenericThreat = Omit<
+    typeof genericThreats.$inferInsert,
+    DefaultFields | "number" | "nextThreatNumber"
+>;
 
 export const genericThreats = pgTable(
     "generic_threats",
@@ -349,6 +356,8 @@ export const genericThreats = pgTable(
         description: text().notNull(),
         pointOfAttack: PointsOfAttackEnum().notNull(),
         attacker: AttackersEnum().notNull(),
+        number: integer().notNull(),
+        nextThreatNumber: integer("next_threat_number").notNull().default(1),
         createdAt: timestamp({ mode: "string", withTimezone: true })
             .notNull()
             .default(sql`now()`),
@@ -364,6 +373,7 @@ export const genericThreats = pgTable(
             .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
     },
     (table) => [
+        unique("generic_threats_project_id_number_unique").on(table.projectId, table.number),
         check("generic_threats_name_not_empty", sql`${table.name} <> ''`),
         unique("generic_threats_project_catalog_threat_point_of_attack_unique").on(
             table.projectId,
@@ -411,7 +421,7 @@ export const threats = pgTable(
             .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
     },
     (table) => [
-        unique("threats_project_id_number_unique").on(table.projectId, table.number),
+        unique("threats_generic_threat_id_number_unique").on(table.genericThreatId, table.number),
         check("threats_name_not_empty", sql`${table.name} <> ''`),
         check("threats_probability_min_max", sql`${table.probability} between 1 and 5`),
         index("threats_generic_threat_id").on(table.genericThreatId),

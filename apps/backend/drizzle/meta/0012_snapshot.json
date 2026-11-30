@@ -1,5 +1,5 @@
 {
-  "id": "edef3a32-6780-44d6-b798-d2cce4314182",
+  "id": "2736ed07-1924-476e-9977-eaa11445b025",
   "prevId": "18112da4-30dc-4452-83b7-d6889b905a18",
   "version": "7",
   "dialect": "postgresql",
@@ -870,6 +870,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_threat_number": {
+          "name": "next_threat_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "createdAt": {
           "name": "createdAt",
           "type": "timestamp with time zone",
@@ -951,6 +964,11 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "generic_threats_project_id_number_unique": {
+          "name": "generic_threats_project_id_number_unique",
+          "nullsNotDistinct": false,
+          "columns": ["projectId", "number"]
+        },
         "generic_threats_project_catalog_threat_point_of_attack_unique": {
           "name": "generic_threats_project_catalog_threat_point_of_attack_unique",
           "nullsNotDistinct": false,
@@ -1354,8 +1372,8 @@
           "notNull": true,
           "default": 1
         },
-        "next_threat_number": {
-          "name": "next_threat_number",
+        "next_generic_threat_number": {
+          "name": "next_generic_threat_number",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -1744,10 +1762,10 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "threats_project_id_number_unique": {
-          "name": "threats_project_id_number_unique",
+        "threats_generic_threat_id_number_unique": {
+          "name": "threats_generic_threat_id_number_unique",
           "nullsNotDistinct": false,
-          "columns": ["projectId", "number"]
+          "columns": ["genericThreatId", "number"]
         }
       },
       "policies": {},
