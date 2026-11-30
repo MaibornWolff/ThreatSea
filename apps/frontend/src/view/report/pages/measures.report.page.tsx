@@ -8,6 +8,7 @@ import { Text } from "#view/report/components/text.report.component.tsx";
 import { backgroundColor, s1 } from "#view/report/report.style.ts";
 import type { IndexCallback, ProjectReport } from "#api/types/project.types.ts";
 import { formatReference, formatThreatReference } from "#utils/reference.ts";
+import { measureAnchorId, threatAnchorId } from "#view/report/report-anchors.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 type ReportMeasure = Omit<ProjectReport["measures"][number], "scheduledAt"> & {
@@ -87,9 +88,10 @@ export const MeasuresDetailsPage = ({
 
 const MeasureCard = ({ language, number, name, description, scheduledAt, threats }: MeasureCardProps) => {
     const fitsOnOnePage = measureCardFitsOnOnePage({ name, description, threats });
+    const reference = formatReference("measure", number);
     return (
         <View
-            id={`measure-${formatReference("measure", number)}`}
+            id={measureAnchorId(reference)}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -109,7 +111,7 @@ const MeasureCard = ({ language, number, name, description, scheduledAt, threats
                 }}
             >
                 <Text style={{ fontWeight: 600 }}>
-                    {formatReference("measure", number)} {name}
+                    {reference} {name}
                 </Text>
                 <Text
                     size="small"
@@ -176,25 +178,27 @@ const ThreatsList = ({ threats, language }: ThreatsListProps) => {
             <Text size="small" style={{ fontWeight: 600 }}>
                 {t("threats")}
             </Text>
-            {threats.map((threat, j) => (
-                <Link
-                    key={threat.id}
-                    src={`#threat-${formatThreatReference(threat.genericThreatNumber, threat.number)}`}
-                    style={{
-                        textDecoration: "none",
-                    }}
-                >
-                    <Text
-                        size="small"
-                        key={j}
+            {threats.map((threat) => {
+                const threatReference = formatThreatReference(threat.genericThreatNumber, threat.number);
+                return (
+                    <Link
+                        key={threat.id}
+                        src={`#${threatAnchorId(threatReference)}`}
                         style={{
-                            marginTop: s1 / 4,
+                            textDecoration: "none",
                         }}
                     >
-                        {formatThreatReference(threat.genericThreatNumber, threat.number)} {threat.name}
-                    </Text>
-                </Link>
-            ))}
+                        <Text
+                            size="small"
+                            style={{
+                                marginTop: s1 / 4,
+                            }}
+                        >
+                            {threatReference} {threat.name}
+                        </Text>
+                    </Link>
+                );
+            })}
         </View>
     );
 };

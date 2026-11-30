@@ -5,6 +5,7 @@ import { POA_COLORS } from "#view/colors/pointsOfAttack.colors.ts";
 import i18next from "i18next";
 import { formatReference, formatThreatReference } from "#utils/reference.ts";
 import { getOutOfScopeReason, type Milestone, type RiskMatrix } from "#utils/report-risk.ts";
+import { assetAnchorId, componentAnchorId, measureAnchorId, threatAnchorId } from "#view/report/report-anchors.ts";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -245,22 +246,6 @@ function anchor(id: string): string {
 
 function tocLink(label: string, id: string): string {
     return `[${label}](#${id})`;
-}
-
-function threatAnchorId(reference: string): string {
-    return `threat-${reference}`;
-}
-
-function assetAnchorId(reference: string): string {
-    return `asset-${reference}`;
-}
-
-function componentAnchorId(reference: string): string {
-    return `component-${reference}`;
-}
-
-function measureAnchorId(reference: string): string {
-    return `measure-${reference}`;
 }
 
 function renderMatrix(T: Translations, matrix: RiskMatrix, title: string): string {

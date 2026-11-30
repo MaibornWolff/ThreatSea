@@ -8,6 +8,7 @@ import { componentCardFitsOnOnePage } from "#view/report/pages/report-card-page-
 import { useTranslation } from "react-i18next";
 import { Text } from "#view/report/components/text.report.component.tsx";
 import { formatReference } from "#utils/reference.ts";
+import { componentAnchorId } from "#view/report/report-anchors.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 interface ComponentsDetailsPageProps {
@@ -71,9 +72,10 @@ export const ComponentsDetailsPage = ({
 const ComponentCard = ({ name, description, number, language }: ComponentCardProps) => {
     const { t } = useTranslation("report", { lng: language });
     const fitsOnOnePage = componentCardFitsOnOnePage({ name, description });
+    const reference = formatReference("component", number);
     return (
         <View
-            id={`component-${formatReference("component", number)}`}
+            id={componentAnchorId(reference)}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -93,7 +95,7 @@ const ComponentCard = ({ name, description, number, language }: ComponentCardPro
                 }}
             >
                 <Text style={{ fontWeight: 600 }}>
-                    {formatReference("component", number)} {name}
+                    {reference} {name}
                 </Text>
                 {description && (
                     <View

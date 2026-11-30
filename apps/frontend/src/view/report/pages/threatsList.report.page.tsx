@@ -7,6 +7,7 @@ import { MATRIX_COLOR } from "#view/colors/matrix.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import type { IndexCallback, ProjectReport, ThreatReport } from "#api/types/project.types.ts";
 import { formatReference, formatThreatReference } from "#utils/reference.ts";
+import { threatAnchorId } from "#view/report/report-anchors.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 interface ThreatsListPageProps {
@@ -190,7 +191,7 @@ const IndexGenericThreatRow = ({
 const IndexThreatRow = ({ reference, name, componentName, nettoColor }: IndexThreatRowProps) => {
     return (
         <Link
-            src={`#threat-${reference}`}
+            src={`#${threatAnchorId(reference)}`}
             style={{
                 display: "flex",
                 flexDirection: "row",

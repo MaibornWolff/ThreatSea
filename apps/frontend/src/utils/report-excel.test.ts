@@ -60,7 +60,7 @@ describe("buildReportExcelTabs", () => {
             })
         );
 
-        const ids = (tabByName(tabs, "Threats").items as Record<string, unknown>[]).map((row) => row["id"]);
+        const ids = (tabByName(tabs, "Threats").items as Record<string, unknown>[]).map((row) => row["reference"]);
         expect(ids).toEqual(["T-2.3", "T-4.1", "T-4.2"]);
     });
 
@@ -97,7 +97,7 @@ describe("buildReportExcelTabs", () => {
         expect(row!["probability"]).toBe(2);
     });
 
-    it("shows references in the id columns of the asset, measure and measure impact sheets", () => {
+    it("shows references in the reference columns of the asset, measure and measure impact sheets", () => {
         const tabs = buildReportExcelTabs(
             createProjectReport({
                 assets: [{ ...createAsset({ id: 50, number: 4 }) }],
@@ -116,9 +116,11 @@ describe("buildReportExcelTabs", () => {
         const [asset] = tabByName(tabs, "Assets").items as Record<string, unknown>[];
         const [measure] = tabByName(tabs, "Measures").items as Record<string, unknown>[];
         const [impact] = tabByName(tabs, "Measure Impacts").items as Record<string, unknown>[];
-        expect(asset!["id"]).toBe("A-4");
-        expect(measure!["id"]).toBe("M-5");
-        expect(impact!["measureId"]).toBe("M-5");
-        expect(impact!["threatId"]).toBe("T-4.2");
+        expect(asset!["reference"]).toBe("A-4");
+        expect(measure!["reference"]).toBe("M-5");
+        expect(impact!["measureReference"]).toBe("M-5");
+        expect(impact!["threatReference"]).toBe("T-4.2");
+        expect(typeof asset!["id"]).not.toBe("string");
+        expect(typeof measure!["id"]).not.toBe("string");
     });
 });

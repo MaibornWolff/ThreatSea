@@ -9,6 +9,7 @@ import { assetCardFitsOnOnePage } from "#view/report/pages/report-card-page-fit.
 import { useTranslation } from "react-i18next";
 import { Text } from "#view/report/components/text.report.component.tsx";
 import { formatReference } from "#utils/reference.ts";
+import { assetAnchorId } from "#view/report/report-anchors.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 interface AssetsDetailsPageProps {
@@ -103,9 +104,10 @@ const AssetCard = ({
         integrityJustification,
         availabilityJustification,
     });
+    const reference = formatReference("asset", number);
     return (
         <View
-            id={`asset-${formatReference("asset", number)}`}
+            id={assetAnchorId(reference)}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -125,7 +127,7 @@ const AssetCard = ({
                 }}
             >
                 <Header
-                    reference={formatReference("asset", number)}
+                    reference={reference}
                     name={name}
                     language={language}
                     confidentiality={confidentiality}

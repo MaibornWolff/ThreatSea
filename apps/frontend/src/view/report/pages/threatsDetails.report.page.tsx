@@ -10,6 +10,7 @@ import { MATRIX_COLOR } from "#view/colors/matrix.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import type { IndexCallback, ProjectReport, ThreatReport } from "#api/types/project.types.ts";
 import { formatReference, formatThreatReference } from "#utils/reference.ts";
+import { assetAnchorId, componentAnchorId, measureAnchorId, threatAnchorId } from "#view/report/report-anchors.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 import { getOutOfScopeReason, type OutOfScopeReason } from "#utils/report-risk.ts";
 
@@ -214,7 +215,7 @@ const ThreatCard = ({
     const reference = formatThreatReference(genericThreatNumber, number);
     return (
         <View
-            id={`threat-${reference}`}
+            id={threatAnchorId(reference)}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -544,6 +545,7 @@ const Informations = ({
     language,
 }: InformationsProps) => {
     const { t } = useTranslation("report", { lng: language });
+    const componentReference = componentNumber === null ? null : formatReference("component", componentNumber);
     return (
         <View
             style={{
@@ -556,13 +558,10 @@ const Informations = ({
             <Text size="small" style={{ fontWeight: 600 }}>
                 {t("component")}
             </Text>
-            {componentNumber !== null && showComponentsPage ? (
-                <Link
-                    src={`#component-${formatReference("component", componentNumber)}`}
-                    style={{ textDecoration: "none" }}
-                >
+            {componentReference !== null && showComponentsPage ? (
+                <Link src={`#${componentAnchorId(componentReference)}`} style={{ textDecoration: "none" }}>
                     <Text size="small" style={{ marginLeft: s2 }}>
-                        {formatReference("component", componentNumber)} {componentName}
+                        {componentReference} {componentName}
                     </Text>
                 </Link>
             ) : (
@@ -612,17 +611,14 @@ const AssetsList = ({ assets, showAssetsPage }: AssetsListProps) => {
                 Assets
             </Text>
             {assets.map((asset, j) => {
+                const assetReference = formatReference("asset", asset.number);
                 const label = (
                     <Text size="small" key={j} style={{ marginTop: s1 / 4 }}>
-                        {formatReference("asset", asset.number)} {asset.name}
+                        {assetReference} {asset.name}
                     </Text>
                 );
                 return showAssetsPage ? (
-                    <Link
-                        key={asset.id}
-                        src={`#asset-${formatReference("asset", asset.number)}`}
-                        style={{ textDecoration: "none" }}
-                    >
+                    <Link key={asset.id} src={`#${assetAnchorId(assetReference)}`} style={{ textDecoration: "none" }}>
                         {label}
                     </Link>
                 ) : (
@@ -658,7 +654,10 @@ const MeasuresList = ({ measures, style, language, showMeasuresPage }: MeasuresL
                         }}
                     >
                         {showMeasuresPage ? (
-                            <Link style={{ color: fontColor, textDecoration: "none" }} src={`#measure-${reference}`}>
+                            <Link
+                                style={{ color: fontColor, textDecoration: "none" }}
+                                src={`#${measureAnchorId(reference)}`}
+                            >
                                 {label}
                             </Link>
                         ) : (
