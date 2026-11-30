@@ -54,7 +54,7 @@ interface AssetDialogFormValues extends FormValues, Omit<Partial<Asset>, keyof F
 
 export interface AddAssetDialogProps extends DialogProps {
     projectId: number | undefined;
-    asset?: Partial<Asset>;
+    asset?: Asset;
     userRole: USER_ROLES | undefined;
     onDialogClose?: () => void;
 }
@@ -175,7 +175,7 @@ const AddAssetDialog = ({ projectId, asset, userRole, onDialogClose, ...props }:
                 onSubmit={handleSubmit(handleConfirmDialog, handleJustificationErrors)}
                 sx={{ display: "flex", flexDirection: "column" }}
             >
-                {asset?.number !== undefined && (
+                {asset && (
                     <Typography
                         style={{
                             fontSize: "small",
