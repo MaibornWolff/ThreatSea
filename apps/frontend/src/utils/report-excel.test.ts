@@ -27,7 +27,7 @@ describe("buildReportExcelTabs", () => {
         const tabs = buildReportExcelTabs(createProjectReport({ threats: [threat] }));
 
         const [row] = tabByName(tabs, "Threats").items as Record<string, unknown>[];
-        expect(row!["assetIds"]).toBe("A-1, A-2");
+        expect(row!["assetReferences"]).toBe("A-1, A-2");
         expect(row!["assetNames"]).toBe("Database, API");
     });
 
@@ -74,7 +74,7 @@ describe("buildReportExcelTabs", () => {
         const tabs = buildReportExcelTabs(createProjectReport({ measures: [measure] }));
 
         const [row] = tabByName(tabs, "Measures").items as Record<string, unknown>[];
-        expect(row!["impactedThreatIds"]).toBe("T-4.2, T-7.1");
+        expect(row!["impactedThreatReferences"]).toBe("T-4.2, T-7.1");
         expect(row!["impactedThreatNames"]).toBe("SQL Injection, XSS");
     });
 

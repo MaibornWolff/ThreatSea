@@ -12,7 +12,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
 
     const finalThreats = threats
         .map((threat) => {
-            const assetIds = threat.assets.map((asset) => formatReference("asset", asset.number)).join(", ");
+            const assetReferences = threat.assets.map((asset) => formatReference("asset", asset.number)).join(", ");
             const assetNames = threat.assets.map((asset) => asset.name ?? "").join(", ");
             const relevantMeasures = threat.measures
                 .map((measure) => formatReference("measure", measure.number))
@@ -21,7 +21,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
             return {
                 ...threat,
                 reference: formatThreatReference(threat.genericThreatNumber, threat.number),
-                assetIds,
+                assetReferences,
                 assetNames,
                 relevantMeasures,
                 relevantMeasureNames,
@@ -32,7 +32,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
         );
 
     const modifiedMeasures = measures.map((measure) => {
-        const impactedThreatIds = measure.threats
+        const impactedThreatReferences = measure.threats
             .map((threat) => formatThreatReference(threat.genericThreatNumber, threat.number))
             .join(", ");
         const impactedThreatNames = measure.threats.map((threat) => threat.name ?? "").join(", ");
@@ -40,7 +40,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
         return {
             ...measure,
             reference: formatReference("measure", measure.number),
-            impactedThreatIds,
+            impactedThreatReferences,
             impactedThreatNames,
             description: "description" in measure && measure.description ? measure.description : "",
         };
@@ -78,7 +78,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
             header: [
                 { label: "ID", property: "reference" },
                 { label: "Name", property: "name" },
-                { label: "Asset IDs", property: "assetIds" },
+                { label: "Asset IDs", property: "assetReferences" },
                 { label: "Asset Names", property: "assetNames" },
                 { label: "Component", property: "componentName" },
                 { label: "Point of Attack", property: "pointOfAttack" },
@@ -105,7 +105,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
                 { label: "Name", property: "name" },
                 { label: "Description", property: "description" },
                 { label: "ScheduledAt", property: "scheduledAt" },
-                { label: "Impacted Threats IDs", property: "impactedThreatIds" },
+                { label: "Impacted Threats IDs", property: "impactedThreatReferences" },
                 { label: "Impacted Threats Names", property: "impactedThreatNames" },
             ],
         },

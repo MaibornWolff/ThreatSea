@@ -132,7 +132,7 @@ export async function importProject(request: Request<void>, response: Response, 
             return;
         }
 
-        await db.transaction(async (tx) => {
+        await db.transaction(async (transaction) => {
             const oldProject = body.project as Project;
 
             const usedCatalog = {
@@ -147,7 +147,7 @@ export async function importProject(request: Request<void>, response: Response, 
                 usedCatalog.catalogThreats,
                 usedCatalog.catalogMeasures,
                 usedCatalog.user.id!,
-                tx
+                transaction
             );
             let newCatalogId: number;
 
@@ -157,7 +157,7 @@ export async function importProject(request: Request<void>, response: Response, 
                     usedCatalog.catalogThreats,
                     usedCatalog.catalogMeasures,
                     usedCatalog.user.id!,
-                    tx
+                    transaction
                 );
                 newCatalogId = generatedCatalogId.id;
                 body.project.catalogId = newCatalogId;
@@ -165,8 +165,8 @@ export async function importProject(request: Request<void>, response: Response, 
                 newCatalogId = existingCatalog;
             }
 
-            const newCatalogThreats = await getCatalogThreatsByCatalogId(newCatalogId, tx);
-            const newCatalogMeasures = await getCatalogMeasuresByCatalogId(newCatalogId, tx);
+            const newCatalogThreats = await getCatalogThreatsByCatalogId(newCatalogId, transaction);
+            const newCatalogMeasures = await getCatalogMeasuresByCatalogId(newCatalogId, transaction);
 
             usedCatalog.catalogThreats.forEach((oldCatalogThreat) => {
                 catalogThreatsDict.set(
@@ -207,13 +207,11 @@ export async function importProject(request: Request<void>, response: Response, 
                 description: oldProject.description,
                 catalogId: newCatalogId,
             };
-            const newProject = await createProject(user!.id!, projectBody, tx);
+            const newProject = await createProject(user!.id!, projectBody, transaction);
             const newProjectId = newProject.id;
 
             // References follow the old id order, so sort the source array itself: the id dictionary below pairs by index.
-            const oldAssets: Asset[] = (JSON.parse(stringify(body.assets) ?? "") as Asset[]).sort(
-                (first, second) => first.id - second.id
-            );
+            const oldAssets: Asset[] = sortedById(JSON.parse(stringify(body.assets) ?? "") as Asset[]);
             const oldAssetsCopy: CreateAsset[] = oldAssets.map((asset) => {
                 return {
                     ...asset,
@@ -224,7 +222,7 @@ export async function importProject(request: Request<void>, response: Response, 
                     availabilityJustification: asset.availabilityJustification ?? "",
                 };
             });
-            const newAssets = oldAssetsCopy.length > 0 ? await importAssets(oldAssetsCopy, tx) : [];
+            const newAssets = oldAssetsCopy.length > 0 ? await importAssets(oldAssetsCopy, transaction) : [];
 
             for (let i = 0; i < newAssets.length; i++) {
                 assetsIdsDict.set(oldAssets[i]!.id, newAssets[i]!.id);
@@ -274,12 +272,12 @@ export async function importProject(request: Request<void>, response: Response, 
                     [],
                     body.system.data.components as Component[],
                     newProjectId,
-                    tx
+                    transaction
                 );
             }
 
-            await createEmptySystem(newProjectId, tx);
-            await updateSystem(newProjectId, body.system, tx);
+            await createEmptySystem(newProjectId, transaction);
+            await updateSystem(newProjectId, body.system, transaction);
             Logger.debug("log saveSystem");
 
             for (const oldMeasure of sortedById(body.measures as Measure[])) {
@@ -291,7 +289,7 @@ export async function importProject(request: Request<void>, response: Response, 
 
                 const { id: oldMeasureId, ...insertMeasure } = oldMeasure;
                 insertMeasure.scheduledAt = insertMeasure.scheduledAt.slice(0, 10);
-                const newMeasure = await createMeasure(insertMeasure, tx);
+                const newMeasure = await createMeasure(insertMeasure, transaction);
 
                 measureIdsDict.set(oldMeasureId, newMeasure!.id);
             }
@@ -303,15 +301,13 @@ export async function importProject(request: Request<void>, response: Response, 
                 const oldGenericThreatId = oldGenericThreat.id;
                 const trimmedGenericThreat = removeAttributesFromObject(oldGenericThreat, [
                     "id",
-                    "number",
-                    "nextThreatNumber",
                     "createdAt",
                     "updatedAt",
                 ]) as CreateGenericThreat;
 
                 trimmedGenericThreat.projectId = newProjectId;
 
-                const createdGenericThreat = await createGenericThreat(trimmedGenericThreat, tx);
+                const createdGenericThreat = await createGenericThreat(trimmedGenericThreat, transaction);
                 genericThreatIdsDict.set(oldGenericThreatId, createdGenericThreat.id);
             }
             Logger.debug("imported generic threats");
@@ -332,7 +328,7 @@ export async function importProject(request: Request<void>, response: Response, 
                     trimmedThreat.status = THREAT_STATUSES.NEW;
                 }
 
-                const createdThreat = await createThreat(trimmedThreat, tx);
+                const createdThreat = await createThreat(trimmedThreat, transaction);
 
                 threatIdsDict.set(oldThreatId, createdThreat.id);
             }
@@ -344,13 +340,13 @@ export async function importProject(request: Request<void>, response: Response, 
 
                 const { id: _id, ...insertMeasureImpact } = oldMeasureImpact;
 
-                await createMeasureImpact(insertMeasureImpact, tx);
+                await createMeasureImpact(insertMeasureImpact, transaction);
             }
 
             for (const componentType of body.componentTypes as ComponentType[]) {
                 componentType.projectId = newProjectId;
                 const { id: _id, ...insertComponentType } = componentType;
-                await createComponentType(insertComponentType, tx);
+                await createComponentType(insertComponentType, transaction);
             }
         });
 

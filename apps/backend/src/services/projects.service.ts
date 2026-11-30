@@ -96,7 +96,9 @@ function transformThreats(
                 attacker,
                 pointOfAttack,
                 assets: matchedAssets,
-                measures: threatMeasures.sort((a, b) => ((a.scheduledAt ?? "") < (b.scheduledAt ?? "") ? -1 : 1)),
+                measures: threatMeasures.sort((first, second) =>
+                    (first.scheduledAt ?? "") < (second.scheduledAt ?? "") ? -1 : 1
+                ),
             };
         })
         .map((threat) => {
@@ -326,10 +328,10 @@ export async function createProject(
     createProjectData: CreateProject,
     transaction: TransactionType | undefined = undefined
 ): Promise<Project> {
-    return await (transaction ?? db).transaction(async (t) => {
-        const [project] = await t
+    return await (transaction ?? db).transaction(async (nestedTransaction) => {
+        const [project] = await nestedTransaction
             .insert(projects)
-            // The import passes file content here; counters always start from the column default.
+            // Callers may pass objects carrying counters the type does not declare; counters must always start from the column default.
             .values(omitKeys(createProjectData, REFERENCE_COUNTER_FIELDS))
             .returning();
 
@@ -337,7 +339,7 @@ export async function createProject(
             throw new Error("Failed to create project");
         }
 
-        await t.insert(usersProjects).values({
+        await nestedTransaction.insert(usersProjects).values({
             userId: userId,
             projectId: project.id,
             role: USER_ROLES.OWNER,

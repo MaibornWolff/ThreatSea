@@ -150,7 +150,7 @@ describe("legacy import numbering", () => {
             row.number = 50;
         }
         body.project.nextAssetNumber = 900;
-        body.project.nextThreatNumber = 900;
+        body.project.nextGenericThreatNumber = 900;
         body.project.nextMeasureNumber = 900;
         body.project.nextComponentNumber = 900;
 
@@ -159,6 +159,12 @@ describe("legacy import numbering", () => {
         expect((await getAssets(projectId)).map((row) => row.number).sort()).toEqual([1, 2, 3]);
         expect((await getMeasures(projectId)).map((row) => row.number).sort()).toEqual([1, 2, 3]);
         expect((await getThreatsByProjectId(projectId)).map((row) => row.number).sort()).toEqual([1, 2, 3]);
+        const genericThreatCount = (await getGenericThreatsByProjectId(projectId)).length;
+        expect(
+            (await getGenericThreatsByProjectId(projectId))
+                .map((row) => row.number)
+                .sort((first, second) => first - second)
+        ).toEqual(Array.from({ length: genericThreatCount }, (_, index) => index + 1));
 
         const extraAsset = await createAsset({
             name: "extra",
