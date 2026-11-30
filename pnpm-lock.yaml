@@ -446,8 +446,8 @@ importers:
         specifier: 1.65.1
         version: 1.65.1
       '@react-pdf/types':
-        specifier: 2.14.0
-        version: 2.14.0
+        specifier: 2.15.0
+        version: 2.15.0
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -1805,9 +1805,6 @@ packages:
 
   '@react-pdf/textkit@7.1.0':
     resolution: {integrity: sha512-NOEqQWdn6qxVeIqKKfWOPo3HVdJucyxpHYPso9dqBUB6ewb34ReUGOJguh8JyycqCuhIwXjHHkwR2i/YYWPtAw==}
-
-  '@react-pdf/types@2.14.0':
-    resolution: {integrity: sha512-TYHpThdf2sz/d1g+CP9nWjYCJ8BYBUN5ORL6+60A85Js9S/YouK8OXzi+hDpYUSZJTOdYXdRxUNeG2oW8//Ulg==}
 
   '@react-pdf/types@2.15.0':
     resolution: {integrity: sha512-eRgw5UdExeTDC6bdIIdUYPD2mrV8oQAbQmG6JA5ejndOX/lf7iIxjSKNTkc/ozP3v1r9UgOHUm8Jd5rkuwwYqw==}
@@ -6173,12 +6170,6 @@ snapshots:
       '@types/fontkit': 2.0.9
       bidi-js: 1.1.0
       unicode-properties: 2.0.2
-
-  '@react-pdf/types@2.14.0':
-    dependencies:
-      '@react-pdf/font': 4.2.0
-      '@react-pdf/primitives': 4.4.0
-      '@react-pdf/stylesheet': 6.3.4
 
   '@react-pdf/types@2.15.0':
     dependencies:
