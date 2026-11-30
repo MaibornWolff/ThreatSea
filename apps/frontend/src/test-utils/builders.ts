@@ -325,7 +325,6 @@ type ReportMeasure = ProjectReport["measures"][number];
 
 export const createReportThreatMeasure = (overrides: Partial<ReportThreatMeasure> = {}): ReportThreatMeasure => ({
     ...createMeasureImpact(),
-    reportId: "M-01",
     number: 1,
     name: "Test Measure",
     scheduledAt: "2025-01-01",
@@ -351,7 +350,8 @@ export const createReportThreat = (overrides: Partial<ThreatReport> = {}): Threa
     updatedAt: "2025-01-01T00:00:00.000Z",
     componentName: null,
     componentType: null,
-    componentReportId: null,
+    componentNumber: null,
+    genericThreatNumber: 1,
     interfaceName: null,
     damage: 5,
     risk: 20,
@@ -360,7 +360,6 @@ export const createReportThreat = (overrides: Partial<ThreatReport> = {}): Threa
     netProbability: 4,
     netDamage: 5,
     netRisk: 20,
-    reportId: "T-01",
     bruttoColor: "red",
     nettoColor: "red",
     ...overrides,

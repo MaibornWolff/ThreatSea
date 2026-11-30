@@ -11,23 +11,20 @@ import { Text } from "#view/report/components/text.report.component.tsx";
 import { formatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
-type AssetWithReportId = Asset & { reportId: string };
-
 interface AssetsDetailsPageProps {
     indexCallback: IndexCallback;
     language: string;
     project: Project;
     logo?: string;
     date: string;
-    assets: AssetWithReportId[];
+    assets: Asset[];
 }
 
-interface AssetCardProps extends AssetWithReportId {
+interface AssetCardProps extends Asset {
     language: string;
 }
 
 interface HeaderProps {
-    reportId: string;
     reference: string;
     name: string;
     language: string;
@@ -98,7 +95,6 @@ const AssetCard = ({
     availability,
     availabilityJustification,
     language,
-    reportId,
 }: AssetCardProps) => {
     const fitsOnOnePage = assetCardFitsOnOnePage({
         name,
@@ -109,7 +105,7 @@ const AssetCard = ({
     });
     return (
         <View
-            id={reportId}
+            id={`asset-${formatReference("asset", number)}`}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -129,7 +125,6 @@ const AssetCard = ({
                 }}
             >
                 <Header
-                    reportId={reportId}
                     reference={formatReference("asset", number)}
                     name={name}
                     language={language}
@@ -171,7 +166,7 @@ const AssetCard = ({
     );
 };
 
-const Header = ({ reportId, reference, name, language, confidentiality, integrity, availability }: HeaderProps) => {
+const Header = ({ reference, name, language, confidentiality, integrity, availability }: HeaderProps) => {
     const { t } = useTranslation("report", { lng: language });
     return (
         <View
@@ -183,25 +178,8 @@ const Header = ({ reportId, reference, name, language, confidentiality, integrit
             }}
         >
             <Text style={{ fontWeight: 600 }}>
-                {reportId} {name}
+                {reference} {name}
             </Text>
-            <View
-                style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                }}
-            >
-                <Text
-                    style={{
-                        marginRight: s1,
-                        fontSize: 8,
-                        fontStyle: "italic",
-                    }}
-                >
-                    ID: {reference}
-                </Text>
-            </View>
             <View
                 style={{
                     display: "flex",

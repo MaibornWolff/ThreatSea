@@ -46,18 +46,18 @@ export interface ExtendedProject extends Project {
 export interface ProjectReport {
     systemImage: string | null;
     project: Project;
-    assets: (Asset & { reportId: string })[];
-    components: (Component & { reportId: string })[];
+    assets: Asset[];
+    components: Component[];
     threats: (Threat & {
         componentName: string | null;
         componentType: number | STANDARD_COMPONENT_TYPES | null;
-        componentReportId: string | null;
+        componentNumber: number | null;
+        genericThreatNumber: number;
         interfaceName: string | null;
         damage: number;
         risk: number;
-        assets: { name: string | undefined; id: number; number: number | undefined; reportId: string | undefined }[];
+        assets: { name: string | undefined; id: number; number: number | undefined }[];
         measures: (MeasureImpact & {
-            reportId: string | undefined;
             number: number | undefined;
             name: string | undefined;
             scheduledAt: string | undefined;
@@ -65,18 +65,21 @@ export interface ProjectReport {
         netProbability: number;
         netDamage: number;
         netRisk: number;
-        reportId: string;
         bruttoColor: MatrixColorKey;
         nettoColor: MatrixColorKey;
     })[];
     measures: (Measure & {
-        threats: { id: number; number: number | undefined; reportId: string | undefined; name: string | undefined }[];
+        threats: {
+            id: number;
+            number: number | undefined;
+            genericThreatNumber: number | undefined;
+            name: string | undefined;
+        }[];
     })[];
     measureImpacts: (MeasureImpact & {
-        measureReportId: string | undefined;
-        threatReportId: string | undefined;
         measureNumber: number | undefined;
         threatNumber: number | undefined;
+        genericThreatNumber: number | undefined;
     })[];
     threatGroups: ReportThreatGroup[];
 }
@@ -84,7 +87,7 @@ export interface ProjectReport {
 // A generic threat as it appears in the report: a group header carrying the
 // shared identity and no risk, plus the ids of its threats in canonical order.
 export interface ReportThreatGroup {
-    reportId: string;
+    number: number;
     genericThreatId: number;
     name: string;
     description: string;

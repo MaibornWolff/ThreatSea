@@ -24,7 +24,6 @@
             "integrityJustification": "Data must be accurate for billing.",
             "availabilityJustification": "Required during business hours.",
             "projectId": 1,
-            "reportId": "A-01",
             "createdAt": "2024-01-01T00:00:00.000Z",
             "updatedAt": "2024-01-01T00:00:00.000Z",
             "number": 7
@@ -40,7 +39,6 @@
             "integrityJustification": "Tampered tokens grant unauthorised access.",
             "availabilityJustification": "Login must always be reachable.",
             "projectId": 1,
-            "reportId": "A-02",
             "createdAt": "2024-01-01T00:00:00.000Z",
             "updatedAt": "2024-01-01T00:00:00.000Z",
             "number": 8
@@ -61,7 +59,7 @@
             "selected": false,
             "projectId": 1,
             "symbol": null,
-            "reportId": "C.1"
+            "number": 3
         },
         {
             "id": "comp-2",
@@ -77,7 +75,7 @@
             "selected": false,
             "projectId": 1,
             "symbol": null,
-            "reportId": "C.2"
+            "number": 5
         }
     ],
     "threats": [
@@ -103,14 +101,12 @@
             "netProbability": 2,
             "netDamage": 4,
             "netRisk": 8,
-            "reportId": "T-01",
             "bruttoColor": "red",
             "nettoColor": "yellow",
             "assets": [
                 {
                     "id": 1,
                     "name": "Customer Database",
-                    "reportId": "A-01",
                     "number": 7
                 }
             ],
@@ -126,7 +122,6 @@
                     "probability": 2,
                     "damage": null,
                     "projectId": 1,
-                    "reportId": "M-01",
                     "name": "Input Validation",
                     "scheduledAt": "2024-06-01",
                     "createdAt": "2024-01-01T00:00:00.000Z",
@@ -136,9 +131,10 @@
             ],
             "createdAt": "2024-01-01T00:00:00.000Z",
             "updatedAt": "2024-01-01T00:00:00.000Z",
-            "componentReportId": "C.1",
             "genericThreatId": 101,
-            "number": 21
+            "number": 2,
+            "genericThreatNumber": 4,
+            "componentNumber": 3
         },
         {
             "id": 2,
@@ -162,23 +158,22 @@
             "netProbability": 2,
             "netDamage": 3,
             "netRisk": 6,
-            "reportId": "T-02",
             "bruttoColor": "red",
             "nettoColor": "green",
             "assets": [
                 {
                     "id": 2,
                     "name": "Authentication Service",
-                    "reportId": "A-02",
                     "number": 8
                 }
             ],
             "measures": [],
             "createdAt": "2024-01-01T00:00:00.000Z",
             "updatedAt": "2024-01-01T00:00:00.000Z",
-            "componentReportId": "C.2",
             "genericThreatId": 102,
-            "number": 22
+            "number": 1,
+            "genericThreatNumber": 2,
+            "componentNumber": 5
         }
     ],
     "measures": [
@@ -189,13 +184,12 @@
             "scheduledAt": "2024-06-01",
             "projectId": 1,
             "catalogMeasureId": null,
-            "reportId": "M-01",
             "threats": [
                 {
                     "id": 1,
-                    "reportId": "T-01",
                     "name": "SQL Injection",
-                    "number": 21
+                    "number": 2,
+                    "genericThreatNumber": 4
                 }
             ],
             "createdAt": "2024-01-01T00:00:00.000Z",
@@ -215,17 +209,15 @@
             "probability": 2,
             "damage": null,
             "projectId": 1,
-            "measureReportId": "M-01",
-            "threatReportId": "T-01",
             "createdAt": "2024-01-01T00:00:00.000Z",
             "updatedAt": "2024-01-01T00:00:00.000Z",
             "measureNumber": 14,
-            "threatNumber": 21
+            "threatNumber": 2,
+            "genericThreatNumber": 4
         }
     ],
     "threatGroups": [
         {
-            "reportId": "T.1",
             "genericThreatId": 101,
             "name": "Injection",
             "description": "Generic injection threats targeting stored data.",
@@ -236,10 +228,10 @@
             "attacker": "UNAUTHORISED_PARTIES",
             "threatIds": [
                 1
-            ]
+            ],
+            "number": 4
         },
         {
-            "reportId": "T.2",
             "genericThreatId": 102,
             "name": "Credential Attack",
             "description": "Generic threats against the authentication mechanism.",
@@ -250,7 +242,8 @@
             "attacker": "UNAUTHORISED_PARTIES",
             "threatIds": [
                 2
-            ]
+            ],
+            "number": 2
         }
     ]
 }

@@ -1,10 +1,9 @@
-export type ReferenceType = "component" | "asset" | "genericThreat" | "threat" | "measure";
+export type ReferenceType = "component" | "asset" | "genericThreat" | "measure";
 
 const REFERENCE_PREFIXES: Record<ReferenceType, string> = {
     component: "C",
     asset: "A",
     genericThreat: "T",
-    threat: "T",
     measure: "M",
 };
 

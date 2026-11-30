@@ -9,7 +9,7 @@ import { Text } from "#view/report/components/text.report.component.tsx";
 import { MATRIX_COLOR } from "#view/colors/matrix.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import type { IndexCallback, ProjectReport, ThreatReport } from "#api/types/project.types.ts";
-import { formatReference } from "#utils/reference.ts";
+import { formatReference, formatThreatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 import { getOutOfScopeReason, type OutOfScopeReason } from "#utils/report-risk.ts";
 
@@ -52,7 +52,6 @@ interface RiskInfoProps {
 
 interface HeaderProps {
     language: string;
-    reportId: string;
     reference: string;
     name: string;
     confidentiality: boolean;
@@ -62,7 +61,7 @@ interface HeaderProps {
 
 interface InformationsProps {
     componentName: ReportThreat["componentName"];
-    componentReportId: ReportThreat["componentReportId"];
+    componentNumber: ReportThreat["componentNumber"];
     showComponentsPage: boolean;
     attacker: ReportThreat["attacker"];
     pointOfAttack: ReportThreat["pointOfAttack"];
@@ -129,10 +128,10 @@ export const ThreatsDetailsPage = ({
                     .map((id) => threatsById.get(id))
                     .filter((threat): threat is ThreatReport => threat !== undefined);
                 return (
-                    <View key={group.reportId}>
+                    <View key={group.genericThreatId}>
                         <GenericThreatHeader
                             language={language}
-                            reportId={group.reportId}
+                            reference={formatReference("genericThreat", group.number)}
                             name={group.name}
                             description={group.description}
                         />
@@ -158,19 +157,19 @@ export const ThreatsDetailsPage = ({
 };
 
 interface GenericThreatHeaderProps {
-    reportId: string;
+    reference: string;
     name: string;
     description: string;
     language: string;
 }
 
-// A generic threat rendered as a group heading: its report id, name and
+// A generic threat rendered as a group heading: its reference, name and
 // catalogue description, with no risk of its own.
-const GenericThreatHeader = ({ reportId, name, description, language }: GenericThreatHeaderProps) => {
+const GenericThreatHeader = ({ reference, name, description, language }: GenericThreatHeaderProps) => {
     return (
         <View wrap={false} style={{ marginTop: s2, marginBottom: s1 }}>
             <View style={{ display: "flex", flexDirection: "row", alignItems: "center" }}>
-                <Text style={{ marginRight: s1, fontSize: 8 }}>{reportId}</Text>
+                <Text style={{ marginRight: s1, fontSize: 8 }}>{reference}</Text>
                 <Text style={{ fontWeight: 600 }}>{name}</Text>
             </View>
             {description ? (
@@ -183,7 +182,7 @@ const GenericThreatHeader = ({ reportId, name, description, language }: GenericT
 };
 
 const ThreatCard = ({
-    reportId,
+    genericThreatNumber,
     number,
     name,
     description,
@@ -194,7 +193,7 @@ const ThreatCard = ({
     measures,
     assets,
     componentName,
-    componentReportId,
+    componentNumber,
     attacker,
     pointOfAttack,
     language,
@@ -212,9 +211,10 @@ const ThreatCard = ({
     ...props
 }: ThreatCardProps) => {
     const fitsOnOnePage = threatCardFitsOnOnePage({ name, description, componentName, assets, measures });
+    const reference = formatThreatReference(genericThreatNumber, number);
     return (
         <View
-            id={`threat-${reportId}`}
+            id={`threat-${reference}`}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -243,8 +243,7 @@ const ThreatCard = ({
                 >
                     <Header
                         language={language}
-                        reportId={reportId}
-                        reference={formatReference("threat", number)}
+                        reference={reference}
                         name={name}
                         confidentiality={confidentiality}
                         integrity={integrity}
@@ -281,7 +280,7 @@ const ThreatCard = ({
                     >
                         <Informations
                             componentName={componentName}
-                            componentReportId={componentReportId}
+                            componentNumber={componentNumber}
                             showComponentsPage={showComponentsPage}
                             attacker={attacker}
                             pointOfAttack={pointOfAttack}
@@ -469,7 +468,7 @@ const RiskInfo = ({
     );
 };
 
-const Header = ({ language, reportId, reference, name, confidentiality, integrity, availability }: HeaderProps) => {
+const Header = ({ language, reference, name, confidentiality, integrity, availability }: HeaderProps) => {
     const { t } = useTranslation("report", { lng: language });
     return (
         <View
@@ -493,26 +492,9 @@ const Header = ({ language, reportId, reference, name, confidentiality, integrit
                         fontSize: 8,
                     }}
                 >
-                    {reportId}
+                    {reference}
                 </Text>
                 <Text style={{ fontWeight: 600, maxWidth: 250 }}>{name}</Text>
-            </View>
-            <View
-                style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                }}
-            >
-                <Text
-                    style={{
-                        marginRight: s1,
-                        fontSize: 8,
-                        fontStyle: "italic",
-                    }}
-                >
-                    ID: {reference}
-                </Text>
             </View>
             <View
                 style={{
@@ -555,7 +537,7 @@ const Header = ({ language, reportId, reference, name, confidentiality, integrit
 
 const Informations = ({
     componentName,
-    componentReportId,
+    componentNumber,
     showComponentsPage,
     attacker,
     pointOfAttack,
@@ -574,10 +556,13 @@ const Informations = ({
             <Text size="small" style={{ fontWeight: 600 }}>
                 {t("component")}
             </Text>
-            {componentReportId && showComponentsPage ? (
-                <Link src={`#${componentReportId}`} style={{ textDecoration: "none" }}>
+            {componentNumber !== null && showComponentsPage ? (
+                <Link
+                    src={`#component-${formatReference("component", componentNumber)}`}
+                    style={{ textDecoration: "none" }}
+                >
                     <Text size="small" style={{ marginLeft: s2 }}>
-                        {componentReportId} {componentName}
+                        {formatReference("component", componentNumber)} {componentName}
                     </Text>
                 </Link>
             ) : (
@@ -629,11 +614,15 @@ const AssetsList = ({ assets, showAssetsPage }: AssetsListProps) => {
             {assets.map((asset, j) => {
                 const label = (
                     <Text size="small" key={j} style={{ marginTop: s1 / 4 }}>
-                        {asset.reportId} {asset.name}
+                        {formatReference("asset", asset.number)} {asset.name}
                     </Text>
                 );
                 return showAssetsPage ? (
-                    <Link key={asset.id} src={`#${asset.reportId}`} style={{ textDecoration: "none" }}>
+                    <Link
+                        key={asset.id}
+                        src={`#asset-${formatReference("asset", asset.number)}`}
+                        style={{ textDecoration: "none" }}
+                    >
                         {label}
                     </Link>
                 ) : (
@@ -652,10 +641,11 @@ const MeasuresList = ({ measures, style, language, showMeasuresPage }: MeasuresL
                 {t("measures")}
             </Text>
             {measures.map((measure, i) => {
-                const { reportId, name, description } = measure;
+                const { name, description } = measure;
+                const reference = formatReference("measure", measure.number);
                 const label = (
                     <Text size="small" style={{ marginTop: s1 / 4 }}>
-                        {`${reportId} ${name}`}
+                        {`${reference} ${name}`}
                     </Text>
                 );
                 return (
@@ -668,7 +658,7 @@ const MeasuresList = ({ measures, style, language, showMeasuresPage }: MeasuresL
                         }}
                     >
                         {showMeasuresPage ? (
-                            <Link style={{ color: fontColor, textDecoration: "none" }} src={`#measure-${reportId}`}>
+                            <Link style={{ color: fontColor, textDecoration: "none" }} src={`#measure-${reference}`}>
                                 {label}
                             </Link>
                         ) : (

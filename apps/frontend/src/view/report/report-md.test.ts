@@ -32,13 +32,37 @@ describe("generateMarkdownReport – snapshot", () => {
 // ---------------------------------------------------------------------------
 
 describe("generateMarkdownReport – references", () => {
-    it("prints references instead of database ids", () => {
+    it("prints references instead of report numbers and database ids", () => {
         const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
-        expect(md).toContain("*ID: A-7*");
-        expect(md).toContain("*ID: M-14*");
-        expect(md).toContain("*ID: T-21*");
-        expect(md).toContain("[T-21 SQL Injection](#threat-T-01)");
-        expect(md).not.toMatch(/\*ID: \d+\*/);
+        expect(md).toContain(`### <a id="asset-A-7"></a>A-7 Customer Database`);
+        expect(md).toContain(`### <a id="measure-M-14"></a>M-14 Input Validation`);
+        expect(md).toContain(`#### <a id="threat-T-4.2"></a>T-4.2 SQL Injection`);
+        expect(md).toContain("[T-4.2 SQL Injection](#threat-T-4.2)");
+    });
+
+    it("contains no ID line and no report numbers", () => {
+        const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
+        expect(md).not.toContain("*ID:");
+        expect(md).not.toMatch(/\b[CAMT]\.\d/);
+    });
+
+    it("shows the generic threat reference in a group header row", () => {
+        const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
+        expect(md).toContain("| T-4 | **Injection** |");
+        expect(md).toContain("### T-4 Injection");
+    });
+
+    it("keeps the group order of the report data", () => {
+        const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
+        expect(md.indexOf("| T-4 | **Injection** |")).toBeLessThan(md.indexOf("| T-2 | **Credential Attack** |"));
+    });
+
+    it("has a matching anchor for every link target", () => {
+        const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
+        const targets = [...md.matchAll(/\]\(#([^)]+)\)/g)].map((match) => match[1]!);
+        const anchors = new Set([...md.matchAll(/id="([^"]+)"/g)].map((match) => match[1]!));
+        expect(targets.length).toBeGreaterThan(0);
+        expect(targets.filter((target) => !anchors.has(target))).toEqual([]);
     });
 });
 
@@ -176,20 +200,20 @@ describe("generateMarkdownReport – components section", () => {
         expect(md).not.toContain(`<a id="component-`);
     });
 
-    it("renders a component heading with its report id, name and anchor", () => {
+    it("renders a component heading with its reference, name and anchor", () => {
         const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
-        expect(md).toContain(`### <a id="component-C.1"></a>C.1 Database Server`);
+        expect(md).toContain(`### <a id="component-C-3"></a>C-3 Database Server`);
     });
 
-    it("links a threat to its component when componentReportId is set", () => {
+    it("links a threat to its component when componentNumber is set", () => {
         const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en" });
-        expect(md).toContain("**Component:** [C.1 Database Server](#component-C.1)");
+        expect(md).toContain("**Component:** [C-3 Database Server](#component-C-3)");
     });
 
     it("renders the threat component as plain text (no dangling link) when showComponentsPage is false", () => {
         const md = generateMarkdownReport({ ...BASE_OPTIONS, language: "en", showComponentsPage: false });
         expect(md).toContain("**Component:** Database Server");
-        expect(md).not.toContain("(#component-C.1)");
+        expect(md).not.toContain("(#component-C-3)");
     });
 
     it("renders a component heading but no description block when the component has no description", () => {
@@ -205,7 +229,7 @@ describe("generateMarkdownReport – components section", () => {
             showThreatListPage: false,
             showThreatsPage: false,
         });
-        expect(md).toContain(`### <a id="component-C.1"></a>C.1 Database Server`);
+        expect(md).toContain(`### <a id="component-C-3"></a>C-3 Database Server`);
         expect(md).not.toContain("**Description:**");
     });
 });

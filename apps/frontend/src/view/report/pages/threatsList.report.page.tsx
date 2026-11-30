@@ -6,7 +6,7 @@ import { s1, backgroundColor, s5 } from "#view/report/report.style.ts";
 import { MATRIX_COLOR } from "#view/colors/matrix.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import type { IndexCallback, ProjectReport, ThreatReport } from "#api/types/project.types.ts";
-import { formatReference } from "#utils/reference.ts";
+import { formatReference, formatThreatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 interface ThreatsListPageProps {
@@ -20,7 +20,6 @@ interface ThreatsListPageProps {
 }
 
 interface IndexThreatRowProps {
-    reportId: string;
     reference: string;
     name: string;
     componentName: string | null;
@@ -98,9 +97,9 @@ export const ThreatsListPage = ({
                     }}
                 >
                     {threatGroups.map((group) => (
-                        <View key={group.reportId}>
+                        <View key={group.genericThreatId}>
                             <IndexGenericThreatRow
-                                reportId={group.reportId}
+                                reference={formatReference("genericThreat", group.number)}
                                 name={group.name}
                                 componentName={group.componentName}
                             />
@@ -110,8 +109,7 @@ export const ThreatsListPage = ({
                                 .map((threat) => (
                                     <IndexThreatRow
                                         key={threat.id}
-                                        reportId={threat.reportId}
-                                        reference={formatReference("threat", threat.number)}
+                                        reference={formatThreatReference(threat.genericThreatNumber, threat.number)}
                                         name={threat.name}
                                         componentName={threat.componentName}
                                         nettoColor={threat.nettoColor}
@@ -134,11 +132,11 @@ export const ThreatsListPage = ({
 
 // A generic threat rendered as a bold, unlinked heading row above its threats.
 const IndexGenericThreatRow = ({
-    reportId,
+    reference,
     name,
     componentName,
 }: {
-    reportId: string;
+    reference: string;
     name: string;
     componentName: string | null;
 }) => {
@@ -156,7 +154,7 @@ const IndexGenericThreatRow = ({
         >
             <View style={{ display: "flex", flexDirection: "row", alignItems: "center", padding: s1 }}>
                 <Text size="small" style={{ textAlign: "left", width: 25 }}>
-                    {reportId}
+                    {reference}
                 </Text>
             </View>
             <View
@@ -189,10 +187,10 @@ const IndexGenericThreatRow = ({
     );
 };
 
-const IndexThreatRow = ({ reportId, reference, name, componentName, nettoColor }: IndexThreatRowProps) => {
+const IndexThreatRow = ({ reference, name, componentName, nettoColor }: IndexThreatRowProps) => {
     return (
         <Link
-            src={`#threat-${reportId}`}
+            src={`#threat-${reference}`}
             style={{
                 display: "flex",
                 flexDirection: "row",

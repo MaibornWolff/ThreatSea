@@ -20,8 +20,8 @@ describe("buildReportExcelTabs", () => {
     it("joins the asset ids and names of a threat into comma-separated strings", () => {
         const threat = createReportThreat({
             assets: [
-                { id: 1, number: 1, name: "Database", reportId: "A.1" },
-                { id: 2, number: 2, name: "API", reportId: "A.2" },
+                { id: 1, number: 1, name: "Database" },
+                { id: 2, number: 2, name: "API" },
             ],
         });
         const tabs = buildReportExcelTabs(createProjectReport({ threats: [threat] }));
@@ -49,32 +49,32 @@ describe("buildReportExcelTabs", () => {
         expect(second!["relevantMeasureNames"]).toBe("");
     });
 
-    it("shows threat references and sorts the threat rows by ascending number rather than id", () => {
+    it("shows threat references and sorts the threat rows by generic threat number, then number", () => {
         const tabs = buildReportExcelTabs(
             createProjectReport({
                 threats: [
-                    createReportThreat({ id: 1, number: 3 }),
-                    createReportThreat({ id: 2, number: 1 }),
-                    createReportThreat({ id: 3, number: 2 }),
+                    createReportThreat({ id: 1, genericThreatNumber: 4, number: 2 }),
+                    createReportThreat({ id: 2, genericThreatNumber: 2, number: 3 }),
+                    createReportThreat({ id: 3, genericThreatNumber: 4, number: 1 }),
                 ],
             })
         );
 
         const ids = (tabByName(tabs, "Threats").items as Record<string, unknown>[]).map((row) => row["id"]);
-        expect(ids).toEqual(["T-1", "T-2", "T-3"]);
+        expect(ids).toEqual(["T-2.3", "T-4.1", "T-4.2"]);
     });
 
     it("joins the impacted threats of a measure", () => {
         const measure = createReportMeasure({
             threats: [
-                { id: 91, number: 1, name: "SQL Injection", reportId: "T.1.1" },
-                { id: 92, number: 2, name: "XSS", reportId: "T.1.2" },
+                { id: 91, number: 2, genericThreatNumber: 4, name: "SQL Injection" },
+                { id: 92, number: 1, genericThreatNumber: 7, name: "XSS" },
             ],
         });
         const tabs = buildReportExcelTabs(createProjectReport({ measures: [measure] }));
 
         const [row] = tabByName(tabs, "Measures").items as Record<string, unknown>[];
-        expect(row!["impactedThreatIds"]).toBe("T-1, T-2");
+        expect(row!["impactedThreatIds"]).toBe("T-4.2, T-7.1");
         expect(row!["impactedThreatNames"]).toBe("SQL Injection, XSS");
     });
 
@@ -84,10 +84,9 @@ describe("buildReportExcelTabs", () => {
                 measureImpacts: [
                     {
                         ...createMeasureImpact({ damage: null, probability: 2 }),
-                        measureReportId: "M-01",
-                        threatReportId: "T-01",
                         measureNumber: 1,
                         threatNumber: 1,
+                        genericThreatNumber: 1,
                     },
                 ],
             })
@@ -101,15 +100,14 @@ describe("buildReportExcelTabs", () => {
     it("shows references in the id columns of the asset, measure and measure impact sheets", () => {
         const tabs = buildReportExcelTabs(
             createProjectReport({
-                assets: [{ ...createAsset({ id: 50, number: 4 }), reportId: "A.1" }],
+                assets: [{ ...createAsset({ id: 50, number: 4 }) }],
                 measures: [createReportMeasure({ id: 60, number: 5 })],
                 measureImpacts: [
                     {
                         ...createMeasureImpact({ measureId: 60, threatId: 70 }),
-                        measureReportId: "M.1",
-                        threatReportId: "T.1.1",
                         measureNumber: 5,
-                        threatNumber: 6,
+                        threatNumber: 2,
+                        genericThreatNumber: 4,
                     },
                 ],
             })
@@ -121,6 +119,6 @@ describe("buildReportExcelTabs", () => {
         expect(asset!["id"]).toBe("A-4");
         expect(measure!["id"]).toBe("M-5");
         expect(impact!["measureId"]).toBe("M-5");
-        expect(impact!["threatId"]).toBe("T-6");
+        expect(impact!["threatId"]).toBe("T-4.2");
     });
 });

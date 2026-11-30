@@ -7,12 +7,11 @@ import { measureCardFitsOnOnePage } from "#view/report/pages/report-card-page-fi
 import { Text } from "#view/report/components/text.report.component.tsx";
 import { backgroundColor, s1 } from "#view/report/report.style.ts";
 import type { IndexCallback, ProjectReport } from "#api/types/project.types.ts";
-import { formatReference } from "#utils/reference.ts";
+import { formatReference, formatThreatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 type ReportMeasure = Omit<ProjectReport["measures"][number], "scheduledAt"> & {
     scheduledAt: string;
-    reportId?: string;
 };
 
 type MeasureThreat = ReportMeasure["threats"][number];
@@ -86,11 +85,11 @@ export const MeasuresDetailsPage = ({
     );
 };
 
-const MeasureCard = ({ language, reportId, number, name, description, scheduledAt, threats }: MeasureCardProps) => {
+const MeasureCard = ({ language, number, name, description, scheduledAt, threats }: MeasureCardProps) => {
     const fitsOnOnePage = measureCardFitsOnOnePage({ name, description, threats });
     return (
         <View
-            id={`measure-${reportId}`}
+            id={`measure-${formatReference("measure", number)}`}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -110,25 +109,8 @@ const MeasureCard = ({ language, reportId, number, name, description, scheduledA
                 }}
             >
                 <Text style={{ fontWeight: 600 }}>
-                    {reportId} {name}
+                    {formatReference("measure", number)} {name}
                 </Text>
-                <View
-                    style={{
-                        display: "flex",
-                        flexDirection: "row",
-                        alignItems: "center",
-                    }}
-                >
-                    <Text
-                        style={{
-                            marginRight: s1,
-                            fontSize: 8,
-                            fontStyle: "italic",
-                        }}
-                    >
-                        ID: {formatReference("measure", number)}
-                    </Text>
-                </View>
                 <Text
                     size="small"
                     style={{
@@ -197,7 +179,7 @@ const ThreatsList = ({ threats, language }: ThreatsListProps) => {
             {threats.map((threat, j) => (
                 <Link
                     key={threat.id}
-                    src={`#threat-${threat.reportId}`}
+                    src={`#threat-${formatThreatReference(threat.genericThreatNumber, threat.number)}`}
                     style={{
                         textDecoration: "none",
                     }}
@@ -209,7 +191,7 @@ const ThreatsList = ({ threats, language }: ThreatsListProps) => {
                             marginTop: s1 / 4,
                         }}
                     >
-                        {formatReference("threat", threat.number)} {threat.name}
+                        {formatThreatReference(threat.genericThreatNumber, threat.number)} {threat.name}
                     </Text>
                 </Link>
             ))}

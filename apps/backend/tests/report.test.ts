@@ -52,6 +52,16 @@ function makeSystemBody(componentNames: string[], description?: string) {
     };
 }
 
+const hasReportIdKey = (value: unknown): boolean => {
+    if (Array.isArray(value)) {
+        return value.some(hasReportIdKey);
+    }
+    if (value !== null && typeof value === "object") {
+        return Object.entries(value).some(([key, nested]) => /reportid/i.test(key) || hasReportIdKey(nested));
+    }
+    return false;
+};
+
 let projectId: number;
 let catalogId: number;
 let cookies: string[];
@@ -116,7 +126,7 @@ describe("report", () => {
         expect(Array.isArray(res.body.components)).toBe(true);
     });
 
-    it("sorts components by name and tags them with sequential report ids", async () => {
+    it("sorts components by name and carries their numbers", async () => {
         // Save a system whose components are intentionally out of alphabetical order.
         await request(app)
             .put("/api/projects/" + projectId + "/system")
@@ -134,10 +144,11 @@ describe("report", () => {
             "Alpha Service",
             "Zebra Service",
         ]);
-        expect(res.body.components.map((component: { reportId: string }) => component.reportId)).toEqual([
-            "C.1",
-            "C.2",
-        ]);
+        const numbers = res.body.components.map((component: { number: number }) => component.number);
+        expect(numbers).toHaveLength(2);
+        expect(numbers.every((number: unknown) => typeof number === "number")).toBe(true);
+        expect(new Set(numbers).size).toBe(2);
+        expect(hasReportIdKey(res.body)).toBe(false);
     });
 
     it("carries the component description through into the report", async () => {
@@ -326,6 +337,63 @@ describe("report risk of out-of-scope threats", () => {
         expect(res.body.measures[0].threats[0].number).toEqual(threat!.number);
         expect(res.body.measureImpacts[0].measureNumber).toEqual(101);
         expect(res.body.measureImpacts[0].threatNumber).toEqual(threat!.number);
+        expect(res.body.measureImpacts[0].genericThreatNumber).toEqual(res.body.threats[0].genericThreatNumber);
+        expect(res.body.measures[0].threats[0].genericThreatNumber).toEqual(res.body.threats[0].genericThreatNumber);
+        expect(res.body.threatGroups[0].number).toEqual(res.body.threats[0].genericThreatNumber);
+        expect(res.body.threats[0].componentNumber).toBeNull();
+        expect(hasReportIdKey(res.body)).toBe(false);
+    });
+
+    it("keeps net-risk order with references out of numeric order", async () => {
+        const lowRiskCatalogThreat = await request(app)
+            .post("/api/catalogs/" + catalogId + "/threats")
+            .send({ ...CATALOG_THREAT, name: "Low Risk Threat", probability: 1 })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(lowRiskCatalogThreat.statusCode).toEqual(200);
+        const highRiskCatalogThreat = await request(app)
+            .post("/api/catalogs/" + catalogId + "/threats")
+            .send({ ...CATALOG_THREAT, name: "High Risk Threat", probability: 3 })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(highRiskCatalogThreat.statusCode).toEqual(200);
+
+        const [asset] = await db
+            .insert(assets)
+            .values({
+                number: 100,
+                name: "Asset 1",
+                description: "",
+                confidentiality: 4,
+                integrity: 5,
+                availability: 1,
+                confidentialityJustification: "",
+                integrityJustification: "",
+                availabilityJustification: "",
+                projectId,
+            })
+            .returning();
+        await updateSystem(projectId, { data: systemDataWithPointOfAttack([asset!.id]) });
+
+        const res = await request(app)
+            .get("/api/projects/" + projectId + "/report")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+
+        const groupNumbers = res.body.threatGroups.map((group: { number: number }) => group.number);
+        expect(groupNumbers).toHaveLength(2);
+        expect(res.body.threatGroups.map((group: { name: string }) => group.name)).toEqual([
+            "High Risk Threat",
+            "Low Risk Threat",
+        ]);
+        expect(groupNumbers[0]).toBeGreaterThan(groupNumbers[1]);
+        for (const threat of res.body.threats) {
+            const group = res.body.threatGroups.find((candidate: { threatIds: number[] }) =>
+                candidate.threatIds.includes(threat.id)
+            );
+            expect(threat.genericThreatNumber).toEqual(group.number);
+        }
     });
 });
 

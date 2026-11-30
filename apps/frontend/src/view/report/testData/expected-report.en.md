@@ -117,13 +117,13 @@ For the existence of the company
 
 ## <a id="chapter-componentsDetails"></a>Components
 
-### <a id="component-C.1"></a>C.1 Database Server
+### <a id="component-C-3"></a>C-3 Database Server
 
 **Description:**
 
 Central PostgreSQL database storing all customer and order records.
 
-### <a id="component-C.2"></a>C.2 Login Form
+### <a id="component-C-5"></a>C-5 Login Form
 
 **Description:**
 
@@ -134,9 +134,7 @@ Public-facing web form handling user authentication.
 
 ## <a id="chapter-assetsDetails"></a>Assets
 
-### <a id="asset-A-01"></a>A-01 Customer Database
-
-*ID: A-7*
+### <a id="asset-A-7"></a>A-7 Customer Database
 
 | Confidentiality | Integrity | Availability |
 |---|---|---|
@@ -158,9 +156,7 @@ Data must be accurate for billing.
 
 Required during business hours.
 
-### <a id="asset-A-02"></a>A-02 Authentication Service
-
-*ID: A-8*
+### <a id="asset-A-8"></a>A-8 Authentication Service
 
 | Confidentiality | Integrity | Availability |
 |---|---|---|
@@ -187,9 +183,7 @@ Login must always be reachable.
 
 ## <a id="chapter-measuresDetails"></a>Measures
 
-### <a id="measure-M-01"></a>M-01 Input Validation
-
-*ID: M-14*
+### <a id="measure-M-14"></a>M-14 Input Validation
 
 *2024-06-01*
 
@@ -199,7 +193,7 @@ Use parameterised queries and input sanitisation to prevent injection attacks.
 
 **Threats:**
 
-- [T-21 SQL Injection](#threat-T-01)
+- [T-4.2 SQL Injection](#threat-T-4.2)
 
 
 ---
@@ -208,23 +202,21 @@ Use parameterised queries and input sanitisation to prevent injection attacks.
 
 | ID | Name | Component |
 |----|---------|-----------|
-| T.1 | **Injection** | Database Server |
-| T-01 | [SQL Injection](#threat-T-01) | Database Server |
-| T.2 | **Credential Attack** | Login Form |
-| T-02 | [Brute Force Login](#threat-T-02) | Login Form |
+| T-4 | **Injection** | Database Server |
+| T-4.2 | [SQL Injection](#threat-T-4.2) | Database Server |
+| T-2 | **Credential Attack** | Login Form |
+| T-2.1 | [Brute Force Login](#threat-T-2.1) | Login Form |
 
 
 ---
 
 ## <a id="chapter-riskDetails"></a>Threats
 
-### T.1 Injection
+### T-4 Injection
 
 Generic injection threats targeting stored data.
 
-#### <a id="threat-T-01"></a>T-01 SQL Injection
-
-*ID: T-21*
+#### <a id="threat-T-4.2"></a>T-4.2 SQL Injection
 
 *Confidentiality, Integrity*
 
@@ -233,7 +225,7 @@ Generic injection threats targeting stored data.
 | gross | 3 | 4 | 12 |
 | net | 2 | 4 | 8 |
 
-**Component:** [C.1 Database Server](#component-C.1)
+**Component:** [C-3 Database Server](#component-C-3)
 
 **Attackers:** Unauthorised Parties
 
@@ -246,19 +238,17 @@ This can lead to data exfiltration or destruction.
 
 **Assets:**
 
-- [A-01 Customer Database](#asset-A-01)
+- [A-7 Customer Database](#asset-A-7)
 
 **Measures:**
 
-- [M-01 Input Validation](#measure-M-01)<br>*Parameterised queries have been added to all database calls.*
+- [M-14 Input Validation](#measure-M-14)<br>*Parameterised queries have been added to all database calls.*
 
-### T.2 Credential Attack
+### T-2 Credential Attack
 
 Generic threats against the authentication mechanism.
 
-#### <a id="threat-T-02"></a>T-02 Brute Force Login
-
-*ID: T-22*
+#### <a id="threat-T-2.1"></a>T-2.1 Brute Force Login
 
 *Confidentiality*
 
@@ -267,7 +257,7 @@ Generic threats against the authentication mechanism.
 | gross | 4 | 3 | 12 |
 | net | 2 | 3 | 6 |
 
-**Component:** [C.2 Login Form](#component-C.2)
+**Component:** [C-5 Login Form](#component-C-5)
 
 **Attackers:** Unauthorised Parties
 
@@ -279,4 +269,4 @@ Repeated login attempts to guess credentials.
 
 **Assets:**
 
-- [A-02 Authentication Service](#asset-A-02)
+- [A-8 Authentication Service](#asset-A-8)

@@ -1,14 +1,14 @@
 import { Fragment } from "react";
 import { View } from "@react-pdf/renderer";
 import type { IndexCallback, Project, ProjectReport } from "#api/types/project.types.ts";
+import type { Component } from "#api/types/system.types.ts";
 import { backgroundColor, s1 } from "#view/report/report.style.ts";
 import { Page } from "#view/report/components/page.report.component.tsx";
 import { componentCardFitsOnOnePage } from "#view/report/pages/report-card-page-fit.ts";
 import { useTranslation } from "react-i18next";
 import { Text } from "#view/report/components/text.report.component.tsx";
+import { formatReference } from "#utils/reference.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
-
-type ComponentWithReportId = ProjectReport["components"][number];
 
 interface ComponentsDetailsPageProps {
     indexCallback: IndexCallback;
@@ -16,10 +16,10 @@ interface ComponentsDetailsPageProps {
     project: Project;
     logo?: string;
     date: string;
-    components: ComponentWithReportId[];
+    components: ProjectReport["components"];
 }
 
-interface ComponentCardProps extends ComponentWithReportId {
+interface ComponentCardProps extends Component {
     language: string;
 }
 
@@ -68,12 +68,12 @@ export const ComponentsDetailsPage = ({
     );
 };
 
-const ComponentCard = ({ name, description, reportId, language }: ComponentCardProps) => {
+const ComponentCard = ({ name, description, number, language }: ComponentCardProps) => {
     const { t } = useTranslation("report", { lng: language });
     const fitsOnOnePage = componentCardFitsOnOnePage({ name, description });
     return (
         <View
-            id={reportId}
+            id={`component-${formatReference("component", number)}`}
             wrap={!fitsOnOnePage}
             style={{
                 backgroundColor,
@@ -93,7 +93,7 @@ const ComponentCard = ({ name, description, reportId, language }: ComponentCardP
                 }}
             >
                 <Text style={{ fontWeight: 600 }}>
-                    {reportId} {name}
+                    {formatReference("component", number)} {name}
                 </Text>
                 {description && (
                     <View
