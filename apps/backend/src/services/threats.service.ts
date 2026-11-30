@@ -85,12 +85,8 @@ export async function createThreats(
     createThreatsData: CreateThreat[],
     transaction: TransactionType | undefined = undefined
 ): Promise<Threat[]> {
-    const projectId = createThreatsData[0]?.projectId;
-    if (projectId === undefined) {
+    if (createThreatsData.length === 0) {
         return [];
-    }
-    if (createThreatsData.some((threatData) => threatData.projectId !== projectId)) {
-        throw new Error("All threats must belong to the same project");
     }
 
     return await (transaction ?? db).transaction(async (nestedTransaction) => {

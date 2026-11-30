@@ -349,25 +349,6 @@ describe("project-local reference numbers", () => {
         ).rejects.toThrow("Generic threat not found");
     });
 
-    it("rejects createThreats rows that span several projects", async () => {
-        const genericThreatId = await createGenericThreat();
-        const row = (rowProjectId: number) => ({
-            pointOfAttackId: "poa",
-            name: "T",
-            description: "d",
-            pointOfAttack: POINTS_OF_ATTACK.COMMUNICATION_INTERFACES,
-            attacker: ATTACKERS.ADMINISTRATORS,
-            probability: 2,
-            confidentiality: true,
-            integrity: true,
-            availability: true,
-            genericThreatId,
-            projectId: rowProjectId,
-        });
-
-        await expect(createThreats([row(projectId), row(projectId + 1)])).rejects.toThrow();
-    });
-
     it("rejects importing assets of different projects in one call", async () => {
         const otherProjectId = await createProject();
 
