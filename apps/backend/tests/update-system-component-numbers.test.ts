@@ -17,6 +17,7 @@ import type { Component, PointOfAttack, SystemData } from "#types/system.types.j
 import { updateSystem } from "#services/updateSystem.service.js";
 import { getGenericThreatsByProjectId } from "#services/generic-threats.service.js";
 import { getThreatsByProjectId } from "#services/threats.service.js";
+import { waitUntilBlockedBy } from "./wait-until-blocked.js";
 
 let projectId: number;
 let catalogId: number;
@@ -295,7 +296,7 @@ describe("updateSystem component numbering", () => {
         await db.transaction(async (projectLockingTransaction) => {
             await projectLockingTransaction.select().from(projects).where(eq(projects.id, projectId)).for("update");
             savedSystem = saveComponents([makeComponent("a")]);
-            await new Promise((resolve) => setTimeout(resolve, 300));
+            await waitUntilBlockedBy(projectLockingTransaction);
 
             const lockedSystems = await projectLockingTransaction
                 .select({ projectId: systems.projectId })
