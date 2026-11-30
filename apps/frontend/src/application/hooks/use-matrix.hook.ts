@@ -191,15 +191,15 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
                 t(`pointsOfAttackList.${threat.pointOfAttack}`),
             ];
 
-            return (
-                ((selectedCell === null ||
-                    (threat.newProbability === selectedCell?.probability &&
-                        threat.newDamage === selectedCell?.damage)) &&
-                    searchableValues.some((searchableValue) =>
-                        searchableValue.toLowerCase().includes(lowerCaseSearchValue)
-                    )) ||
-                matchesThreatReferenceSearch(threat, threatSearchValue)
-            );
+            const isInSelectedCell =
+                selectedCell === null ||
+                (threat.newProbability === selectedCell.probability && threat.newDamage === selectedCell.damage);
+            const matchesSearch =
+                searchableValues.some((searchableValue) =>
+                    searchableValue.toLowerCase().includes(lowerCaseSearchValue)
+                ) || matchesThreatReferenceSearch(threat, threatSearchValue);
+
+            return isInSelectedCell && matchesSearch;
         });
     }, [threats, selectedCell, threatSearchValue, t]);
 

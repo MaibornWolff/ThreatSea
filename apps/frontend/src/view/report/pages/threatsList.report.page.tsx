@@ -154,7 +154,7 @@ const IndexGenericThreatRow = ({
             wrap={false}
         >
             <View style={{ display: "flex", flexDirection: "row", alignItems: "center", padding: s1 }}>
-                <Text size="small" style={{ textAlign: "left", width: 25 }}>
+                <Text size="small" style={{ textAlign: "left", width: s5 }}>
                     {reference}
                 </Text>
             </View>
@@ -215,7 +215,7 @@ const IndexThreatRow = ({ reference, name, componentName, nettoColor }: IndexThr
                     size="small"
                     style={{
                         textAlign: "left",
-                        width: 40,
+                        width: s5,
                     }}
                 >
                     {reference}

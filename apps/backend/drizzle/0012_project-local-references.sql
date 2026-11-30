@@ -45,7 +45,7 @@ UPDATE "systems" SET "data" = jsonb_set(
         ORDER BY position)
      FROM jsonb_array_elements("data"->'components') WITH ORDINALITY AS numbered(component, position))
 )
-WHERE jsonb_typeof("data"->'components') = 'array' AND jsonb_array_length("data"->'components') > 0;
+WHERE jsonb_typeof("data"->'components') = 'array' AND "data"->'components' <> '[]'::jsonb;
 
 UPDATE "projects" SET "next_component_number" = COALESCE((
     SELECT jsonb_array_length("systems"."data"->'components')

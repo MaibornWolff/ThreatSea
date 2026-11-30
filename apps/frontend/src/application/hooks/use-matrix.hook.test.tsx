@@ -191,6 +191,31 @@ describe("useMatrix", () => {
             expect(searchResultCount("42")).toBe(0);
             expect(searchResultCount("T-42")).toBe(0);
         });
+
+        it("finds a threat by its reference only inside the selected matrix cell", () => {
+            const { result } = renderUseMatrix({
+                threats: [
+                    createThreat({
+                        id: 42,
+                        genericThreatNumber: 4,
+                        number: 2,
+                        probability: 3,
+                        confidentiality: true,
+                        assets: [createAsset({ id: 1 })],
+                    }),
+                ],
+            });
+            const searchResultCountInCell = (probability: number, damage: number) => {
+                act(() => {
+                    result.current.setSelectedCell({ probability, damage });
+                    result.current.setThreatSearchValue("T-4.2");
+                });
+                return result.current.threats.length;
+            };
+
+            expect(searchResultCountInCell(3, 3)).toBe(1);
+            expect(searchResultCountInCell(1, 1)).toBe(0);
+        });
     });
 
     describe("out-of-scope status", () => {

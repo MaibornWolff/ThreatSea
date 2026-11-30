@@ -42,7 +42,7 @@ beforeAll(async () => {
          OVERRIDING SYSTEM VALUE
          VALUES (1, 'Catalog threat', 'd', 'COMMUNICATION_INTERFACES', 'ADMINISTRATORS', 2, true, true, true, 1)`
     );
-    for (const projectId of [1, 2, 3, 4, 5]) {
+    for (const projectId of [1, 2, 3, 4, 5, 6]) {
         await client.query(
             `INSERT INTO "projects" ("id", "name", "description", "catalogId") OVERRIDING SYSTEM VALUE VALUES ($1, 'Project', 'd', 1)`,
             [projectId]
@@ -112,6 +112,7 @@ beforeAll(async () => {
     await insertSystem(3, { components: [] });
     await insertSystem(4, { connections: [] });
     await insertSystem(5, { components: [null, { id: "z", name: "Z" }, "text"] });
+    await insertSystem(6, { components: null });
 
     await runMigrationFile(REFERENCES_MIGRATION);
 });
@@ -184,12 +185,13 @@ describe("project-local references migration", () => {
 
     it("leaves systems without components untouched", async () => {
         const systems = await client.query(
-            `SELECT "projectId", "data" FROM "systems" WHERE "projectId" IN (2, 3, 4) ORDER BY "projectId"`
+            `SELECT "projectId", "data" FROM "systems" WHERE "projectId" IN (2, 3, 4, 6) ORDER BY "projectId"`
         );
         expect(systems.rows).toEqual([
             { projectId: 2, data: null },
             { projectId: 3, data: { components: [] } },
             { projectId: 4, data: { connections: [] } },
+            { projectId: 6, data: { components: null } },
         ]);
     });
 
@@ -237,6 +239,13 @@ describe("project-local references migration", () => {
                 next_generic_threat_number: 1,
                 next_measure_number: 1,
                 next_component_number: 4,
+            },
+            {
+                id: 6,
+                next_asset_number: 1,
+                next_generic_threat_number: 1,
+                next_measure_number: 1,
+                next_component_number: 1,
             },
         ]);
     });

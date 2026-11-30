@@ -16,6 +16,9 @@ export async function waitUntilBlockedBy(blockingTransaction: TransactionType): 
     const deadline = Date.now() + TIMEOUT_IN_MILLISECONDS;
 
     while (Date.now() < deadline) {
+        // pg_stat_activity keeps its first snapshot for the whole transaction; clear it so a
+        // session the competitor opens after the first poll becomes visible.
+        await blockingTransaction.execute(sql`SELECT pg_stat_clear_snapshot()`);
         const { rows } = await blockingTransaction.execute<{ blocked: number }>(
             sql`SELECT count(*)::int AS "blocked" FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`
         );
