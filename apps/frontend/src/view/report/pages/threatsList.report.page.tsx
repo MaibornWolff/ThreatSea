@@ -80,7 +80,7 @@ export const ThreatsListPage = ({
                         justifyContent: "space-between",
                     }}
                 >
-                    <Text size="small" style={{ width: s5, padding: s1 }}>
+                    <Text size="small" style={{ width: s5 + 2 * s1, padding: s1 }}>
                         ID
                     </Text>
                     <Text size="small" style={{ flex: 4, padding: s1, paddingLeft: s1 + 2 }}>
