@@ -83,16 +83,15 @@ const MeasureImpactByMeasureDialog = ({
     const location = useLocation();
     const dispatch = useAppDispatch();
     const { values: preselectedValues, cancelDialog } = useDialog<MeasureImpactFormValues | null>("measureImpacts");
-    const { suggestedMeasures, appliedMeasures, filteredCatalogMeasures, remainingMeasures } = useMeasureSuggestions({
-        selectedThreat: threat,
-        projectId: project.id,
-        catalogId: project.catalogId,
-    });
+    const { suggestedMeasures, appliedMeasures, filteredCatalogMeasures, remainingMeasures, measures } =
+        useMeasureSuggestions({
+            selectedThreat: threat,
+            projectId: project.id,
+            catalogId: project.catalogId,
+        });
 
     const disableSelect = !!measureImpact;
-    const referencedMeasure = [...appliedMeasures, ...suggestedMeasures, ...remainingMeasures].find(
-        (measure) => measure.id === measureImpact?.measureId
-    );
+    const referencedMeasure = measures.find((measure) => measure.id === measureImpact?.measureId);
     const [measureSelectOpen, setMeasureSelectOpen] = useState(false);
 
     const {
@@ -254,7 +253,7 @@ const MeasureImpactByMeasureDialog = ({
                             textAlign: "right",
                         }}
                     >
-                        ID: {formatReference("measure", referencedMeasure.number)}
+                        {formatReference("measure", referencedMeasure.number)}
                     </Typography>
                 )}
                 <Box sx={{ display: "flex", alignItems: "center", mt: 2, mb: 1 }}>

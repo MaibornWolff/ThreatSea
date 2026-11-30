@@ -77,7 +77,8 @@ describe("AddThreatMainTab", () => {
     it("renders the threat reference", () => {
         renderMainTab({ genericThreatNumber: 4, threatNumber: 2 });
 
-        expect(screen.getByText("ID: T-4.2")).toBeInTheDocument();
+        expect(screen.getByText("T-4.2")).toBeInTheDocument();
+        expect(screen.queryByText(/^ID:/)).not.toBeInTheDocument();
     });
 
     it("renders the C/I/A protection-goal switches, the status select and the probability field", () => {

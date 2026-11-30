@@ -20,7 +20,8 @@ describe("MeasureDetailsDialog — reference", () => {
             />
         );
 
-        expect(screen.getByText("ID: M-4")).toBeInTheDocument();
-        expect(screen.queryByText("ID: 90")).not.toBeInTheDocument();
+        expect(screen.getByText("M-4")).toBeInTheDocument();
+        expect(screen.queryByText(/^ID:/)).not.toBeInTheDocument();
+        expect(screen.queryByText("90")).not.toBeInTheDocument();
     });
 });

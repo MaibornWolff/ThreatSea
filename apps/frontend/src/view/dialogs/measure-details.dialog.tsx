@@ -255,7 +255,7 @@ const MeasureDetailsDialog = ({ project, measure, initialTab, ...props }: Measur
                                 textAlign: "right",
                             }}
                         >
-                            ID: {formatReference("measure", measure.number)}
+                            {formatReference("measure", measure.number)}
                         </Typography>
                     )}
                     <BoxNameTextField

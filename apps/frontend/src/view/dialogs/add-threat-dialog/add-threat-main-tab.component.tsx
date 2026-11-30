@@ -102,7 +102,7 @@ export const AddThreatMainTab = ({
                     textAlign: "right",
                 }}
             >
-                ID: {formatThreatReference(genericThreatNumber, threatNumber)}
+                {formatThreatReference(genericThreatNumber, threatNumber)}
             </Typography>
 
             <BoxNameTextField register={register} error={errors?.name} margin="normal" data-testid="EditThreatName" />

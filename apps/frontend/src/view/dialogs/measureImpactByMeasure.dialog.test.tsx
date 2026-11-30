@@ -35,15 +35,24 @@ describe("MeasureImpactByMeasureDialog — reference", () => {
 
         renderDialog(90);
 
-        expect(screen.getByText("ID: M-4")).toBeInTheDocument();
-        expect(screen.queryByText("ID: 90")).not.toBeInTheDocument();
+        expect(screen.getByText("M-4")).toBeInTheDocument();
+        expect(screen.queryByText(/^ID:/)).not.toBeInTheDocument();
+        expect(screen.queryByText("90")).not.toBeInTheDocument();
     });
 
-    it("omits the ID line when the measure is not among the loaded measures", () => {
+    it("omits the reference while the measure is not loaded", () => {
         mockUseMeasures({ items: [createMeasure({ id: 91, number: 9 })] });
 
         renderDialog(90);
 
-        expect(screen.queryByText(/^ID:/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/^M-\d+$/)).not.toBeInTheDocument();
+    });
+
+    it("shows the reference of a measure that is not offered for this threat", () => {
+        mockUseMeasures({ items: [createMeasure({ id: 90, number: 4, catalogMeasureId: null })] });
+
+        renderDialog(90);
+
+        expect(screen.getByText("M-4")).toBeInTheDocument();
     });
 });

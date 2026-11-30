@@ -183,7 +183,7 @@ const AddAssetDialog = ({ projectId, asset, userRole, onDialogClose, ...props }:
                             textAlign: "right",
                         }}
                     >
-                        ID: {formatReference("asset", asset.number)}
+                        {formatReference("asset", asset.number)}
                     </Typography>
                 )}
                 <NameTextField

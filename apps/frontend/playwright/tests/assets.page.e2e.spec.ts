@@ -148,6 +148,7 @@ test.describe("Assets Page Tests", () => {
         await page.reload();
 
         await pg.assetListEntries.first().click();
+        await expect(page.getByText(/^A-\d+$/)).toBeVisible();
         await pg.nameInput.fill(updatedName);
         await pg.confidentialityInput.fill(updatedC.toString());
         await pg.integrityInput.fill(updatedI.toString());

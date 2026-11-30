@@ -33,8 +33,9 @@ describe("AddAssetDialog — reference", () => {
     it("shows the asset's reference instead of its database id", () => {
         setup({ asset: createAsset({ id: 101, number: 7 }) });
 
-        expect(screen.getByText("ID: A-7")).toBeInTheDocument();
-        expect(screen.queryByText("ID: 101")).not.toBeInTheDocument();
+        expect(screen.getByText("A-7")).toBeInTheDocument();
+        expect(screen.queryByText(/^ID:/)).not.toBeInTheDocument();
+        expect(screen.queryByText("101")).not.toBeInTheDocument();
     });
 });
 
