@@ -297,7 +297,7 @@ describe("project-local reference numbers", () => {
         expect([created.number, created.nextThreatNumber]).toEqual([2, 1]);
     });
 
-    it("updateThreat ignores genericThreatId, projectId and number", async () => {
+    it("updateThreat ignores genericThreatId, projectId, pointOfAttackId, pointOfAttack, attacker and number", async () => {
         const genericThreatId = await createGenericThreat();
         const otherGenericThreatId = await createGenericThreat();
         const otherProjectId = await createProject();
@@ -316,15 +316,29 @@ describe("project-local reference numbers", () => {
             number: 99,
             genericThreatId: otherGenericThreatId,
             projectId: otherProjectId,
+            pointOfAttackId: "other-point-of-attack",
+            pointOfAttack: POINTS_OF_ATTACK.USER_INTERFACE,
+            attacker: ATTACKERS.SYSTEM_USERS,
         });
 
         expect(updated.statusCode).toBe(200);
         const [stored] = await db.select().from(threats).where(eq(threats.id, created.body.id));
-        expect([stored!.name, stored!.number, stored!.genericThreatId, stored!.projectId]).toEqual([
+        expect([
+            stored!.name,
+            stored!.number,
+            stored!.genericThreatId,
+            stored!.projectId,
+            stored!.pointOfAttackId,
+            stored!.pointOfAttack,
+            stored!.attacker,
+        ]).toEqual([
             "Renamed",
             1,
             genericThreatId,
             projectId,
+            created.body.pointOfAttackId,
+            POINTS_OF_ATTACK.COMMUNICATION_INTERFACES,
+            ATTACKERS.ADMINISTRATORS,
         ]);
     });
 

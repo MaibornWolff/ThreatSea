@@ -4,7 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { db } from "#db/index.js";
-import { assets, catalogs, measureImpacts, measures, threats, usersCatalogs } from "#db/schema.js";
+import { assets, catalogs, genericThreats, measureImpacts, measures, threats, usersCatalogs } from "#db/schema.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { app } from "#server.js";
 import { LANGUAGES } from "#types/languages.type.js";
@@ -16,7 +16,7 @@ import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
 import type { PointOfAttack, SystemData } from "#types/system.types.js";
 import { updateSystem } from "#services/updateSystem.service.js";
 import { nanoid } from "nanoid";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 const VALID_PROJECT: Omit<InstanceType<typeof CreateProjectRequest>, "catalogId"> = {
     name: "Project 1",
@@ -375,6 +375,18 @@ describe("report risk of out-of-scope threats", () => {
             .returning();
         await updateSystem(projectId, { data: systemDataWithPointOfAttack([asset!.id]) });
 
+        // The catalog query order is not guaranteed, so pin the numbers: the high-risk group gets the higher one.
+        const LOW_RISK_NUMBER = 101;
+        const HIGH_RISK_NUMBER = 102;
+        await db
+            .update(genericThreats)
+            .set({ number: LOW_RISK_NUMBER })
+            .where(and(eq(genericThreats.projectId, projectId), eq(genericThreats.name, "Low Risk Threat")));
+        await db
+            .update(genericThreats)
+            .set({ number: HIGH_RISK_NUMBER })
+            .where(and(eq(genericThreats.projectId, projectId), eq(genericThreats.name, "High Risk Threat")));
+
         const res = await request(app)
             .get("/api/projects/" + projectId + "/report")
             .set("X-CSRF-TOKEN", csrfToken)
@@ -387,6 +399,7 @@ describe("report risk of out-of-scope threats", () => {
             "High Risk Threat",
             "Low Risk Threat",
         ]);
+        expect(groupNumbers).toEqual([HIGH_RISK_NUMBER, LOW_RISK_NUMBER]);
         expect(groupNumbers[0]).toBeGreaterThan(groupNumbers[1]);
         for (const threat of res.body.threats) {
             const group = res.body.threatGroups.find((candidate: { threatIds: number[] }) =>

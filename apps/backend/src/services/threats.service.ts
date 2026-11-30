@@ -108,7 +108,9 @@ export async function createThreats(
         });
 
         const numbersByIndex = new Map<number, number>();
-        for (const [genericThreatId, indexes] of indexesByGenericThreatId) {
+        // Lock the generic threat rows in a stable order so concurrent multi-row allocations cannot deadlock.
+        const sortedGroups = [...indexesByGenericThreatId].sort(([first], [second]) => first - second);
+        for (const [genericThreatId, indexes] of sortedGroups) {
             const numbers = await allocateThreatNumbers(genericThreatId, indexes.length, nestedTransaction);
             indexes.forEach((threatIndex, position) => numbersByIndex.set(threatIndex, numbers[position]!));
         }
@@ -205,7 +207,7 @@ export async function updateThreat(threatId: number, updateThreatData: UpdateThr
             integrity: updateThreatData.integrity,
             availability: updateThreatData.availability,
             status: updateThreatData.status,
-        })
+        } satisfies Record<keyof UpdateThreat, unknown>)
         .where(eq(threats.id, threatId))
         .returning();
 

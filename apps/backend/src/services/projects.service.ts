@@ -53,22 +53,22 @@ function calcDamage(threat: ReportThreat) {
  * and risk + damage produced.
  *
  * @param {object[]} threats - Data of the threats.
- * @param measuresWithIds
- * @param {object[]} assetsWithId - Assets of the project
+ * @param {Measure[]} projectMeasures - Measures of the project
+ * @param {Asset[]} projectAssets - Assets of the project
  * @param {object[]} measureImpacts - measureImpacts of the Project
  * @returns Array of object of the transformed threat data.
  */
 function transformThreats(
     threats: ReportThreat[],
-    measuresWithIds: Measure[],
-    assetsWithId: Asset[],
+    projectMeasures: Measure[],
+    projectAssets: Asset[],
     measureImpacts: MeasureImpact[]
 ) {
     return threats
         .map((threat) => {
             const { probability, attacker, pointOfAttack, assets } = threat;
             const matchedAssets = assets.map((threatAsset) => {
-                const matchingAsset = assetsWithId.find((asset) => asset.id === threatAsset.id);
+                const matchingAsset = projectAssets.find((asset) => asset.id === threatAsset.id);
                 return {
                     name: matchingAsset?.name,
                     id: matchingAsset?.id,
@@ -76,8 +76,8 @@ function transformThreats(
                 };
             });
             const threatMeasureImpacts = measureImpacts.filter((measureImpact) => measureImpact.threatId === threat.id);
-            const measures = threatMeasureImpacts.map((measureImpact) => {
-                const measure = measuresWithIds.find((measure) => measure.id === measureImpact.measureId);
+            const threatMeasures = threatMeasureImpacts.map((measureImpact) => {
+                const measure = projectMeasures.find((measure) => measure.id === measureImpact.measureId);
                 return {
                     ...measureImpact,
                     number: measure?.number,
@@ -94,7 +94,7 @@ function transformThreats(
                 attacker,
                 pointOfAttack,
                 assets: matchedAssets,
-                measures: measures.sort((a, b) => ((a.scheduledAt ?? "") < (b.scheduledAt ?? "") ? -1 : 1)),
+                measures: threatMeasures.sort((a, b) => ((a.scheduledAt ?? "") < (b.scheduledAt ?? "") ? -1 : 1)),
             };
         })
         .map((threat) => {
