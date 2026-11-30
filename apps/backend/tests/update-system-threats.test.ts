@@ -29,6 +29,7 @@ import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import type { PointOfAttack, SystemData } from "#types/system.types.js";
 import { updateSystem } from "#services/updateSystem.service.js";
 import {
+    createGenericThreats,
     getGenericThreatsByProjectId,
     getGenericThreatsWithExtendedThreats,
 } from "#services/generic-threats.service.js";
@@ -360,5 +361,86 @@ describe("updateSystem asset ids of points of attack", () => {
         const savedSystem = await saveSystem([makePointOfAttack(nanoid(), "abc" as unknown as number[])]);
 
         expect(savedSystem.data?.pointsOfAttack[0]?.assets).toEqual([]);
+    });
+});
+
+describe("updateSystem numbering of generic threats and threats", () => {
+    const numbersOf = (rows: { number: number }[]) => rows.map((row) => row.number).sort((a, b) => a - b);
+
+    const addCatalogThreats = async () => {
+        await insertCatalogThreat(catalogId, { name: "Catalog Threat 2" });
+        await insertCatalogThreat(catalogId, { name: "Catalog Threat 3" });
+    };
+
+    it("numbers generic threats created by a system save", async () => {
+        await addCatalogThreats();
+
+        await saveSystem([makePointOfAttack(nanoid(), [assetId])]);
+
+        const generics = await getGenericThreatsByProjectId(projectId);
+        expect(numbersOf(generics)).toEqual([1, 2, 3]);
+        for (const generic of generics) {
+            const generatedThreats = await getThreatsByGenericThreatId(generic.id);
+            expect(generatedThreats.map((threat) => threat.number)).toEqual([1]);
+        }
+    });
+
+    it("does not reuse generic threat numbers after a point of attack is removed and re-exposed", async () => {
+        await addCatalogThreats();
+        await saveSystem([makePointOfAttack(nanoid(), [assetId])]);
+        expect(numbersOf(await getGenericThreatsByProjectId(projectId))).toEqual([1, 2, 3]);
+
+        await saveSystem([]);
+        expect(await getGenericThreatsByProjectId(projectId)).toEqual([]);
+
+        await saveSystem([makePointOfAttack(nanoid(), [assetId])]);
+
+        expect(numbersOf(await getGenericThreatsByProjectId(projectId))).toEqual([4, 5, 6]);
+    });
+
+    it("keeps numbers stable across repeated saves", async () => {
+        await addCatalogThreats();
+        const pointOfAttackId = nanoid();
+        const numberingOfProject = async () => {
+            const generics = await getGenericThreatsByProjectId(projectId);
+            const threatRows = await db.select().from(threats).where(eq(threats.projectId, projectId));
+            return {
+                generics: generics.map((generic) => [generic.id, generic.number]).sort(),
+                threats: threatRows.map((threat) => [threat.id, threat.genericThreatId, threat.number]).sort(),
+            };
+        };
+        await saveSystem([makePointOfAttack(pointOfAttackId, [assetId])]);
+        const afterFirstSave = await numberingOfProject();
+
+        await saveSystem([makePointOfAttack(pointOfAttackId, [assetId])]);
+
+        expect(afterFirstSave.generics).toHaveLength(3);
+        expect(afterFirstSave.threats).toHaveLength(3);
+        expect(await numberingOfProject()).toEqual(afterFirstSave);
+    });
+
+    it("gives concurrent generic threat creations for different points of attack distinct numbers", async () => {
+        const catalogThreat = (await db.query.catalogThreats.findFirst({
+            where: eq(catalogThreats.catalogId, catalogId),
+        }))!;
+        const buildGenericThreat = () => ({
+            pointOfAttackId: nanoid(),
+            name: "Generic threat",
+            description: "d",
+            pointOfAttack: POA_TYPE,
+            attacker: ATTACKERS.ADMINISTRATORS,
+            catalogThreatId: catalogThreat.id,
+            projectId,
+        });
+
+        await Promise.all(
+            Array.from({ length: 5 }, () =>
+                db.transaction((transaction) =>
+                    createGenericThreats([buildGenericThreat(), buildGenericThreat()], transaction)
+                )
+            )
+        );
+
+        expect(numbersOf(await getGenericThreatsByProjectId(projectId))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     });
 });
