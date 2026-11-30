@@ -85,8 +85,7 @@ describe("buildReportExcelTabs", () => {
                     {
                         ...createMeasureImpact({ damage: null, probability: 2 }),
                         measureNumber: 1,
-                        threatNumber: 1,
-                        genericThreatNumber: 1,
+                        threat: { genericThreatNumber: 1, number: 1 },
                     },
                 ],
             })
@@ -106,8 +105,7 @@ describe("buildReportExcelTabs", () => {
                     {
                         ...createMeasureImpact({ measureId: 60, threatId: 70 }),
                         measureNumber: 5,
-                        threatNumber: 2,
-                        genericThreatNumber: 4,
+                        threat: { genericThreatNumber: 4, number: 2 },
                     },
                 ],
             })

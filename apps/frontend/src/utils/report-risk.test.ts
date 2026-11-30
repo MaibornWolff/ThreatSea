@@ -104,7 +104,7 @@ describe("filterThreatsByScheduledRange", () => {
 
     it("excludes measures without a scheduledAt", () => {
         const dated = createReportThreatMeasure({ scheduledAt: "2025-01-15" });
-        const undatedMeasure = createReportThreatMeasure({ scheduledAt: undefined });
+        const undatedMeasure = createReportThreatMeasure({ scheduledAt: "" });
         const threat = createReportThreat({ measures: [dated, undatedMeasure] });
 
         const filtered = filterThreatsByScheduledRange([threat], "2025-01-01", null)[0]!;

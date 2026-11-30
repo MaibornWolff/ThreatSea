@@ -50,7 +50,10 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
         return {
             ...measureImpact,
             measureReference: formatReference("measure", measureImpact.measureNumber),
-            threatReference: formatThreatReference(measureImpact.genericThreatNumber, measureImpact.threatNumber),
+            threatReference: formatThreatReference(
+                measureImpact.threat.genericThreatNumber,
+                measureImpact.threat.number
+            ),
             damage: measureImpact.damage === null ? "no Impact" : measureImpact.damage,
             probability: measureImpact.probability === null ? "no Impact" : measureImpact.probability,
         };

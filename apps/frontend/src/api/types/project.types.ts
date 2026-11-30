@@ -47,7 +47,7 @@ export interface ProjectReport {
     systemImage: string | null;
     project: Project;
     assets: Asset[];
-    components: Component[];
+    components: (Component & { number: number })[];
     threats: (Threat & {
         componentName: string | null;
         componentType: number | STANDARD_COMPONENT_TYPES | null;
@@ -56,11 +56,11 @@ export interface ProjectReport {
         interfaceName: string | null;
         damage: number;
         risk: number;
-        assets: { name: string | undefined; id: number; number: number | undefined }[];
+        assets: { name: string; id: number; number: number }[];
         measures: (MeasureImpact & {
-            number: number | undefined;
-            name: string | undefined;
-            scheduledAt: string | undefined;
+            number: number;
+            name: string;
+            scheduledAt: string;
         })[];
         netProbability: number;
         netDamage: number;
@@ -71,15 +71,14 @@ export interface ProjectReport {
     measures: (Measure & {
         threats: {
             id: number;
-            number: number | undefined;
-            genericThreatNumber: number | undefined;
-            name: string | undefined;
+            number: number;
+            genericThreatNumber: number;
+            name: string;
         }[];
     })[];
     measureImpacts: (MeasureImpact & {
-        measureNumber: number | undefined;
-        threatNumber: number | undefined;
-        genericThreatNumber: number | undefined;
+        measureNumber: number;
+        threat: { genericThreatNumber: number; number: number };
     })[];
     threatGroups: ReportThreatGroup[];
 }

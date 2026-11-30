@@ -4,7 +4,16 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { db } from "#db/index.js";
-import { assets, catalogs, genericThreats, measureImpacts, measures, threats, usersCatalogs } from "#db/schema.js";
+import {
+    assets,
+    catalogs,
+    genericThreats,
+    measureImpacts,
+    measures,
+    systems,
+    threats,
+    usersCatalogs,
+} from "#db/schema.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { app } from "#server.js";
 import { LANGUAGES } from "#types/languages.type.js";
@@ -234,6 +243,8 @@ describe("report risk of out-of-scope threats", () => {
         ).at(0)!;
 
         await updateSystem(projectId, { data: systemDataWithPointOfAttack([asset.id]) });
+
+        return asset;
     };
 
     const getReportThreat = async () => {
@@ -306,6 +317,28 @@ describe("report risk of out-of-scope threats", () => {
         expect(outOfScopeThreat.risk).toEqual(8);
     });
 
+    it("leaves out a threat's asset that no longer exists", async () => {
+        const existingAsset = await seedThreatWithAsset();
+        // Deleting an asset leaves its id in the stored diagram, which updateSystem would otherwise strip.
+        const [system] = await db.select().from(systems).where(eq(systems.projectId, projectId));
+        const [pointOfAttack] = system!.data!.pointsOfAttack!;
+        await db
+            .update(systems)
+            .set({
+                data: {
+                    ...system!.data!,
+                    pointsOfAttack: [{ ...pointOfAttack!, assets: [existingAsset.id, 999_999] }],
+                },
+            })
+            .where(eq(systems.projectId, projectId));
+
+        const reportThreat = await getReportThreat();
+
+        expect(reportThreat.assets).toEqual([
+            { id: existingAsset.id, name: existingAsset.name, number: existingAsset.number },
+        ]);
+    });
+
     it("carries reference numbers on the nested rows and measure impacts", async () => {
         await seedThreatWithAsset();
         const [threat] = await db.select().from(threats).where(eq(threats.projectId, projectId));
@@ -336,10 +369,11 @@ describe("report risk of out-of-scope threats", () => {
         expect(response.body.threats[0].measures[0].number).toEqual(101);
         expect(response.body.measures[0].threats[0].number).toEqual(threat!.number);
         expect(response.body.measureImpacts[0].measureNumber).toEqual(101);
-        expect(response.body.measureImpacts[0].threatNumber).toEqual(threat!.number);
-        expect(response.body.measureImpacts[0].genericThreatNumber).toEqual(
-            response.body.threats[0].genericThreatNumber
-        );
+        expect(response.body.measureImpacts[0]).toMatchObject({
+            measureNumber: 101,
+            threat: { genericThreatNumber: response.body.threats[0].genericThreatNumber, number: threat!.number },
+        });
+        expect(response.body.measureImpacts[0]).not.toHaveProperty("threatNumber");
         expect(response.body.measures[0].threats[0].genericThreatNumber).toEqual(
             response.body.threats[0].genericThreatNumber
         );

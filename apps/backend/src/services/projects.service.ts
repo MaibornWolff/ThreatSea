@@ -69,23 +69,26 @@ function transformThreats(
     return threats
         .map((threat) => {
             const { probability, attacker, pointOfAttack, assets } = threat;
-            const matchedAssets = assets.map((threatAsset) => {
+            // An asset the project no longer has is left out, so every listed asset has a number.
+            const matchedAssets = assets.flatMap((threatAsset) => {
                 const matchingAsset = projectAssets.find((asset) => asset.id === threatAsset.id);
-                return {
-                    name: matchingAsset?.name,
-                    id: matchingAsset?.id,
-                    number: matchingAsset?.number,
-                };
+                return matchingAsset
+                    ? [{ name: matchingAsset.name, id: matchingAsset.id, number: matchingAsset.number }]
+                    : [];
             });
             const threatMeasureImpacts = measureImpacts.filter((measureImpact) => measureImpact.threatId === threat.id);
-            const threatMeasures = threatMeasureImpacts.map((measureImpact) => {
-                const measure = projectMeasures.find((measure) => measure.id === measureImpact.measureId);
-                return {
-                    ...measureImpact,
-                    number: measure?.number,
-                    name: measure?.name,
-                    scheduledAt: measure?.scheduledAt,
-                };
+            const threatMeasures = threatMeasureImpacts.flatMap((measureImpact) => {
+                const measure = projectMeasures.find((candidate) => candidate.id === measureImpact.measureId);
+                return measure
+                    ? [
+                          {
+                              ...measureImpact,
+                              number: measure.number,
+                              name: measure.name,
+                              scheduledAt: measure.scheduledAt,
+                          },
+                      ]
+                    : [];
             });
             const damage = calcDamage(threat);
             const risk = probability * damage;
@@ -96,9 +99,7 @@ function transformThreats(
                 attacker,
                 pointOfAttack,
                 assets: matchedAssets,
-                measures: threatMeasures.sort((first, second) =>
-                    (first.scheduledAt ?? "") < (second.scheduledAt ?? "") ? -1 : 1
-                ),
+                measures: threatMeasures.sort((first, second) => (first.scheduledAt < second.scheduledAt ? -1 : 1)),
             };
         })
         .map((threat) => {
@@ -141,10 +142,10 @@ function transformThreats(
 
 type TransformedMeasure = Measure & {
     threats: {
-        id: number | undefined;
-        number: number | undefined;
-        genericThreatNumber: number | undefined;
-        name: string | undefined;
+        id: number;
+        number: number;
+        genericThreatNumber: number;
+        name: string;
     }[];
 };
 
@@ -155,14 +156,18 @@ function transformMeasures(
 ): TransformedMeasure[] {
     return measures.map((measure) => {
         const measureMeasureImpacts = measureImpacts.filter((measureImpact) => measureImpact.measureId === measure.id);
-        const measureThreats = measureMeasureImpacts.map((measureImpact) => {
+        const measureThreats = measureMeasureImpacts.flatMap((measureImpact) => {
             const matchingThreat = threats.find((threat) => threat.id === measureImpact.threatId);
-            return {
-                id: matchingThreat?.id,
-                number: matchingThreat?.number,
-                genericThreatNumber: matchingThreat?.genericThreatNumber,
-                name: matchingThreat?.name,
-            };
+            return matchingThreat
+                ? [
+                      {
+                          id: matchingThreat.id,
+                          number: matchingThreat.number,
+                          genericThreatNumber: matchingThreat.genericThreatNumber,
+                          name: matchingThreat.name,
+                      },
+                  ]
+                : [];
         });
         return {
             ...measure,
@@ -197,8 +202,9 @@ export async function getReportData(projectId: number) {
     // Gets the images of the parsed system.
     const { image = null } = system || {};
 
+    // A component without a number cannot be referenced, so it stays out of the report.
     const components = (system?.data?.components ?? [])
-        .slice()
+        .flatMap((component) => (component.number === undefined ? [] : [{ ...component, number: component.number }]))
         .sort((first, second) => first.name.localeCompare(second.name));
 
     // Maps each point of attack to its component's number so a threat can link
@@ -282,14 +288,18 @@ export async function getReportData(projectId: number) {
 
     const measureNumbersById = new Map(measures.map((measure) => [measure.id, measure.number]));
     const threatsById = new Map(orderedThreats.map((threat) => [threat.id, threat]));
-    const measureImpactsWithNumbers = measureImpacts.map((measureImpact) => {
+    const measureImpactsWithNumbers = measureImpacts.flatMap((measureImpact) => {
         const threat = threatsById.get(measureImpact.threatId);
-        return {
-            ...measureImpact,
-            measureNumber: measureNumbersById.get(measureImpact.measureId),
-            threatNumber: threat?.number,
-            genericThreatNumber: threat?.genericThreatNumber,
-        };
+        const measureNumber = measureNumbersById.get(measureImpact.measureId);
+        return threat && measureNumber !== undefined
+            ? [
+                  {
+                      ...measureImpact,
+                      measureNumber,
+                      threat: { genericThreatNumber: threat.genericThreatNumber, number: threat.number },
+                  },
+              ]
+            : [];
     });
 
     return {
