@@ -211,7 +211,7 @@ test.describe("Threats Page Tests", () => {
 
         await pg.editThreatButton(pg.threatListEntry(SERVER_RACK_THREAT)).click();
 
-        await expect(page.getByText(/^T-\d+\.\d+$/)).toBeVisible();
+        await expect(pg.threatReference).toBeVisible();
     });
 
     test("Should add a threat to a generic threat", async ({ page }) => {

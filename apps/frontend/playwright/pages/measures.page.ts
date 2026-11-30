@@ -5,6 +5,7 @@ export class MeasuresPage extends BasePage {
     readonly addMeasureButton: Locator;
     readonly measureListEntries: Locator;
     readonly measureListEntryNames: Locator;
+    readonly measureReference: Locator;
     readonly measureListEntryScheduledAt: Locator;
     readonly measureCopyButtons: Locator;
     readonly measureDeleteButtons: Locator;
@@ -29,6 +30,7 @@ export class MeasuresPage extends BasePage {
         this.addMeasureButton = page.locator('[data-testid="measures-page_add-measure-button"]');
         this.measureListEntries = page.locator('[data-testid="measures-page_measures-list-entry"]');
         this.measureListEntryNames = page.locator('[data-testid="measures-page_measures-list-entry_name"]');
+        this.measureReference = page.getByText(/^M-\d+$/);
         this.measureListEntryScheduledAt = page.locator(
             '[data-testid="measures-page_measures-list-entry_scheduled-at"]'
         );

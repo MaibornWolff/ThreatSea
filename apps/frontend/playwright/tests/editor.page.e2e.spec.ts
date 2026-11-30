@@ -285,11 +285,11 @@ test.describe("Editor Page Tests", () => {
     });
 
     test.describe("Component Reference Tests", () => {
-        test("Shows the reference of a selected component in the sidebar", async ({ page }) => {
+        test("Should show the reference of a selected component in the sidebar", async ({ page }) => {
             const pg = new EditorPage(page);
             await pg.clickCanvas(850, 345);
             await expect(pg.componentAssetSearchContainer).toBeVisible();
-            await expect(page.getByText(/^C-\d+$/)).toBeVisible();
+            await expect(pg.componentReference).toBeVisible();
         });
     });
 
