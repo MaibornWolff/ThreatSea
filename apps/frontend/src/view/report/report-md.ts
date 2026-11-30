@@ -547,7 +547,7 @@ function measuresSection(T: Translations, measures: ReportMeasure[]): string {
             lines.push("");
             measure.threats.forEach((threat) => {
                 const threatReference = formatThreatReference(threat);
-                const linkText = escapeLinkText(`${threatReference} ${threat.name ?? ""}`);
+                const linkText = escapeLinkText(`${threatReference} ${threat.name}`);
                 const link = `[${linkText}](#${threatAnchorId(threatReference)})`;
                 lines.push(`- ${link}`);
             });
@@ -685,7 +685,7 @@ function threatsDetailSection(
                 lines.push("");
                 threat.assets.forEach((asset) => {
                     const assetReference = formatReference("asset", asset.number);
-                    const label = `${assetReference} ${asset.name ?? ""}`;
+                    const label = `${assetReference} ${asset.name}`;
                     if (linkOptions.linkAssets) {
                         lines.push(`- [${escapeLinkText(label)}](#${assetAnchorId(assetReference)})`);
                     } else {
@@ -700,7 +700,7 @@ function threatsDetailSection(
                 lines.push("");
                 threat.measures.forEach((measure) => {
                     const measureReference = formatReference("measure", measure.number);
-                    const label = `${measureReference} ${measure.name ?? ""}`;
+                    const label = `${measureReference} ${measure.name}`;
                     const rendered = linkOptions.linkMeasures
                         ? `[${escapeLinkText(label)}](#${measureAnchorId(measureReference)})`
                         : escapeInline(label);

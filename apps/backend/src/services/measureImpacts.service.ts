@@ -3,7 +3,7 @@
  * for the MeasureImpact of a project.
  */
 import { and, eq, getTableColumns, inArray } from "drizzle-orm";
-import { db, runInTransaction, TransactionType } from "#db/index.js";
+import { db, TransactionType } from "#db/index.js";
 import {
     CreateMeasureImpact,
     MeasureImpact,
@@ -76,9 +76,8 @@ export async function createMeasureImpacts(
         return [];
     }
 
-    return await runInTransaction(transaction, async (nestedTransaction) => {
-        return await nestedTransaction.insert(measureImpacts).values(createMeasureImpactsData).returning();
-    });
+    // A single statement is already atomic, so no transaction is opened here.
+    return await (transaction ?? db).insert(measureImpacts).values(createMeasureImpactsData).returning();
 }
 
 /**
