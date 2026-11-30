@@ -6,7 +6,7 @@ import { asc, eq, ne, and } from "drizzle-orm";
 import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { CreateMeasure, Measure, measures, UpdateMeasure } from "#db/schema.js";
 import { ConflictError } from "#errors/conflict.error.js";
-import { allocateReferenceNumbers } from "#services/project-references.service.js";
+import { allocateNumbersForRows } from "#services/project-references.service.js";
 
 /**
  * Gets all measures of a project.
@@ -50,27 +50,41 @@ export async function createMeasure(
     });
 
     if (measuresWithDuplicateName != null) {
-        console.log("called");
         throw new ConflictError("Measure name is not unique");
     }
 
+    const [measure] = await createMeasures([createMeasureData], transaction);
+
+    if (!measure) {
+        throw new Error("Failed to create measure");
+    }
+
+    return measure;
+}
+
+/**
+ * Creates multiple measures in a single insert, numbered in input order.
+ * Does not check for duplicate names.
+ *
+ * @param {CreateMeasure[]} createMeasuresData - The data of the measures.
+ * @param {TransactionType} transaction - drizzle transaction.
+ * @returns {Promise<Measure[]>} A promise that resolves to the created measures in input order.
+ * @throws {Error} If the measures do not belong to the same project.
+ */
+export async function createMeasures(
+    createMeasuresData: CreateMeasure[],
+    transaction: TransactionType | undefined = undefined
+): Promise<Measure[]> {
+    if (createMeasuresData.length === 0) {
+        return [];
+    }
+
     return await runInTransaction(transaction, async (nestedTransaction) => {
-        const [referenceNumber] = await allocateReferenceNumbers(
-            createMeasureData.projectId,
-            "measure",
-            1,
-            nestedTransaction
-        );
-        const [measure] = await nestedTransaction
+        const numbers = await allocateNumbersForRows(createMeasuresData, "measure", nestedTransaction);
+        return await nestedTransaction
             .insert(measures)
-            .values({ ...createMeasureData, number: referenceNumber! })
+            .values(createMeasuresData.map((measureData, index) => ({ ...measureData, number: numbers[index]! })))
             .returning();
-
-        if (!measure) {
-            throw new Error("Failed to create measure");
-        }
-
-        return measure;
     });
 }
 

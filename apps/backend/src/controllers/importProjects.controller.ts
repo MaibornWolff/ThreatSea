@@ -29,11 +29,11 @@ import { createCustomCatalog, getCatalogsByUserId } from "#services/catalogs.ser
 import { getCatalogThreatsByCatalogId } from "#services/catalog-threats.service.js";
 import { getCatalogMeasuresByCatalogId } from "#services/catalog-measures.service.js";
 import { createComponentType } from "#services/component-types.service.js";
-import { createGenericThreat } from "#services/generic-threats.service.js";
-import { createThreat } from "#services/threats.service.js";
-import { createMeasureImpact } from "#services/measureImpacts.service.js";
+import { createGenericThreats } from "#services/generic-threats.service.js";
+import { createThreats } from "#services/threats.service.js";
+import { createMeasureImpacts } from "#services/measureImpacts.service.js";
 import { upgradeImportBodyToCurrent } from "#controllers/import-migrations.js";
-import { createMeasure } from "#services/measures.service.js";
+import { createMeasures } from "#services/measures.service.js";
 import { createEmptySystem, updateSystem } from "#services/system.service.js";
 import { BadRequestError } from "#errors/bad-request.error.js";
 import {
@@ -45,6 +45,7 @@ import {
     SYSTEM_COMPONENT_SYMBOL_PATTERN,
 } from "#middlewares/input-validations/validator-messages.js";
 import { Logger } from "#logging/index.js";
+import { omitKeys } from "#utils/omit-keys.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
 
 interface ImportSymbolBody {
@@ -280,68 +281,56 @@ export async function importProject(request: Request<void>, response: Response, 
             await updateSystem(newProjectId, body.system, transaction);
             Logger.debug("log saveSystem");
 
-            for (const oldMeasure of sortedById(body.measures as Measure[])) {
-                if (oldMeasure.catalogMeasureId != null) {
-                    oldMeasure.catalogMeasureId = catalogMeasuresDict.get(oldMeasure.catalogMeasureId) ?? null;
-                }
+            const oldMeasures = sortedById(body.measures as Measure[]);
+            const createdMeasures = await createMeasures(
+                oldMeasures.map((oldMeasure) => ({
+                    ...omitKeys(oldMeasure, ["id"]),
+                    projectId: newProjectId,
+                    catalogMeasureId:
+                        oldMeasure.catalogMeasureId != null
+                            ? (catalogMeasuresDict.get(oldMeasure.catalogMeasureId) ?? null)
+                            : oldMeasure.catalogMeasureId,
+                    scheduledAt: oldMeasure.scheduledAt.slice(0, 10),
+                })),
+                transaction
+            );
+            oldMeasures.forEach((oldMeasure, index) => measureIdsDict.set(oldMeasure.id, createdMeasures[index]!.id));
 
-                oldMeasure.projectId = newProjectId;
-
-                const { id: oldMeasureId, ...insertMeasure } = oldMeasure;
-                insertMeasure.scheduledAt = insertMeasure.scheduledAt.slice(0, 10);
-                const newMeasure = await createMeasure(insertMeasure, transaction);
-
-                measureIdsDict.set(oldMeasureId, newMeasure!.id);
-            }
-
-            for (const oldGenericThreat of sortedById(body.genericThreats as GenericThreat[])) {
-                oldGenericThreat.projectId = newProjectId;
-                oldGenericThreat.catalogThreatId = catalogThreatsDict.get(oldGenericThreat.catalogThreatId)!;
-
-                const oldGenericThreatId = oldGenericThreat.id;
-                const trimmedGenericThreat = removeAttributesFromObject(oldGenericThreat, [
-                    "id",
-                    "createdAt",
-                    "updatedAt",
-                ]) as CreateGenericThreat;
-
-                trimmedGenericThreat.projectId = newProjectId;
-
-                const createdGenericThreat = await createGenericThreat(trimmedGenericThreat, transaction);
-                genericThreatIdsDict.set(oldGenericThreatId, createdGenericThreat.id);
-            }
+            const oldGenericThreats = sortedById(body.genericThreats as GenericThreat[]);
+            const createdGenericThreats = await createGenericThreats(
+                oldGenericThreats.map((oldGenericThreat): CreateGenericThreat => ({
+                    ...omitKeys(oldGenericThreat, ["id", "createdAt", "updatedAt"]),
+                    projectId: newProjectId,
+                    catalogThreatId: catalogThreatsDict.get(oldGenericThreat.catalogThreatId)!,
+                })),
+                transaction
+            );
+            oldGenericThreats.forEach((oldGenericThreat, index) =>
+                genericThreatIdsDict.set(oldGenericThreat.id, createdGenericThreats[index]!.id)
+            );
             Logger.debug("imported generic threats");
 
-            for (const oldThreat of sortedById(body.threats as Threat[])) {
-                oldThreat.projectId = newProjectId;
-                oldThreat.genericThreatId = genericThreatIdsDict.get(oldThreat.genericThreatId)!;
-
-                const oldThreatId = oldThreat.id;
-                const trimmedThreat = removeAttributesFromObject(oldThreat, [
-                    "id",
-                    "createdAt",
-                    "updatedAt",
-                ]) as CreateThreat;
-
-                trimmedThreat.projectId = newProjectId;
-                if (trimmedThreat.status === undefined || trimmedThreat.status === null) {
-                    trimmedThreat.status = THREAT_STATUSES.NEW;
-                }
-
-                const createdThreat = await createThreat(trimmedThreat, transaction);
-
-                threatIdsDict.set(oldThreatId, createdThreat.id);
-            }
+            const oldThreats = sortedById(body.threats as Threat[]);
+            const createdThreats = await createThreats(
+                oldThreats.map((oldThreat): CreateThreat => ({
+                    ...omitKeys(oldThreat, ["id", "createdAt", "updatedAt"]),
+                    projectId: newProjectId,
+                    genericThreatId: genericThreatIdsDict.get(oldThreat.genericThreatId)!,
+                    status: oldThreat.status ?? THREAT_STATUSES.NEW,
+                })),
+                transaction
+            );
+            oldThreats.forEach((oldThreat, index) => threatIdsDict.set(oldThreat.id, createdThreats[index]!.id));
             Logger.debug("imported threats");
 
-            for (const oldMeasureImpact of body.measureImpacts as MeasureImpact[]) {
-                oldMeasureImpact.threatId = threatIdsDict.get(oldMeasureImpact.threatId)!;
-                oldMeasureImpact.measureId = measureIdsDict.get(oldMeasureImpact.measureId)!;
-
-                const { id: _id, ...insertMeasureImpact } = oldMeasureImpact;
-
-                await createMeasureImpact(insertMeasureImpact, transaction);
-            }
+            await createMeasureImpacts(
+                (body.measureImpacts as MeasureImpact[]).map((oldMeasureImpact) => ({
+                    ...omitKeys(oldMeasureImpact, ["id"]),
+                    threatId: threatIdsDict.get(oldMeasureImpact.threatId)!,
+                    measureId: measureIdsDict.get(oldMeasureImpact.measureId)!,
+                })),
+                transaction
+            );
 
             for (const componentType of body.componentTypes as ComponentType[]) {
                 componentType.projectId = newProjectId;

@@ -5,7 +5,7 @@ import request from "supertest";
 import { eq } from "drizzle-orm";
 import { app } from "#server.js";
 import { db } from "#db/index.js";
-import { projects } from "#db/schema.js";
+import { measures, projects } from "#db/schema.js";
 import { getAssets, createAsset } from "#services/assets.service.js";
 import { getMeasures } from "#services/measures.service.js";
 import { getGenericThreatsByProjectId } from "#services/generic-threats.service.js";
@@ -78,12 +78,12 @@ interface ExportedProject {
     system: { data: { components: Record<string, unknown>[] } };
 }
 
+function postImport(body: ImportBody) {
+    return request(app).post("/api/import").send(body).set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
+}
+
 async function importBody(body: ImportBody): Promise<number> {
-    const response = await request(app)
-        .post("/api/import")
-        .send(body)
-        .set("X-CSRF-TOKEN", csrfToken)
-        .set("Cookie", cookies);
+    const response = await postImport(body);
     expect(response.statusCode).toEqual(204);
     const project = await db.query.projects.findFirst({ where: eq(projects.name, body.project.name) });
     expect(project).toBeTruthy();
@@ -314,5 +314,31 @@ describe("export strips references", () => {
         for (const component of exported.system.data.components) {
             expect(component).not.toHaveProperty("number");
         }
+    });
+});
+
+describe("import with batched inserts", () => {
+    it("imports a project without measures, threats and measure impacts", async () => {
+        const body = buildBody("empty import");
+        body.measures = [];
+        body.genericThreats = [];
+        body.threats = [];
+        body.measureImpacts = [];
+
+        const response = await postImport(body);
+
+        expect(response.statusCode).toBe(204);
+        const [project] = await db.select().from(projects).where(eq(projects.name, "empty import"));
+        expect(await db.select().from(measures).where(eq(measures.projectId, project!.id))).toEqual([]);
+    });
+
+    it("leaves nothing behind when a threat in the file cannot be inserted", async () => {
+        const body = buildBody("broken import");
+        body.threats[1]!.genericThreatId = 999_999;
+
+        const response = await postImport(body);
+
+        expect(response.statusCode).toBeGreaterThanOrEqual(400);
+        expect(await db.select().from(projects).where(eq(projects.name, "broken import"))).toEqual([]);
     });
 });
