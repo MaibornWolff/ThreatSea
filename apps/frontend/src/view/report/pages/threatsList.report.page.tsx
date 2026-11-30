@@ -110,7 +110,7 @@ export const ThreatsListPage = ({
                                 .map((threat) => (
                                     <IndexThreatRow
                                         key={threat.id}
-                                        reference={formatThreatReference(threat.genericThreatNumber, threat.number)}
+                                        reference={formatThreatReference(threat)}
                                         name={threat.name}
                                         componentName={threat.componentName}
                                         nettoColor={threat.nettoColor}

@@ -175,7 +175,7 @@ const AddAssetDialog = ({ projectId, asset, userRole, onDialogClose, ...props }:
                 onSubmit={handleSubmit(handleConfirmDialog, handleJustificationErrors)}
                 sx={{ display: "flex", flexDirection: "column" }}
             >
-                {asset && (
+                {asset?.number !== undefined && (
                     <Typography
                         style={{
                             fontSize: "small",

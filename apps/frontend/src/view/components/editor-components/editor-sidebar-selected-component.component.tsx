@@ -163,7 +163,9 @@ const EditorSidebarSelectedComponentInner = ({
         <Box>
             <EditorSidebarComponentHeader
                 name={localName}
-                reference={formatReference("component", selectedComponent.number)}
+                reference={
+                    selectedComponent.number === undefined ? "" : formatReference("component", selectedComponent.number)
+                }
                 onNameChange={handleLocalNameChange}
                 userRole={userRole}
                 onChangeIcon={handleOpenChangeIconDialog}

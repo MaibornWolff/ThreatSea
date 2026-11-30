@@ -198,7 +198,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
                     searchableValues.some((searchableValue) =>
                         searchableValue.toLowerCase().includes(lowerCaseSearchValue)
                     )) ||
-                matchesThreatReferenceSearch(threat.genericThreatNumber, threat.number, threatSearchValue)
+                matchesThreatReferenceSearch(threat, threatSearchValue)
             );
         });
     }, [threats, selectedCell, threatSearchValue, t]);

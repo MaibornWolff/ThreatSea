@@ -212,7 +212,7 @@ const ThreatCard = ({
     ...props
 }: ThreatCardProps) => {
     const fitsOnOnePage = threatCardFitsOnOnePage({ name, description, componentName, assets, measures });
-    const reference = formatThreatReference(genericThreatNumber, number);
+    const reference = formatThreatReference({ genericThreatNumber, number });
     return (
         <View
             id={threatAnchorId(reference)}

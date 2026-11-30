@@ -546,7 +546,7 @@ function measuresSection(T: Translations, measures: ReportMeasure[]): string {
             lines.push(`**${T.threats}:**`);
             lines.push("");
             measure.threats.forEach((threat) => {
-                const threatReference = formatThreatReference(threat.genericThreatNumber, threat.number);
+                const threatReference = formatThreatReference(threat);
                 const linkText = escapeLinkText(`${threatReference} ${threat.name ?? ""}`);
                 const link = `[${linkText}](#${threatAnchorId(threatReference)})`;
                 lines.push(`- ${link}`);
@@ -579,7 +579,7 @@ function threatsListSection(
             .map((threatId) => threatsById.get(threatId))
             .filter((threat): threat is ThreatReport => threat !== undefined)
             .forEach((threat) => {
-                const threatReference = formatThreatReference(threat.genericThreatNumber, threat.number);
+                const threatReference = formatThreatReference(threat);
                 const link = `[${escapeLinkText(threat.name)}](#${threatAnchorId(threatReference)})`;
                 const component = escapeCell(threat.componentName ?? "");
                 lines.push(`| ${escapeCell(threatReference)} | ${link} | ${component} |`);
@@ -622,7 +622,7 @@ function threatsDetailSection(
             .filter((threat): threat is ThreatReport => threat !== undefined);
 
         groupThreats.forEach((threat) => {
-            const threatReference = formatThreatReference(threat.genericThreatNumber, threat.number);
+            const threatReference = formatThreatReference(threat);
             const id = threatAnchorId(threatReference);
             const attackerName = T.attackers[threat.attacker]?.name ?? threat.attacker;
             const pointOfAttackName = T.pointsOfAttacks[threat.pointOfAttack]?.name ?? threat.pointOfAttack;

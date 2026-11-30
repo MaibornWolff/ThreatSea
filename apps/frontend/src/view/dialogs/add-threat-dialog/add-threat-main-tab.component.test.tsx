@@ -53,8 +53,7 @@ const renderMainTab = ({
         return (
             <AddThreatMainTab
                 active={true}
-                genericThreatNumber={genericThreatNumber}
-                threatNumber={threatNumber}
+                threatNumbers={{ genericThreatNumber, number: threatNumber }}
                 assets={assets}
                 lineOfToleranceGreen={lineOfToleranceGreen}
                 lineOfToleranceRed={lineOfToleranceRed}

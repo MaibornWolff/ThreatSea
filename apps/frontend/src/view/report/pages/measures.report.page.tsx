@@ -179,7 +179,7 @@ const ThreatsList = ({ threats, language }: ThreatsListProps) => {
                 {t("threats")}
             </Text>
             {threats.map((threat) => {
-                const threatReference = formatThreatReference(threat.genericThreatNumber, threat.number);
+                const threatReference = formatThreatReference(threat);
                 return (
                     <Link
                         key={threat.id}

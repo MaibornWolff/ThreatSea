@@ -20,7 +20,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
             const relevantMeasureNames = threat.measures.map((measure) => measure.name ?? "").join(", ");
             return {
                 ...threat,
-                reference: formatThreatReference(threat.genericThreatNumber, threat.number),
+                reference: formatThreatReference(threat),
                 assetReferences,
                 assetNames,
                 relevantMeasures,
@@ -32,9 +32,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
         );
 
     const modifiedMeasures = measures.map((measure) => {
-        const impactedThreatReferences = measure.threats
-            .map((threat) => formatThreatReference(threat.genericThreatNumber, threat.number))
-            .join(", ");
+        const impactedThreatReferences = measure.threats.map((threat) => formatThreatReference(threat)).join(", ");
         const impactedThreatNames = measure.threats.map((threat) => threat.name ?? "").join(", ");
 
         return {
@@ -50,10 +48,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
         return {
             ...measureImpact,
             measureReference: formatReference("measure", measureImpact.measureNumber),
-            threatReference: formatThreatReference(
-                measureImpact.threat.genericThreatNumber,
-                measureImpact.threat.number
-            ),
+            threatReference: formatThreatReference(measureImpact.threat),
             damage: measureImpact.damage === null ? "no Impact" : measureImpact.damage,
             probability: measureImpact.probability === null ? "no Impact" : measureImpact.probability,
         };

@@ -1,7 +1,6 @@
 import { Fragment } from "react";
 import { View } from "@react-pdf/renderer";
 import type { IndexCallback, Project, ProjectReport } from "#api/types/project.types.ts";
-import type { Component } from "#api/types/system.types.ts";
 import { backgroundColor, s1 } from "#view/report/report.style.ts";
 import { Page } from "#view/report/components/page.report.component.tsx";
 import { componentCardFitsOnOnePage } from "#view/report/pages/report-card-page-fit.ts";
@@ -20,9 +19,7 @@ interface ComponentsDetailsPageProps {
     components: ProjectReport["components"];
 }
 
-interface ComponentCardProps extends Component {
-    language: string;
-}
+type ComponentCardProps = ProjectReport["components"][number] & { language: string };
 
 export const ComponentsDetailsPage = ({
     indexCallback,
