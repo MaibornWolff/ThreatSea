@@ -4,6 +4,7 @@ import type { ExtendedThreat } from "#api/types/threat.types.ts";
 
 export interface GenericThreat {
     id: number;
+    number: number;
     projectId: number;
     catalogThreatId: number;
     pointOfAttackId: string;

@@ -24,6 +24,7 @@ export interface Threat {
 
 export interface ExtendedThreat extends Threat {
     genericThreatName: string;
+    genericThreatNumber: number;
     genericThreatDescription: string;
     componentName: string | null;
     componentType: number | null;

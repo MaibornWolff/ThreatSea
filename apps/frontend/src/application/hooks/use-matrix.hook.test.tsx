@@ -172,10 +172,10 @@ describe("useMatrix", () => {
 
     describe("threat search", () => {
         const searchSetup = (): SetupArgs => ({
-            threats: [createThreat({ id: 42, number: 7, name: "Spoofing", description: "" })],
+            threats: [createThreat({ id: 42, genericThreatNumber: 4, number: 2, name: "Spoofing", description: "" })],
         });
 
-        it("finds a threat by its number and by its reference, but not by its database id", () => {
+        it("finds a threat by its reference, but not by its bare number or by its database id", () => {
             const { result } = renderUseMatrix(searchSetup());
             const searchResultCount = (searchValue: string) => {
                 act(() => {
@@ -184,9 +184,10 @@ describe("useMatrix", () => {
                 return result.current.threats.length;
             };
 
-            expect(searchResultCount("7")).toBe(1);
-            expect(searchResultCount("T-7")).toBe(1);
-            expect(searchResultCount(" t-7 ")).toBe(1);
+            expect(searchResultCount("T-4.2")).toBe(1);
+            expect(searchResultCount(" t-4.2 ")).toBe(1);
+            expect(searchResultCount("4.2")).toBe(1);
+            expect(searchResultCount("2")).toBe(0);
             expect(searchResultCount("42")).toBe(0);
             expect(searchResultCount("T-42")).toBe(0);
         });

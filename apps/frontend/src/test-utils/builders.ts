@@ -67,6 +67,7 @@ export const createThreat = (overrides: Partial<ExtendedThreat> = {}): ExtendedT
     createdAt: "2025-01-01T00:00:00.000Z",
     updatedAt: "2025-01-01T00:00:00.000Z",
     genericThreatName: "Test Generic Threat",
+    genericThreatNumber: 1,
     genericThreatDescription: "Test Generic Description",
     componentName: "Test Component",
     componentType: null,
