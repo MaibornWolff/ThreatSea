@@ -6,7 +6,7 @@ A Helm chart for ThreatSea - an open-source threat modeling tool
 
 ## Maintainers
 
-| Name | Email | Url |
+| Name | Email | URL |
 | ---- | ------ | --- |
 | MaibornWolff GmbH |  | <https://www.maibornwolff.de/en> |
 
@@ -211,7 +211,7 @@ Invalid values (a non-positive number, or a hide threshold that is not smaller t
 | postgresql.enabled | bool | `false` | Deploy a single-replica PostgreSQL StatefulSet. EVALUATION ONLY: no backups, no replication, no TLS, and no supported upgrade path between major versions. |
 | postgresql.image.pullPolicy | string | `"IfNotPresent"` | Bundled PostgreSQL image pull policy |
 | postgresql.image.repository | string | `"postgres"` | Bundled PostgreSQL image repository (also used by the `helm test` hook) |
-| postgresql.image.tag | string | `"18.6-alpine"` | Bundled PostgreSQL image tag |
+| postgresql.image.tag | string | `"19.0-alpine"` | Bundled PostgreSQL image tag |
 | postgresql.persistence.enabled | bool | `true` | Persist data on a PersistentVolumeClaim. When false, data is lost on pod restart. |
 | postgresql.persistence.size | string | `"8Gi"` | Size of the PersistentVolumeClaim |
 | postgresql.persistence.storageClass | string | `""` | StorageClass of the PersistentVolumeClaim. Cluster default when empty. |

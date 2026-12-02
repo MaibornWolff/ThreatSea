@@ -186,9 +186,9 @@ tests:
           path: spec.template.spec.containers[0].env
           content: { name: POSTGRES_USER, value: appuser }
 
-  # The image's own PGDATA (/var/lib/postgresql/18/docker) already sits under this
+  # The image's own PGDATA (/var/lib/postgresql/19/docker) already sits under this
   # mount; repeating it here would tie the chart to one postgres major version.
-  - it: mounts the volume where the postgres 18 image expects it
+  - it: mounts the volume where the postgres 19 image expects it
     template: postgresql-statefulset.yaml
     set:
       postgresql.enabled: true

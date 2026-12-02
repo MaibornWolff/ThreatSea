@@ -149,7 +149,7 @@ postgresql:
     # -- Bundled PostgreSQL image repository (also used by the `helm test` hook)
     repository: postgres
     # -- Bundled PostgreSQL image tag
-    tag: "18.6-alpine"
+    tag: "19.0-alpine"
     # -- Bundled PostgreSQL image pull policy
     pullPolicy: IfNotPresent
   auth:
