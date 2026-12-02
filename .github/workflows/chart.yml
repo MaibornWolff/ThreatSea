@@ -62,7 +62,12 @@ jobs:
           curl -sSfL -o "$RUNNER_TEMP/helm-docs.tar.gz" "https://github.com/norwoodj/helm-docs/releases/download/${HELM_DOCS_VERSION}/helm-docs_${HELM_DOCS_VERSION#v}_Linux_x86_64.tar.gz"
           echo "${HELM_DOCS_SHA256}  $RUNNER_TEMP/helm-docs.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/helm-docs.tar.gz" -C /usr/local/bin helm-docs
+          # helm-docs only warns (exit 0) on template errors and leaves the old README in place,
+          # so delete it first and require that generation recreated it.
+          rm charts/threatsea/README.md
           helm-docs --chart-search-root charts --template-files README.md.gotmpl
+          test -f charts/threatsea/README.md \
+            || { echo "::error::helm-docs did not generate charts/threatsea/README.md — check its log for template errors"; exit 1; }
           git diff --exit-code -- charts/threatsea/README.md \
             || { echo "::error::charts/threatsea/README.md is stale — run helm-docs and commit the result"; exit 1; }
 
