@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ExtendedThreat } from "#api/types/threat.types.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import { calcThreatNetRisk } from "#utils/calcRisk.ts";
+import { matchesThreatReferenceSearch } from "#utils/reference.ts";
 import { createRiskMatrixDesign, addThreatsToRiskMatrix, dayNumberFromDateString } from "#utils/riskMatrix.ts";
 import { useCatalogMeasures } from "./use-catalog-measures.hook.ts";
 import { useThreats } from "./use-threats.hook.ts";
@@ -190,15 +191,15 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
                 t(`pointsOfAttackList.${threat.pointOfAttack}`),
             ];
 
-            return (
-                ((selectedCell === null ||
-                    (threat.newProbability === selectedCell?.probability &&
-                        threat.newDamage === selectedCell?.damage)) &&
-                    searchableValues.some((searchableValue) =>
-                        searchableValue.toLowerCase().includes(lowerCaseSearchValue)
-                    )) ||
-                `${threat.id}` == threatSearchValue
-            );
+            const isInSelectedCell =
+                selectedCell === null ||
+                (threat.newProbability === selectedCell.probability && threat.newDamage === selectedCell.damage);
+            const matchesSearch =
+                searchableValues.some((searchableValue) =>
+                    searchableValue.toLowerCase().includes(lowerCaseSearchValue)
+                ) || matchesThreatReferenceSearch(threat, threatSearchValue);
+
+            return isInSelectedCell && matchesSearch;
         });
     }, [threats, selectedCell, threatSearchValue, t]);
 

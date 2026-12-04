@@ -1,4 +1,5 @@
 import type { Asset } from "#api/types/asset.types.ts";
+import { matchesReferenceSearch } from "#utils/reference.ts";
 
 const searchableAssetFields = ["name", "description"] as const satisfies readonly (keyof Asset)[];
 
@@ -6,7 +7,7 @@ const searchableAssetFields = ["name", "description"] as const satisfies readonl
 const normalize = (value: string) => value.replace(/_/g, " ").toLowerCase();
 
 /**
- * Matches an asset against a free-text search: its name, its description or its exact id.
+ * Matches an asset against a free-text search: its name, its description or its exact number or reference.
  */
 export const matchesAssetSearch = (asset: Asset, searchValue: string): boolean => {
     if (searchValue === "") {
@@ -18,6 +19,6 @@ export const matchesAssetSearch = (asset: Asset, searchValue: string): boolean =
     return (
         searchableAssetFields.some((searchableField) =>
             normalize(asset[searchableField]).includes(normalizedSearchValue)
-        ) || `${asset.id}` === searchValue
+        ) || matchesReferenceSearch("asset", asset.number, searchValue)
     );
 };

@@ -4,7 +4,7 @@
  */
 import { asc, eq } from "drizzle-orm";
 import { db, TransactionType } from "#db/index.js";
-import { System, systems, UpdateSystem } from "#db/schema.js";
+import { projects, System, systems, UpdateSystem } from "#db/schema.js";
 
 /**
  * Gets a specific system by the project id.
@@ -17,6 +17,22 @@ export async function findSystem(projectId: number): Promise<System | null> {
         where: eq(systems.projectId, projectId),
         orderBy: [asc(systems.projectId)],
     });
+
+    return system ?? null;
+}
+
+/**
+ * Gets a system by the project id and locks its row until the transaction ends,
+ * so concurrent saves of the same project run one after another.
+ *
+ * @param {number} projectId - The id of the project.
+ * @param {TransactionType} transaction - drizzle transaction.
+ * @returns {Promise<System | null>} A promise that resolves to the system or null if not found.
+ */
+export async function findSystemForUpdate(projectId: number, transaction: TransactionType): Promise<System | null> {
+    // A project delete locks the project row before the system row; the same order here keeps the two from deadlocking.
+    await transaction.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for("no key update");
+    const [system] = await transaction.select().from(systems).where(eq(systems.projectId, projectId)).for("update");
 
     return system ?? null;
 }

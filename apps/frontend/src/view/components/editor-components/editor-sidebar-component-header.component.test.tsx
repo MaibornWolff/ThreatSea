@@ -7,6 +7,7 @@ import { EditorSidebarComponentHeader } from "./editor-sidebar-component-header.
 const setup = (propsOverride: Partial<Parameters<typeof EditorSidebarComponentHeader>[0]> = {}) => {
     const props = {
         name: "Users",
+        reference: "C-3",
         onNameChange: vi.fn(),
         userRole: USER_ROLES.EDITOR,
         onChangeIcon: vi.fn(),
@@ -54,5 +55,17 @@ describe("EditorSidebarComponentHeader", () => {
 
         expect(screen.queryByTestId("change-component-icon")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Delete component" })).not.toBeInTheDocument();
+    });
+
+    it("shows the component reference", () => {
+        setup({ reference: "C-3" });
+
+        expect(screen.getByText("C-3")).toBeInTheDocument();
+    });
+
+    it("shows no reference before the first save", () => {
+        setup({ reference: "" });
+
+        expect(screen.queryByText(/^C-/)).toBeNull();
     });
 });

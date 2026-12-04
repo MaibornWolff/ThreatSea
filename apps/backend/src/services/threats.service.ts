@@ -2,13 +2,14 @@
  * Module that defines the access and manipulation
  * of threats.
  */
-import { and, eq } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
-import { threats, Threat, CreateThreat, UpdateThreat, CatalogThreat, GenericThreat } from "#db/schema.js";
+import { and, eq, inArray } from "drizzle-orm";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
+import { projects, threats, Threat, CreateThreat, UpdateThreat, CatalogThreat, GenericThreat } from "#db/schema.js";
 import { getGenericThreat } from "#services/generic-threats.service.js";
 import { getCatalogThreatById } from "#services/catalog-threats.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
+import { allocateThreatNumbers } from "#services/project-references.service.js";
 
 /**
  * Gets all threats of a generic threat.
@@ -64,7 +65,7 @@ export async function createThreat(
     createThreatData: CreateThreat,
     transaction: TransactionType | undefined = undefined
 ): Promise<Threat> {
-    const [threat] = await (transaction ?? db).insert(threats).values(createThreatData).returning();
+    const [threat] = await createThreats([createThreatData], transaction);
 
     if (!threat) {
         throw new Error("Failed to create threat");
@@ -84,7 +85,42 @@ export async function createThreats(
     createThreatsData: CreateThreat[],
     transaction: TransactionType | undefined = undefined
 ): Promise<Threat[]> {
-    return await (transaction ?? db).insert(threats).values(createThreatsData).returning();
+    if (createThreatsData.length === 0) {
+        return [];
+    }
+
+    return await runInTransaction(transaction, async (nestedTransaction) => {
+        // A project delete locks the project before its generic threats, so threat creation takes the same order.
+        const projectIds = [...new Set(createThreatsData.map((threatData) => threatData.projectId))];
+        await nestedTransaction
+            .select({ id: projects.id })
+            .from(projects)
+            .where(inArray(projects.id, projectIds))
+            .orderBy(projects.id)
+            .for("key share");
+
+        const indexesByGenericThreatId = new Map<number, number[]>();
+        createThreatsData.forEach((threatData, index) => {
+            const indexes = indexesByGenericThreatId.get(threatData.genericThreatId) ?? [];
+            indexes.push(index);
+            indexesByGenericThreatId.set(threatData.genericThreatId, indexes);
+        });
+
+        const numbersByIndex = new Map<number, number>();
+        // Lock the generic threat rows in a stable order so concurrent multi-row allocations cannot deadlock.
+        const sortedGroups = [...indexesByGenericThreatId].sort(([first], [second]) => first - second);
+        for (const [genericThreatId, indexes] of sortedGroups) {
+            const numbers = await allocateThreatNumbers(genericThreatId, indexes.length, nestedTransaction);
+            indexes.forEach((threatIndex, position) => numbersByIndex.set(threatIndex, numbers[position]!));
+        }
+
+        return await nestedTransaction
+            .insert(threats)
+            .values(
+                createThreatsData.map((threatData, index) => ({ ...threatData, number: numbersByIndex.get(index)! }))
+            )
+            .returning();
+    });
 }
 
 /** The user-editable subset of a threat; identity fields are excluded on purpose. */
@@ -153,7 +189,19 @@ export function buildThreatForGenericThreat(
  * @throws {Error} If the threat could not be updated.
  */
 export async function updateThreat(threatId: number, updateThreatData: UpdateThreat): Promise<Threat> {
-    const [threat] = await db.update(threats).set(updateThreatData).where(eq(threats.id, threatId)).returning();
+    const [threat] = await db
+        .update(threats)
+        .set({
+            name: updateThreatData.name,
+            description: updateThreatData.description,
+            probability: updateThreatData.probability,
+            confidentiality: updateThreatData.confidentiality,
+            integrity: updateThreatData.integrity,
+            availability: updateThreatData.availability,
+            status: updateThreatData.status,
+        } satisfies Record<keyof UpdateThreat, unknown>)
+        .where(eq(threats.id, threatId))
+        .returning();
 
     if (!threat) {
         throw new Error("Failed to update threat");

@@ -244,8 +244,15 @@ const systemReducer = createReducer(defaultState, (builder) => {
         state.refreshCounter += 1;
     });
 
-    builder.addCase(SystemActions.updateSystem.fulfilled, (state) => {
+    builder.addCase(SystemActions.updateSystem.fulfilled, (state, action) => {
         state.hasChanged = false;
+        // Only adopt server-assigned numbers; the response may predate edits made while the save was in flight.
+        for (const savedComponent of action.payload.data?.components ?? []) {
+            const stateComponent = state.components.entities[savedComponent.id];
+            if (savedComponent.number !== undefined && stateComponent) {
+                stateComponent.number = savedComponent.number;
+            }
+        }
     });
 
     builder.addCase(SystemActions.autoSavedBlocked, (state) => {

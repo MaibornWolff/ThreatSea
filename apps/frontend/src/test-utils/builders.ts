@@ -34,6 +34,7 @@ import type { Milestone } from "#utils/report-risk.ts";
 
 export const createAsset = (overrides: Partial<Asset> = {}): Asset => ({
     id: 1,
+    number: 1,
     name: "Test Asset",
     description: "",
     confidentiality: 3,
@@ -50,6 +51,7 @@ export const createAsset = (overrides: Partial<Asset> = {}): Asset => ({
 
 export const createThreat = (overrides: Partial<ExtendedThreat> = {}): ExtendedThreat => ({
     id: 1,
+    number: 1,
     projectId: 1,
     genericThreatId: 1,
     pointOfAttackId: "poa-1",
@@ -65,6 +67,7 @@ export const createThreat = (overrides: Partial<ExtendedThreat> = {}): ExtendedT
     createdAt: "2025-01-01T00:00:00.000Z",
     updatedAt: "2025-01-01T00:00:00.000Z",
     genericThreatName: "Test Generic Threat",
+    genericThreatNumber: 1,
     genericThreatDescription: "Test Generic Description",
     componentName: "Test Component",
     componentType: null,
@@ -268,6 +271,7 @@ export function createAnnotation<T extends AnnotationType>(
 
 export const createMeasure = (overrides: Partial<Measure> = {}): Measure => ({
     id: 1,
+    number: 1,
     name: "Test Measure",
     description: "",
     scheduledAt: "2025-01-01",
@@ -321,7 +325,7 @@ type ReportMeasure = ProjectReport["measures"][number];
 
 export const createReportThreatMeasure = (overrides: Partial<ReportThreatMeasure> = {}): ReportThreatMeasure => ({
     ...createMeasureImpact(),
-    reportId: "M-01",
+    number: 1,
     name: "Test Measure",
     scheduledAt: "2025-01-01",
     ...overrides,
@@ -329,6 +333,7 @@ export const createReportThreatMeasure = (overrides: Partial<ReportThreatMeasure
 
 export const createReportThreat = (overrides: Partial<ThreatReport> = {}): ThreatReport => ({
     id: 1,
+    number: 1,
     projectId: 1,
     genericThreatId: 1,
     pointOfAttackId: "poa-1",
@@ -345,7 +350,8 @@ export const createReportThreat = (overrides: Partial<ThreatReport> = {}): Threa
     updatedAt: "2025-01-01T00:00:00.000Z",
     componentName: null,
     componentType: null,
-    componentReportId: null,
+    componentNumber: null,
+    genericThreatNumber: 1,
     interfaceName: null,
     damage: 5,
     risk: 20,
@@ -354,7 +360,6 @@ export const createReportThreat = (overrides: Partial<ThreatReport> = {}): Threa
     netProbability: 4,
     netDamage: 5,
     netRisk: 20,
-    reportId: "T-01",
     bruttoColor: "red",
     nettoColor: "red",
     ...overrides,

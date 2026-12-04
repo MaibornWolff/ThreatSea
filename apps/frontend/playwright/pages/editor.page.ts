@@ -17,6 +17,7 @@ export class EditorPage extends BasePage {
     readonly componentAssetSearchField: Locator;
     readonly componentAssetSearchResults: Locator;
     readonly componentAssetSearchContainer: Locator;
+    readonly componentReference: Locator;
     readonly componentAddAssetButton: Locator;
 
     // POA sidebar
@@ -75,6 +76,7 @@ export class EditorPage extends BasePage {
         this.componentAssetSearchField = page.locator('[data-testid="selected-component-asset-search-field"] input');
         this.componentAssetSearchResults = page.getByTestId("selected-component-asset-search-results");
         this.componentAssetSearchContainer = page.locator('[data-testid="selected-component-asset-search-field"]');
+        this.componentReference = page.getByText(/^C-\d+$/);
         this.componentAddAssetButton = page.getByTestId("selected-component-add-asset-button");
 
         this.poaAssetSearchField = page.locator('[data-testid="selected-point-of-attack-asset-search-field"] input');

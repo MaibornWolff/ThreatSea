@@ -4,22 +4,36 @@ import { createAsset } from "#test-utils/builders.ts";
 import { AddThreatAssetsTab } from "./add-threat-assets-tab.component";
 
 describe("AddThreatAssetsTab", () => {
-    it("renders a row for each asset with its id, name and C/I/A ratings", () => {
+    it("renders a row for each asset with its reference, name and C/I/A ratings", () => {
         const assets = [
-            createAsset({ id: 11, name: "Customer Database", confidentiality: 4, integrity: 3, availability: 2 }),
-            createAsset({ id: 22, name: "Billing Service", confidentiality: 1, integrity: 5, availability: 0 }),
+            createAsset({
+                id: 55,
+                number: 11,
+                name: "Customer Database",
+                confidentiality: 4,
+                integrity: 3,
+                availability: 2,
+            }),
+            createAsset({
+                id: 66,
+                number: 22,
+                name: "Billing Service",
+                confidentiality: 1,
+                integrity: 5,
+                availability: 0,
+            }),
         ];
 
         renderWithProviders(<AddThreatAssetsTab active={true} assets={assets} />);
 
         const firstRow = screen.getByText("Customer Database").closest("tr")!;
-        expect(within(firstRow).getByText("11")).toBeInTheDocument();
+        expect(within(firstRow).getByText("A-11")).toBeInTheDocument();
         expect(within(firstRow).getByText("4")).toBeInTheDocument();
         expect(within(firstRow).getByText("3")).toBeInTheDocument();
         expect(within(firstRow).getByText("2")).toBeInTheDocument();
 
         const secondRow = screen.getByText("Billing Service").closest("tr")!;
-        expect(within(secondRow).getByText("22")).toBeInTheDocument();
+        expect(within(secondRow).getByText("A-22")).toBeInTheDocument();
         expect(within(secondRow).getByText("5")).toBeInTheDocument();
         expect(within(secondRow).getByText("0")).toBeInTheDocument();
     });

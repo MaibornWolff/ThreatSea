@@ -1,6 +1,6 @@
 import systemReducer from "./system.reducer";
 import { SystemActions } from "#application/actions/system.actions.ts";
-import { createAnnotation } from "#test-utils/builders.ts";
+import { createAnnotation, createSystemComponent } from "#test-utils/builders.ts";
 
 const getInitialState = () => systemReducer(undefined, { type: "@@INIT" });
 
@@ -276,6 +276,80 @@ describe("systemReducer", () => {
             );
 
             expect(next.defaultAnnotationColorByProject).toEqual({ 1: "#aaaaaa", 2: "#bbbbbb" });
+        });
+    });
+
+    describe("updateSystem.fulfilled", () => {
+        const seedComponents = (...components: ReturnType<typeof createSystemComponent>[]) =>
+            systemReducer(getInitialState(), SystemActions.setComponents(components));
+
+        const fulfilled = (components: ReturnType<typeof createSystemComponent>[]) =>
+            SystemActions.updateSystem.fulfilled(
+                {
+                    id: 1,
+                    projectId: 1,
+                    image: null,
+                    data: {
+                        components,
+                        connections: [],
+                        pointsOfAttack: [],
+                        connectionPoints: [],
+                        lastAutoSaveDate: "",
+                    },
+                },
+                "request-id",
+                { projectId: 1, data: null }
+            );
+
+        it("copies the server-assigned numbers onto the components in state", () => {
+            const component = createSystemComponent({ id: "c1" });
+            const next = systemReducer(seedComponents(component), fulfilled([{ ...component, number: 3 }]));
+
+            expect(next.components.entities["c1"]?.number).toBe(3);
+        });
+
+        it("keeps edits made while the save was in flight", () => {
+            const component = createSystemComponent({ id: "c1", name: "Renamed" });
+            const next = systemReducer(
+                seedComponents(component),
+                fulfilled([{ ...component, name: "Old", number: 3 }])
+            );
+
+            expect(next.components.entities["c1"]?.name).toBe("Renamed");
+            expect(next.components.entities["c1"]?.number).toBe(3);
+        });
+
+        it("leaves components created during the save without a number", () => {
+            const saved = createSystemComponent({ id: "c1" });
+            const created = createSystemComponent({ id: "c2" });
+            const next = systemReducer(seedComponents(saved, created), fulfilled([{ ...saved, number: 3 }]));
+
+            expect(next.components.entities["c2"]?.number).toBeUndefined();
+        });
+
+        it("ignores numbers for components deleted during the save", () => {
+            const kept = createSystemComponent({ id: "c1" });
+            const deleted = createSystemComponent({ id: "c3" });
+            const next = systemReducer(seedComponents(kept), fulfilled([kept, { ...deleted, number: 4 }]));
+
+            expect(next.components.ids).toEqual(["c1"]);
+        });
+
+        it("applies numbers without touching the auto-save block set by user edits", () => {
+            const component = createSystemComponent({ id: "c1" });
+            const seeded = { ...seedComponents(component), hasChanged: true, blockAutoSave: true };
+            const next = systemReducer(seeded, fulfilled([{ ...component, number: 3 }]));
+
+            expect(next.hasChanged).toBe(false);
+            expect(next.blockAutoSave).toBe(true);
+        });
+
+        it("keeps the component entity untouched when the numbers are already applied", () => {
+            const component = createSystemComponent({ id: "c1", number: 3 });
+            const seeded = seedComponents(component);
+            const next = systemReducer(seeded, fulfilled([{ ...component, number: 3 }]));
+
+            expect(next.components.entities["c1"]).toBe(seeded.components.entities["c1"]);
         });
     });
 });

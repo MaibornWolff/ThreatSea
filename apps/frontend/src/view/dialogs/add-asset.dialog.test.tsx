@@ -29,6 +29,16 @@ const setup = (propsOverride: Partial<AddAssetDialogProps> = {}) => {
     return { props, user };
 };
 
+describe("AddAssetDialog — reference", () => {
+    it("shows the asset's reference instead of its database id", () => {
+        setup({ asset: createAsset({ id: 101, number: 7 }) });
+
+        expect(screen.getByText("A-7")).toBeInTheDocument();
+        expect(screen.queryByText(/^ID:/)).not.toBeInTheDocument();
+        expect(screen.queryByText("101")).not.toBeInTheDocument();
+    });
+});
+
 describe("AddAssetDialog — onDialogClose prop", () => {
     beforeEach(() => {
         vi.clearAllMocks();

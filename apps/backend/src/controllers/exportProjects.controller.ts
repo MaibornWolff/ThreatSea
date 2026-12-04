@@ -13,6 +13,12 @@ import { getThreatsByProjectId } from "#services/threats.service.js";
 import { findSystem } from "#services/system.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { ProjectIdParam } from "#types/project.types.js";
+import {
+    GENERIC_THREAT_REFERENCE_FIELDS,
+    REFERENCE_COUNTER_FIELDS,
+    REFERENCE_NUMBER_FIELDS,
+} from "#types/reference-counters.types.js";
+import { omitKeys } from "#utils/omit-keys.js";
 
 /**
  * Exports the specified project and all associated data.
@@ -57,18 +63,33 @@ export async function exportProject(
 
     const measureImpacts = await getMeasureImpactsByProject(projectId);
 
+    // References are server-owned and never part of the export file.
+    const exportedProject = omitKeys(project, REFERENCE_COUNTER_FIELDS);
+    const exportedSystem =
+        system !== null && Array.isArray(system.data?.components)
+            ? {
+                  ...system,
+                  data: {
+                      ...system.data,
+                      components: system.data.components.map((component) =>
+                          omitKeys(component, REFERENCE_NUMBER_FIELDS)
+                      ),
+                  },
+              }
+            : system;
+
     response.json({
         datamodelVersion: DATAMODEL_VERSION,
-        project,
-        assets,
-        system,
+        project: exportedProject,
+        assets: assets.map((asset) => omitKeys(asset, REFERENCE_NUMBER_FIELDS)),
+        system: exportedSystem,
         catalog,
         catalogThreats,
         catalogMeasures,
         componentTypes,
-        measures,
-        genericThreats,
-        threats,
+        measures: measures.map((measure) => omitKeys(measure, REFERENCE_NUMBER_FIELDS)),
+        genericThreats: genericThreats.map((genericThreat) => omitKeys(genericThreat, GENERIC_THREAT_REFERENCE_FIELDS)),
+        threats: threats.map((threat) => omitKeys(threat, REFERENCE_NUMBER_FIELDS)),
         measureImpacts,
     });
 }

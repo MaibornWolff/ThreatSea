@@ -5,6 +5,7 @@ export class AssetsPage extends BasePage {
     readonly addAssetButton: Locator;
     readonly assetListEntries: Locator;
     readonly assetListEntryNames: Locator;
+    readonly assetReference: Locator;
     readonly sortByNameButton: Locator;
     readonly sortByDateButton: Locator;
 
@@ -29,6 +30,7 @@ export class AssetsPage extends BasePage {
         this.addAssetButton = page.locator('[data-testid="assets-page_add-asset-button"]');
         this.assetListEntries = page.locator('[data-testid="assets-page_assets-list-entry"]');
         this.assetListEntryNames = page.locator('[data-testid="assets-page_assets-list-entry_name"]');
+        this.assetReference = page.getByText(/^A-\d+$/);
         // Sorting happens via the DataGrid column headers; the header element carries
         // aria-sort and toggles the sort on click (the filter toggle inside it stops
         // propagation, so it does not interfere).

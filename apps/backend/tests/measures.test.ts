@@ -214,6 +214,7 @@ beforeEach(async () => {
             .insert(genericThreats)
             .values({
                 ...VALID_GENERIC_THREAT_1,
+                number: 1,
                 catalogThreatId,
                 projectId,
             })
@@ -225,6 +226,7 @@ beforeEach(async () => {
         await db
             .insert(threats)
             .values({
+                number: 100,
                 ...VALID_THREAT_1,
                 genericThreatId,
                 projectId,
@@ -340,6 +342,7 @@ describe("get, delete or update a single measure", () => {
             await db
                 .insert(measures)
                 .values({
+                    number: 101,
                     ...VALID_MEASURE_1,
                     catalogMeasureId,
                     projectId,
@@ -436,6 +439,7 @@ describe("measures impacts (invalid data)", () => {
             await db
                 .insert(measures)
                 .values({
+                    number: 102,
                     ...VALID_MEASURE_1,
                     catalogMeasureId,
                     projectId,

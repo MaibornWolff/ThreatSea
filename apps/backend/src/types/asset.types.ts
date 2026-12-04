@@ -85,6 +85,7 @@ export { CreateAssetRequest as UpdateAssetRequest };
 
 export interface AssetResponse extends CreateAssetRequest {
     id: number;
+    number: number;
     projectId: number;
     createdAt: string;
     updatedAt: string;

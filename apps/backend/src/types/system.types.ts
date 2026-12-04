@@ -202,6 +202,7 @@ export interface Component {
     selected: boolean;
     projectId: number;
     symbol: string;
+    number?: number;
 }
 
 export interface ConnectionPoint {

@@ -171,6 +171,7 @@ export interface SystemPointOfAttack extends PointOfAttack {
 
 export interface Component {
     id: string;
+    number?: number;
     name: string;
     description?: string;
     type: STANDARD_COMPONENT_TYPES | number;

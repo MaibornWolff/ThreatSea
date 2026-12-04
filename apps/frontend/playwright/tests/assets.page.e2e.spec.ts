@@ -9,7 +9,7 @@ import { CONFIDENTIALITY_LEVELS } from "#utils/confidentiality.ts";
 import assetsFixture from "../fixtures/assets.json" with { type: "json" };
 import { expectReadableAddButtonFirst } from "../utils/toolbar.utils.ts";
 
-const assets: Omit<Asset, "id" | "updatedAt">[] = [];
+const assets: Omit<Asset, "id" | "number" | "updatedAt">[] = [];
 const invalidAssets: Partial<Asset>[] = [];
 let projectId: number;
 
@@ -148,6 +148,7 @@ test.describe("Assets Page Tests", () => {
         await page.reload();
 
         await pg.assetListEntries.first().click();
+        await expect(pg.assetReference).toBeVisible();
         await pg.nameInput.fill(updatedName);
         await pg.confidentialityInput.fill(updatedC.toString());
         await pg.integrityInput.fill(updatedI.toString());

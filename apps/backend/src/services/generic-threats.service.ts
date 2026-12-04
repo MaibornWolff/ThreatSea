@@ -3,11 +3,14 @@
  * of generic threats.
  */
 import { and, eq, getTableColumns } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
 import { genericThreats, GenericThreat, CreateGenericThreat } from "#db/schema.js";
+import { allocateNumbersForRows } from "#services/project-references.service.js";
 import { GenericThreatWithExtendedThreatsResponse } from "#types/generic-threat.types.js";
 import { getPointsOfAttack } from "#services/points-of-attack.service.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
+import { GENERIC_THREAT_REFERENCE_FIELDS } from "#types/reference-counters.types.js";
+import { omitKeys } from "#utils/omit-keys.js";
 
 /**
  * Gets a specific generic threat by its id.
@@ -79,6 +82,7 @@ export async function getGenericThreatsWithExtendedThreats(
                         return {
                             ...threat,
                             genericThreatName: genericThreat.name,
+                            genericThreatNumber: genericThreat.number,
                             genericThreatDescription: genericThreat.description,
                             componentName: pointOfAttack?.componentName ?? null,
                             componentType: pointOfAttack?.componentType ?? null,
@@ -106,10 +110,7 @@ export async function createGenericThreat(
     createGenericThreatData: CreateGenericThreat,
     transaction: TransactionType | undefined = undefined
 ): Promise<GenericThreat> {
-    const [genericThreat] = await (transaction ?? db)
-        .insert(genericThreats)
-        .values(createGenericThreatData)
-        .returning();
+    const [genericThreat] = await createGenericThreats([createGenericThreatData], transaction);
 
     if (!genericThreat) {
         throw new Error("Failed to create generic threat");
@@ -124,12 +125,29 @@ export async function createGenericThreat(
  * @param {CreateGenericThreat[]} createGenericThreatsData - The data of the generic threats.
  * @param {TransactionType} transaction - drizzle transaction.
  * @returns {Promise<GenericThreat[]>} A promise that resolves to the created generic threats.
+ * @throws {Error} If the generic threats do not belong to the same project.
  */
 export async function createGenericThreats(
     createGenericThreatsData: CreateGenericThreat[],
     transaction: TransactionType | undefined = undefined
 ): Promise<GenericThreat[]> {
-    return await (transaction ?? db).insert(genericThreats).values(createGenericThreatsData).returning();
+    if (createGenericThreatsData.length === 0) {
+        return [];
+    }
+
+    return await runInTransaction(transaction, async (nestedTransaction) => {
+        const numbers = await allocateNumbersForRows(createGenericThreatsData, "genericThreat", nestedTransaction);
+        return await nestedTransaction
+            .insert(genericThreats)
+            .values(
+                createGenericThreatsData.map((genericThreatData, index) => ({
+                    // The import passes file content here, so a client-sent threat counter must not reach the insert.
+                    ...omitKeys(genericThreatData, GENERIC_THREAT_REFERENCE_FIELDS),
+                    number: numbers[index]!,
+                }))
+            )
+            .returning();
+    });
 }
 
 export async function deleteGenericThreatsByPointOfAttackId(

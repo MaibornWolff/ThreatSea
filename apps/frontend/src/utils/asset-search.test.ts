@@ -26,11 +26,14 @@ describe("matchesAssetSearch", () => {
         expect(matchesAssetSearch(asset, "web_server")).toBe(true);
     });
 
-    it("matches the exact id but not a partial one", () => {
-        const asset = createAsset({ id: 42, name: "Web Server", description: "" });
+    it("matches the number and the reference but not the hidden database id", () => {
+        const asset = createAsset({ id: 42, number: 7, name: "Web Server", description: "" });
 
-        expect(matchesAssetSearch(asset, "42")).toBe(true);
-        expect(matchesAssetSearch(asset, "4")).toBe(false);
+        expect(matchesAssetSearch(asset, "7")).toBe(true);
+        expect(matchesAssetSearch(asset, "A-7")).toBe(true);
+        expect(matchesAssetSearch(asset, " a-7 ")).toBe(true);
+        expect(matchesAssetSearch(asset, "42")).toBe(false);
+        expect(matchesAssetSearch(asset, "A-42")).toBe(false);
     });
 
     it("does not match an asset with an empty description on a non-empty search value", () => {

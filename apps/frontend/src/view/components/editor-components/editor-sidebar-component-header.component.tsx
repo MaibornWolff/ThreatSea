@@ -1,6 +1,6 @@
 import Delete from "@mui/icons-material/Delete";
 import ImageOutlined from "@mui/icons-material/ImageOutlined";
-import { Box, IconButton, Tooltip } from "@mui/material";
+import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { TextField } from "#view/components/textfield.component.tsx";
@@ -9,6 +9,8 @@ import type { ChangeEvent } from "react";
 
 interface EditorSidebarComponentHeaderProps {
     name: string;
+    /** Formatted reference such as `C-3`; empty until the server has numbered the component. */
+    reference: string;
     onNameChange: (event: ChangeEvent<HTMLInputElement>) => void;
     userRole: USER_ROLES | undefined;
     onChangeIcon: () => void;
@@ -18,6 +20,7 @@ interface EditorSidebarComponentHeaderProps {
 /** Selected-component header: editable name plus change-symbol and delete controls. */
 export const EditorSidebarComponentHeader = ({
     name,
+    reference,
     onNameChange,
     userRole,
     onChangeIcon,
@@ -72,6 +75,14 @@ export const EditorSidebarComponentHeader = ({
                     padding: "0 !important",
                 }}
             />
+            {reference !== "" && (
+                <Typography
+                    variant="caption"
+                    sx={{ color: theme.vars.palette.text.secondary, whiteSpace: "nowrap", paddingTop: "2px" }}
+                >
+                    {reference}
+                </Typography>
+            )}
             {checkUserRole(userRole, USER_ROLES.EDITOR) && (
                 <>
                     <Tooltip title={t("sidebar.icon.change")}>

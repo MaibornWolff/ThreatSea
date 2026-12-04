@@ -112,5 +112,6 @@ export const useMeasureSuggestions = ({ selectedThreat, projectId, catalogId }: 
         appliedMeasures,
         filteredCatalogMeasures,
         remainingMeasures,
+        measures,
     };
 };
