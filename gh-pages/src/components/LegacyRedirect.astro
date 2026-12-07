@@ -2,7 +2,11 @@
 /**
  * Redirect page for an old mkdocs URL. Astro's `redirects` config emits a meta refresh to a fixed
  * target, which drops the fragment (`/User%20Manual/#section` would open the top of the page).
- * The inline script carries `location.hash` over; the meta refresh is the fallback without JS.
+ * The inline script carries `location.hash` over; the meta refresh is the fallback without JS and
+ * sits in <noscript>, so it can't race the script and drop the fragment.
+ *
+ * mkdocs suffixed duplicate heading IDs with `_1`, `_2`, ..., Starlight uses `-1`, `-2`, ...
+ * (e.g. `#adding-a-member_1` -> `#adding-a-member-1`). All other heading IDs are the same.
  */
 interface Props {
     /** Target path below the site base, e.g. `user-manual/`. */
@@ -18,9 +22,10 @@ const target = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/${Astro.props.to}
         <meta charset="utf-8" />
         <title>Redirecting to {target}</title>
         <script is:inline define:vars={{ target }}>
-            location.replace(target + location.search + location.hash);
+            const hash = location.hash.replace(/_(\d+)$/, "-$1");
+            location.replace(target + location.search + hash);
         </script>
-        <meta http-equiv="refresh" content={`0;url=${target}`} />
+        <noscript><meta http-equiv="refresh" content={`0;url=${target}`} /></noscript>
         <meta name="robots" content="noindex" />
         <link rel="canonical" href={target} />
     </head>
