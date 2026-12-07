@@ -10,12 +10,7 @@ export default defineConfig({
     trailingSlash: "always",
     // Copy images as-is instead of optimizing them, avoids the native `sharp` dependency
     image: { service: passthroughImageService() },
-    // Keep the old mkdocs URLs working
-    redirects: {
-        "/User Manual/": "/ThreatSea/user-manual/",
-        "/Developer Setup/": "/ThreatSea/developer-setup/",
-        "/Technical Documentation/OpenID Connect Setup/": "/ThreatSea/technical-documentation/openid-connect-setup/",
-    },
+    // The old mkdocs URLs are kept working by the pages in src/pages/, which preserve the #fragment
     integrations: [
         starlight({
             title: "ThreatSea",
