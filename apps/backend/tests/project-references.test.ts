@@ -403,6 +403,53 @@ describe("project-local reference numbers", () => {
         expect((await createAsset("C", {}, seededProjectId)).body.number).toBe(3);
     });
 
+    it("leaves the counters out of every project response", async () => {
+        const projectUrl = `/api/projects/${projectId}`;
+        const updateBody = {
+            name: "Project",
+            description: "d",
+            confidentialityLevel: CONFIDENTIALITY_LEVELS.INTERNAL,
+            lineOfToleranceGreen: 6,
+            lineOfToleranceRed: 15,
+        };
+        const folder = await authenticated(request(app).post("/api/folders")).send({ name: "Folder" });
+        const folderProjectUrl = `/api/folders/${folder.body.id}/projects/${projectId}`;
+
+        const created = await authenticated(request(app).post("/api/projects")).send({
+            name: "Project",
+            description: "d",
+            confidentialityLevel: CONFIDENTIALITY_LEVELS.INTERNAL,
+            catalogId,
+        });
+        const listed = await authenticated(request(app).get("/api/projects"));
+        const fetched = await authenticated(request(app).get(projectUrl));
+        const updated = await authenticated(request(app).put(projectUrl)).send(updateBody);
+        const tolerance = await authenticated(request(app).put(`${projectUrl}/lineOfTolerance`)).send({
+            lineOfToleranceGreen: 6,
+            lineOfToleranceRed: 15,
+        });
+        const filed = await authenticated(request(app).put(folderProjectUrl));
+        const ungrouped = await authenticated(request(app).delete(folderProjectUrl));
+        const report = await authenticated(request(app).get(`${projectUrl}/report`));
+
+        const projectBodies = [
+            created.body,
+            ...listed.body,
+            fetched.body,
+            updated.body,
+            tolerance.body,
+            filed.body,
+            ungrouped.body,
+            report.body.project,
+        ];
+        for (const projectBody of projectBodies) {
+            expect(projectBody.id).toEqual(expect.any(Number));
+            expect(Object.keys(projectBody)).not.toEqual(
+                expect.arrayContaining([expect.stringMatching(/^next\w*Number$/)])
+            );
+        }
+    });
+
     it("returns no numbers for a count of 0", async () => {
         const numbers = await db.transaction((transaction) =>
             allocateReferenceNumbers(projectId, "asset", 0, transaction)

@@ -3,7 +3,7 @@
  */
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { db, runInTransaction, TransactionType } from "#db/index.js";
-import { REFERENCE_COUNTER_FIELDS } from "#types/reference-counters.types.js";
+import { REFERENCE_COUNTER_FIELDS, ReferenceCounterField } from "#types/reference-counters.types.js";
 import { omitKeys } from "#utils/omit-keys.js";
 import {
     Asset,
@@ -25,6 +25,11 @@ import { getMeasureImpactsByProject } from "#services/measureImpacts.service.js"
 import { ComponentType } from "#types/system.types.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
+
+/** A project as the client sees it: the reference counters are server-owned and stay in the database. */
+type ClientProject = Omit<Project, ReferenceCounterField>;
+
+const clientProjectColumns = omitKeys(getTableColumns(projects), REFERENCE_COUNTER_FIELDS);
 
 /**
  * Calculates the damage produced for the assets by a threat.
@@ -194,7 +199,7 @@ type ReportThreat = Threat & {
  */
 export async function getReportData(projectId: number) {
     // Gets current project.
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
+    const [project] = await db.select(clientProjectColumns).from(projects).where(eq(projects.id, projectId));
 
     // Gets parsed system.
     const system = await findSystem(projectId);
@@ -330,20 +335,20 @@ export async function checkProjectExists(projectId: number): Promise<boolean> {
  * @param userId - The id of the user who creates the project.
  * @param {CreateProject} createProjectData - The data of the project.
  * @param transaction - drizzle transaction
- * @returns {Promise<Project>} A promise that resolves to the created project.
+ * @returns {Promise<ClientProject>} A promise that resolves to the created project.
  * @throws {Error} If the project could not be created.
  */
 export async function createProject(
     userId: number,
     createProjectData: CreateProject,
     transaction: TransactionType | undefined = undefined
-): Promise<Project> {
+): Promise<ClientProject> {
     return await runInTransaction(transaction, async (nestedTransaction) => {
         const [project] = await nestedTransaction
             .insert(projects)
             // Callers may pass objects carrying counters the type does not declare; counters must always start from the column default.
             .values(omitKeys(createProjectData, REFERENCE_COUNTER_FIELDS))
-            .returning();
+            .returning(clientProjectColumns);
 
         if (!project) {
             throw new Error("Failed to create project");
@@ -364,11 +369,15 @@ export async function createProject(
  *
  * @param {number} projectId - The id of the project.
  * @param {UpdateProject} updateProjectData - The data of the project.
- * @returns {Promise<Promise>} A promise that resolves to the updated project.
+ * @returns {Promise<ClientProject>} A promise that resolves to the updated project.
  * @throws {Error} If the project could not be updated.
  */
-export async function updateProject(projectId: number, updateProjectData: UpdateProject): Promise<Project> {
-    const [project] = await db.update(projects).set(updateProjectData).where(eq(projects.id, projectId)).returning();
+export async function updateProject(projectId: number, updateProjectData: UpdateProject): Promise<ClientProject> {
+    const [project] = await db
+        .update(projects)
+        .set(updateProjectData)
+        .where(eq(projects.id, projectId))
+        .returning(clientProjectColumns);
 
     if (!project) {
         throw new Error("Failed to update project");
@@ -382,14 +391,18 @@ export async function updateProject(projectId: number, updateProjectData: Update
  *
  * @param {number} projectId - The id of the project.
  * @param {Pick<UpdateProject, "lineOfToleranceGreen" | "lineOfToleranceRed">} lineOfToleranceData - The new lines of tolerance.
- * @returns {Promise<Project>} A promise that resolves to the updated project.
+ * @returns {Promise<ClientProject>} A promise that resolves to the updated project.
  * @throws {Error} If the project could not be updated.
  */
 export async function updateProjectLineOfTolerance(
     projectId: number,
     lineOfToleranceData: Pick<UpdateProject, "lineOfToleranceGreen" | "lineOfToleranceRed">
-): Promise<Project> {
-    const [project] = await db.update(projects).set(lineOfToleranceData).where(eq(projects.id, projectId)).returning();
+): Promise<ClientProject> {
+    const [project] = await db
+        .update(projects)
+        .set(lineOfToleranceData)
+        .where(eq(projects.id, projectId))
+        .returning(clientProjectColumns);
 
     if (!project) {
         throw new Error("Failed to update project");
@@ -410,7 +423,7 @@ export async function deleteProject(projectId: number): Promise<void> {
 
 // `folderId` is the per-user placement of the project (null = ungrouped); it comes from
 // the caller's own `usersProjects` row, so two members can file the same project differently.
-type ExtendedProject = Project & { role: USER_ROLES; image: string | null; folderId: number | null };
+type ExtendedProject = ClientProject & { role: USER_ROLES; image: string | null; folderId: number | null };
 
 /**
  * Fetches the projects of threatsea with their system images.
@@ -420,7 +433,7 @@ type ExtendedProject = Project & { role: USER_ROLES; image: string | null; folde
 export async function getProjects(userId: number): Promise<ExtendedProject[]> {
     const selectedProjects: ExtendedProject[] = [];
     const items = await db
-        .select({ ...getTableColumns(projects), role: usersProjects.role, folderId: usersProjects.folderId })
+        .select({ ...clientProjectColumns, role: usersProjects.role, folderId: usersProjects.folderId })
         .from(projects)
         .innerJoin(usersProjects, eq(projects.id, usersProjects.projectId))
         .where(eq(usersProjects.userId, userId));
@@ -446,7 +459,7 @@ export async function getProjects(userId: number): Promise<ExtendedProject[]> {
  */
 export async function getProject(projectId: number, userId: number): Promise<ExtendedProject | null> {
     const [project] = await db
-        .select({ ...getTableColumns(projects), role: usersProjects.role, folderId: usersProjects.folderId })
+        .select({ ...clientProjectColumns, role: usersProjects.role, folderId: usersProjects.folderId })
         .from(projects)
         .innerJoin(usersProjects, eq(projects.id, usersProjects.projectId))
         .where(and(eq(projects.id, projectId), eq(usersProjects.userId, userId)));

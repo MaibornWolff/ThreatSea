@@ -13,11 +13,7 @@ import { getThreatsByProjectId } from "#services/threats.service.js";
 import { findSystem } from "#services/system.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { ProjectIdParam } from "#types/project.types.js";
-import {
-    GENERIC_THREAT_REFERENCE_FIELDS,
-    REFERENCE_COUNTER_FIELDS,
-    REFERENCE_NUMBER_FIELDS,
-} from "#types/reference-counters.types.js";
+import { GENERIC_THREAT_REFERENCE_FIELDS, REFERENCE_NUMBER_FIELDS } from "#types/reference-counters.types.js";
 import { omitKeys } from "#utils/omit-keys.js";
 
 /**
@@ -63,8 +59,7 @@ export async function exportProject(
 
     const measureImpacts = await getMeasureImpactsByProject(projectId);
 
-    // References are server-owned and never part of the export file.
-    const exportedProject = omitKeys(project, REFERENCE_COUNTER_FIELDS);
+    // References are server-owned and never part of the export file; getProject already leaves out the project's counters.
     const exportedSystem =
         system !== null && Array.isArray(system.data?.components)
             ? {
@@ -80,7 +75,7 @@ export async function exportProject(
 
     response.json({
         datamodelVersion: DATAMODEL_VERSION,
-        project: exportedProject,
+        project,
         assets: assets.map((asset) => omitKeys(asset, REFERENCE_NUMBER_FIELDS)),
         system: exportedSystem,
         catalog,
