@@ -49,7 +49,7 @@ export const EditorSidebarAssetList = ({
                         },
                     }}
                 />
-                <Box sx={{ display: "flex", alignItems: "baseline", marginLeft: 1 }}>
+                <Box sx={{ display: "flex", alignItems: "baseline", minWidth: 0, marginLeft: 1 }}>
                     <EditorSidebarReference reference={formatReference("asset", asset.number)} />
                     <Typography
                         component="span"
@@ -58,6 +58,8 @@ export const EditorSidebarAssetList = ({
                         onMouseLeave={onAssetLeave}
                         data-testid="asset-search-results"
                         sx={{
+                            minWidth: 0,
+                            overflowWrap: "anywhere",
                             fontSize: "0.75rem",
                             fontWeight: "bold",
                             cursor: "pointer",
