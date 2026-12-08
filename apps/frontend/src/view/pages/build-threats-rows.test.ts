@@ -15,10 +15,10 @@ import {
 
 const englishT = translationUtil.getFixedT("en", "threatsPage");
 
-const genericThreat = (id: number, name: string): GenericThreatWithExtendedThreats =>
+const genericThreat = (id: number, name: string, number = id): GenericThreatWithExtendedThreats =>
     ({
         id,
-        number: id,
+        number,
         name,
         pointOfAttack: "USER_INTERFACE",
         attacker: "UNAUTHORISED_PARTIES",
@@ -299,8 +299,17 @@ describe("buildThreatsRows", () => {
     });
 });
 
+// Database ids and reference numbers swapped: id 41 is T-2 and id 2 is T-41.
+const swappedNumbers = {
+    generics: [genericThreat(2, "Tampering with data", 41), genericThreat(41, "Spoofing of identity", 2)],
+    threats: {
+        2: [threat(21, 2, { genericThreatNumber: 41 })],
+        41: [threat(411, 41, { genericThreatNumber: 2 })],
+    },
+};
+
 describe("buildThreatsRows — reference filter", () => {
-    const expandAll = { 1: true, 2: true };
+    const expandAll = { 1: true, 2: true, 41: true };
 
     it.each(["T-2", "t-2", "2"])("lists every threat of the generic threat with the reference %s", (filterValue) => {
         expect(summarize(build({ columnFilters: { reference: filterValue }, expanded: expandAll }))).toEqual([
@@ -322,10 +331,16 @@ describe("buildThreatsRows — reference filter", () => {
             "generic-1 (0/0)",
         ]);
     });
+
+    it.each(["T-2", "T-2.1"])("matches %s on the reference number, not the database id", (filterValue) => {
+        expect(
+            summarize(build({ ...swappedNumbers, columnFilters: { reference: filterValue }, expanded: expandAll }))
+        ).toEqual(["generic-41 (1/1)", "threat-411"]);
+    });
 });
 
 describe("buildThreatsRows — sorting", () => {
-    const expandAll = { 1: true, 2: true };
+    const expandAll = { 1: true, 2: true, 41: true };
     // Risk 4/12 under Spoofing, 20 under Tampering; statuses finalized/new and in progress.
     const ranked = {
         1: [
@@ -383,6 +398,12 @@ describe("buildThreatsRows — sorting", () => {
                 })
             )
         ).toEqual(["generic-9 (2/2)", "threat-91", "threat-92", "generic-10 (1/1)", "threat-101"]);
+    });
+
+    it("sorts generic threats by their reference number, not their database id", () => {
+        expect(
+            summarize(build({ ...swappedNumbers, sort: { field: "reference", direction: "asc" }, expanded: expandAll }))
+        ).toEqual(["generic-41 (1/1)", "threat-411", "generic-2 (1/1)", "threat-21"]);
     });
 
     it("sorts the status in workflow order, not alphabetically", () => {
