@@ -12,6 +12,6 @@
     "@astrojs/markdown-satteri": "0.4.10",
     "@astrojs/starlight": "0.43.2",
     "astro": "7.4.14",
-    "starlight-links-validator": "0.26.0"
+    "starlight-links-validator": "0.27.1"
   }
 }
