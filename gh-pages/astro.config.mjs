@@ -1,5 +1,6 @@
 // @ts-check
 import starlight from "@astrojs/starlight";
+import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig, passthroughImageService } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
 
@@ -8,10 +9,26 @@ import starlightLinksValidator from "starlight-links-validator";
 const site = process.env.DOCS_SITE || undefined;
 const base = process.env.DOCS_BASE || "/";
 
+/**
+ * Prefixes root-relative Markdown links (`/user-manual/`) with the base path, so the docs link
+ * between pages without knowing where they are published. As an mdast plugin it runs before the
+ * links validator (a hast plugin), which then checks the prefixed link.
+ */
+const baseLinks = {
+    name: "base-links",
+    link(node, ctx) {
+        const prefix = base.replace(/\/$/, "");
+        if (prefix && node.url.startsWith("/") && !node.url.startsWith("//")) {
+            ctx.setField(node, "url", prefix + node.url);
+        }
+    },
+};
+
 export default defineConfig({
     site,
     base,
     trailingSlash: "always",
+    markdown: { processor: satteri({ mdastPlugins: [baseLinks] }) },
     // Copy images as-is instead of optimizing them, avoids the native `sharp` dependency
     image: { service: passthroughImageService() },
     // The old mkdocs URLs are kept working by the pages in src/pages/, which preserve the #fragment
@@ -20,10 +37,8 @@ export default defineConfig({
             title: "ThreatSea",
             customCss: ["./src/styles/custom.css"],
             social: [{ icon: "github", label: "GitHub", href: "https://github.com/MaibornWolff/ThreatSea" }],
-            // Fail the build on broken internal links; the OIDC guide intentionally links to local dev services.
-            // Links between pages are relative because the base path is only known at build time,
-            // and the validator skips relative links.
-            plugins: [starlightLinksValidator({ errorOnLocalLinks: false, errorOnRelativeLinks: false })],
+            // Fail the build on broken internal links; the OIDC guide intentionally links to local dev services
+            plugins: [starlightLinksValidator({ errorOnLocalLinks: false })],
             sidebar: [
                 { label: "Home", link: "/" },
                 { label: "User Manual", slug: "user-manual" },
