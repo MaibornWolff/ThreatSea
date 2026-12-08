@@ -13,16 +13,18 @@ const base = process.env.DOCS_BASE || "/";
  * Prefixes root-relative Markdown links (`/user-manual/`) with the base path, so the docs link
  * between pages without knowing where they are published. As an mdast plugin it runs before the
  * links validator (a hast plugin), which then checks the prefixed link.
+ *
+ * @param {any} node a link, or the definition of a reference-style link (`[ref]: /user-manual/`)
+ * @param {any} ctx
  */
-const baseLinks = {
-    name: "base-links",
-    link(node, ctx) {
-        const prefix = base.replace(/\/$/, "");
-        if (prefix && node.url.startsWith("/") && !node.url.startsWith("//")) {
-            ctx.setField(node, "url", prefix + node.url);
-        }
-    },
-};
+function prefixUrl(node, ctx) {
+    const prefix = base.replace(/\/$/, "");
+    if (prefix && node.url.startsWith("/") && !node.url.startsWith("//")) {
+        ctx.setField(node, "url", prefix + node.url);
+    }
+}
+
+const baseLinks = { name: "base-links", link: prefixUrl, definition: prefixUrl };
 
 export default defineConfig({
     site,
