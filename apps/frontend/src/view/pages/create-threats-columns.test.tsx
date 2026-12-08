@@ -119,6 +119,7 @@ describe("createThreatsColumns — structure", () => {
     it("renders all expected columns in order", () => {
         const { columns } = buildColumns();
         expect(columns.map((c) => c.field)).toEqual([
+            "reference",
             "name",
             "description",
             "assets",
@@ -137,6 +138,7 @@ describe("createThreatsColumns — structure", () => {
     it("makes every column with values sortable, but not the actions column", () => {
         const { columns } = buildColumns();
         expect(columns.filter((column) => column.sortable !== false).map((column) => column.field)).toEqual([
+            "reference",
             "name",
             "description",
             "assets",

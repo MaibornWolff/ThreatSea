@@ -22,6 +22,8 @@ import { ColumnFilterHeader } from "#view/components/column-filter-header.compon
 import { IconButton } from "#view/components/icon-button.component.tsx";
 import { OverflowText } from "#view/components/overflow-text.component.tsx";
 import { SelectionFilter } from "#view/components/selection-filter.component.tsx";
+import { formatReference, formatThreatReference } from "#utils/reference.ts";
+import { REFERENCE_COLUMN_WIDTH, REFERENCE_FIELD } from "./create-reference-column";
 
 export type ThreatsGridRow =
     | {
@@ -97,13 +99,52 @@ export const createThreatsColumns = ({
     onDeleteThreat,
 }: ColumnConfig): GridColDef<ThreatsGridRow>[] => [
     {
+        field: REFERENCE_FIELD,
+        headerName: t("reference"),
+        width: REFERENCE_COLUMN_WIDTH,
+        align: "center",
+        headerAlign: "center",
+        renderHeader: () => (
+            <ColumnFilterHeader
+                field={REFERENCE_FIELD}
+                label={t("reference")}
+                columnFilters={columnFilters}
+                onFilterChange={onFilterChange}
+                expandedFilters={expandedFilters}
+                onToggleExpanded={onToggleFilterExpanded}
+            />
+        ),
+        renderCell: (params: GridRenderCellParams<ThreatsGridRow>) => {
+            const row = params.row;
+            if (row.rowType === "genericThreat") {
+                return (
+                    <Typography
+                        component="span"
+                        sx={{ ...cellText, fontWeight: "bold" }}
+                        data-testid="threats-page_generic-threats-list-entry_reference"
+                    >
+                        {formatReference("genericThreat", row.genericThreat.number)}
+                    </Typography>
+                );
+            }
+            if (row.rowType === "threat") {
+                return (
+                    <Typography component="span" sx={cellText} data-testid="threats-page_threats-list-entry_reference">
+                        {formatThreatReference(row.threat)}
+                    </Typography>
+                );
+            }
+            return null;
+        },
+    },
+    {
         field: "name",
         headerName: t("name"),
         flex: 1.4,
         minWidth: 220,
         align: "left",
         headerAlign: "center",
-        // The "no threats" placeholder row spans every visible column.
+        // The "no threats" placeholder row spans the rest of the row; DataGrid ends a span at the last column.
         colSpan: (_value, row, _column, apiRef) =>
             row.rowType === "noThreats" ? apiRef.current.getVisibleColumns().length : undefined,
         renderHeader: () => (

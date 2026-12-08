@@ -102,9 +102,9 @@ describe("filterThreatsByScheduledRange", () => {
         expect(filtered.netRisk).toBe(0);
     });
 
-    it("excludes measures without a scheduledAt", () => {
+    it("excludes measures with an empty scheduledAt", () => {
         const dated = createReportThreatMeasure({ scheduledAt: "2025-01-15" });
-        const undatedMeasure = createReportThreatMeasure({ scheduledAt: undefined });
+        const undatedMeasure = createReportThreatMeasure({ scheduledAt: "" });
         const threat = createReportThreat({ measures: [dated, undatedMeasure] });
 
         const filtered = filterThreatsByScheduledRange([threat], "2025-01-01", null)[0]!;

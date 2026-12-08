@@ -77,6 +77,20 @@ describe("EditorSidebarSelectedComponentAssets — sorting", () => {
     });
 });
 
+describe("EditorSidebarSelectedComponentAssets — references", () => {
+    it("shows the reference of each asset next to its name", () => {
+        setup({
+            items: [createAsset({ id: 1, number: 7, name: "Gamma" }), createAsset({ id: 2, number: 2, name: "Alpha" })],
+        });
+
+        expect(screen.getAllByTestId("editor-sidebar-reference").map((element) => element.textContent)).toEqual([
+            "A-2",
+            "A-7",
+        ]);
+        expect(assetNames()).toEqual(["Alpha", "Gamma"]);
+    });
+});
+
 describe("EditorSidebarSelectedComponentAssets — add asset", () => {
     it("calls handleAddAssetClick when the add button is clicked", async () => {
         const { props, user } = setup();

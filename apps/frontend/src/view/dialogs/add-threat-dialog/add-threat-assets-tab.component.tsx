@@ -1,3 +1,4 @@
+import { formatReference } from "#utils/reference.ts";
 import { Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 import type { Asset } from "#api/types/asset.types.ts";
 
@@ -89,7 +90,7 @@ export const AddThreatAssetsTab = ({ active, assets }: AddThreatAssetsTabProps) 
                                         py: "13px",
                                     }}
                                 >
-                                    {asset.id}
+                                    {formatReference("asset", asset.number)}
                                 </TableCell>
                                 <TableCell
                                     sx={{

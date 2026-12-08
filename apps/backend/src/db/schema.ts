@@ -24,8 +24,14 @@ import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 import { STANDARD_ICONS } from "#types/standard-icons.types.js";
+import type {
+    GENERIC_THREAT_REFERENCE_FIELDS,
+    ReferenceCounterField,
+    REFERENCE_NUMBER_FIELDS,
+} from "#types/reference-counters.types.js";
 
 type DefaultFields = "id" | "createdAt" | "updatedAt";
+type ServerAssignedFields = DefaultFields | (typeof REFERENCE_NUMBER_FIELDS)[number];
 
 export const LanguagesEnum = pgEnum("language", LANGUAGES);
 
@@ -41,7 +47,7 @@ export const StandardIconsEnum = pgEnum("standard_icon", STANDARD_ICONS);
 
 export const ThreatStatusesEnum = pgEnum("threat_status", THREAT_STATUSES);
 
-export type CreateAsset = Omit<typeof assets.$inferInsert, DefaultFields>;
+export type CreateAsset = Omit<typeof assets.$inferInsert, ServerAssignedFields>;
 export type UpdateAsset = Omit<CreateAsset, "projectId">;
 export type Asset = typeof assets.$inferSelect;
 export const assets = pgTable(
@@ -56,6 +62,7 @@ export const assets = pgTable(
         confidentialityJustification: text().notNull(),
         integrityJustification: text().notNull(),
         availabilityJustification: text().notNull(),
+        number: integer().notNull(),
         createdAt: timestamp({ mode: "string", withTimezone: true })
             .notNull()
             .default(sql`now()`),
@@ -67,6 +74,7 @@ export const assets = pgTable(
             .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
     },
     (table) => [
+        unique("assets_project_id_number_unique").on(table.projectId, table.number),
         check("assets_name_not_empty", sql`${table.name} <> ''`),
         check("assets_confidentiality_min_max", sql`${table.confidentiality} between 1 and 5`),
         check("assets_integrity_min_max", sql`${table.integrity} between 1 and 5`),
@@ -237,7 +245,7 @@ export const measureImpacts = pgTable(
 );
 
 export type Measure = typeof measures.$inferSelect;
-export type CreateMeasure = Omit<typeof measures.$inferInsert, DefaultFields>;
+export type CreateMeasure = Omit<typeof measures.$inferInsert, ServerAssignedFields>;
 export type UpdateMeasure = Omit<CreateMeasure, "projectId" | "catalogMeasureId">;
 export const measures = pgTable(
     "measures",
@@ -246,6 +254,7 @@ export const measures = pgTable(
         name: varchar({ length: 255 }).notNull(),
         description: text().notNull(),
         scheduledAt: date({ mode: "string" }).notNull(),
+        number: integer().notNull(),
         catalogMeasureId: integer().references(() => catalogMeasures.id, { onDelete: "set null", onUpdate: "cascade" }),
         createdAt: timestamp({ mode: "string", withTimezone: true })
             .notNull()
@@ -258,6 +267,7 @@ export const measures = pgTable(
             .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
     },
     (table) => [
+        unique("measures_project_id_number_unique").on(table.projectId, table.number),
         check("measures_name_not_empty", sql`${table.name} <> ''`),
         index("measures_catalog_measure_id").on(table.catalogMeasureId),
         index("measures_project_id").on(table.projectId),
@@ -265,7 +275,7 @@ export const measures = pgTable(
 );
 
 export type Project = typeof projects.$inferSelect;
-export type CreateProject = Omit<typeof projects.$inferInsert, DefaultFields>;
+export type CreateProject = Omit<typeof projects.$inferInsert, DefaultFields | ReferenceCounterField>;
 export type UpdateProject = Omit<CreateProject, "catalogId"> & Partial<Pick<CreateProject, "catalogId">>;
 
 export const projects = pgTable(
@@ -277,6 +287,10 @@ export const projects = pgTable(
         confidentialityLevel: ConfidentialityLevelsEnum().notNull().default(CONFIDENTIALITY_LEVELS.INTERNAL),
         lineOfToleranceGreen: integer().notNull().default(6),
         lineOfToleranceRed: integer().notNull().default(15),
+        nextAssetNumber: integer("next_asset_number").notNull().default(1),
+        nextGenericThreatNumber: integer("next_generic_threat_number").notNull().default(1),
+        nextMeasureNumber: integer("next_measure_number").notNull().default(1),
+        nextComponentNumber: integer("next_component_number").notNull().default(1),
         createdAt: timestamp({ mode: "string", withTimezone: true })
             .notNull()
             .default(sql`now()`),
@@ -328,7 +342,10 @@ export const systems = pgTable(
 );
 
 export type GenericThreat = typeof genericThreats.$inferSelect;
-export type CreateGenericThreat = Omit<typeof genericThreats.$inferInsert, DefaultFields>;
+export type CreateGenericThreat = Omit<
+    typeof genericThreats.$inferInsert,
+    DefaultFields | (typeof GENERIC_THREAT_REFERENCE_FIELDS)[number]
+>;
 
 export const genericThreats = pgTable(
     "generic_threats",
@@ -339,6 +356,8 @@ export const genericThreats = pgTable(
         description: text().notNull(),
         pointOfAttack: PointsOfAttackEnum().notNull(),
         attacker: AttackersEnum().notNull(),
+        number: integer().notNull(),
+        nextThreatNumber: integer("next_threat_number").notNull().default(1),
         createdAt: timestamp({ mode: "string", withTimezone: true })
             .notNull()
             .default(sql`now()`),
@@ -354,6 +373,7 @@ export const genericThreats = pgTable(
             .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
     },
     (table) => [
+        unique("generic_threats_project_id_number_unique").on(table.projectId, table.number),
         check("generic_threats_name_not_empty", sql`${table.name} <> ''`),
         unique("generic_threats_project_catalog_threat_point_of_attack_unique").on(
             table.projectId,
@@ -366,7 +386,7 @@ export const genericThreats = pgTable(
 );
 
 export type Threat = typeof threats.$inferSelect;
-export type CreateThreat = Omit<typeof threats.$inferInsert, DefaultFields>;
+export type CreateThreat = Omit<typeof threats.$inferInsert, ServerAssignedFields>;
 export type UpdateThreat = Omit<
     CreateThreat,
     "pointOfAttackId" | "pointOfAttack" | "attacker" | "genericThreatId" | "projectId"
@@ -386,7 +406,7 @@ export const threats = pgTable(
         integrity: boolean().notNull(),
         availability: boolean().notNull(),
         status: ThreatStatusesEnum().notNull().default(THREAT_STATUSES.NEW),
-
+        number: integer().notNull(),
         createdAt: timestamp({ mode: "string", withTimezone: true })
             .notNull()
             .default(sql`now()`),
@@ -401,6 +421,7 @@ export const threats = pgTable(
             .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
     },
     (table) => [
+        unique("threats_generic_threat_id_number_unique").on(table.genericThreatId, table.number),
         check("threats_name_not_empty", sql`${table.name} <> ''`),
         check("threats_probability_min_max", sql`${table.probability} between 1 and 5`),
         index("threats_generic_threat_id").on(table.genericThreatId),

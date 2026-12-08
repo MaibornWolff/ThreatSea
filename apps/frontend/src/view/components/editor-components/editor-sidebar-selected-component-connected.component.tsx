@@ -10,6 +10,8 @@ import { ToggleButtons } from "#view/components/toggle-buttons.component.tsx";
 import type { ChangeEvent } from "react";
 import type { SortDirection } from "#application/actions/list.actions.ts";
 import type { AugmentedSystemComponent, ConnectionEndpointWithComponent } from "#api/types/system.types.ts";
+import { formatReference, matchesReferenceSearch } from "#utils/reference.ts";
+import { EditorSidebarReference } from "#view/components/editor-components/editor-sidebar-reference.component.tsx";
 
 export interface EditorSidebarSelectedComponentConnectedProps {
     selectedComponent: AugmentedSystemComponent;
@@ -42,7 +44,12 @@ export const EditorSidebarSelectedComponentConnected = ({
     const visibleConnectedComponents = connectedComponents
         .filter((connection) => {
             const name = connection.component?.name ?? "";
-            return searchValue === "" || name.toLowerCase().includes(searchValue.toLowerCase());
+            const number = connection.component?.number;
+            return (
+                searchValue === "" ||
+                name.toLowerCase().includes(searchValue.toLowerCase()) ||
+                (number !== undefined && matchesReferenceSearch("component", number, searchValue))
+            );
         })
         .toSorted((a, b) => {
             const nameA = a.component?.name.toLowerCase() ?? "";
@@ -153,24 +160,31 @@ export const EditorSidebarSelectedComponentConnected = ({
                                 marginBottom: 1,
                             }}
                         >
-                            <Typography
-                                onClick={() =>
-                                    handleSelectConnectedComponent(
-                                        connectedComponent.id,
-                                        connection.communicationInterfaceId
-                                    )
-                                }
-                                sx={{
-                                    fontSize: "0.75rem",
-                                    fontWeight: "bold",
-                                    color: theme.vars.palette.text.primary,
-                                    cursor: "pointer",
-                                    "&:hover": { textDecoration: "underline" },
-                                }}
-                                data-testid="connected-component-name"
-                            >
-                                {label}
-                            </Typography>
+                            <Box sx={{ display: "flex", alignItems: "baseline", minWidth: 0 }}>
+                                {connectedComponent.number !== undefined && (
+                                    <EditorSidebarReference
+                                        reference={formatReference("component", connectedComponent.number)}
+                                    />
+                                )}
+                                <Typography
+                                    onClick={() =>
+                                        handleSelectConnectedComponent(
+                                            connectedComponent.id,
+                                            connection.communicationInterfaceId
+                                        )
+                                    }
+                                    sx={{
+                                        fontSize: "0.75rem",
+                                        fontWeight: "bold",
+                                        color: theme.vars.palette.text.primary,
+                                        cursor: "pointer",
+                                        "&:hover": { textDecoration: "underline" },
+                                    }}
+                                    data-testid="connected-component-name"
+                                >
+                                    {label}
+                                </Typography>
+                            </Box>
                             <IconButton
                                 onClick={() =>
                                     handleDeleteConnectionBetweenComponents(selectedComponent.id, connectedComponent.id)

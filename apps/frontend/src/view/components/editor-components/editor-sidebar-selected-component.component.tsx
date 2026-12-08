@@ -7,6 +7,7 @@ import Edit from "@mui/icons-material/Edit";
 import { EditorSidebarComponentHeader } from "./editor-sidebar-component-header.component";
 import { EditorSidebarSelectedComponentAssets } from "./editor-sidebar-selected-component-assets.component";
 import { EditorSidebarSelectedComponentConnected } from "./editor-sidebar-selected-component-connected.component";
+import { formatReference } from "#utils/reference.ts";
 import { TextField } from "#view/components/textfield.component.tsx";
 import { checkUserRole, USER_ROLES } from "#api/types/user-roles.types.ts";
 import { useState, useEffect, useEffectEvent, memo } from "react";
@@ -162,6 +163,9 @@ const EditorSidebarSelectedComponentInner = ({
         <Box>
             <EditorSidebarComponentHeader
                 name={localName}
+                reference={
+                    selectedComponent.number === undefined ? "" : formatReference("component", selectedComponent.number)
+                }
                 onNameChange={handleLocalNameChange}
                 userRole={userRole}
                 onChangeIcon={handleOpenChangeIconDialog}
@@ -549,6 +553,7 @@ export const EditorSidebarSelectedComponent = memo(EditorSidebarSelectedComponen
     return (
         prev.selectedComponent?.id === next.selectedComponent?.id &&
         prev.selectedComponent?.name === next.selectedComponent?.name &&
+        prev.selectedComponent?.number === next.selectedComponent?.number &&
         prev.selectedComponent?.symbol === next.selectedComponent?.symbol &&
         prev.selectedComponent?.description === next.selectedComponent?.description &&
         prev.selectedComponent?.communicationInterfaces === next.selectedComponent?.communicationInterfaces &&

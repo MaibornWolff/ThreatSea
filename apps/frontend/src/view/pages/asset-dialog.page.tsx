@@ -11,7 +11,7 @@ import type { Asset } from "#api/types/asset.types.ts";
 import AddAssetDialog from "#view/dialogs/add-asset.dialog.tsx";
 
 interface AssetDialogLocationState {
-    asset: Partial<Asset>;
+    asset: Asset;
 }
 
 /**

@@ -245,6 +245,7 @@ describe("delete or update assets", () => {
             await db
                 .insert(assets)
                 .values({
+                    number: 100,
                     ...VALID_ASSET_1,
                     projectId,
                 })
@@ -295,6 +296,7 @@ describe("delete or update assets(invalid data)", () => {
             await db
                 .insert(assets)
                 .values({
+                    number: 101,
                     ...VALID_ASSET_1,
                     projectId,
                 })

@@ -46,39 +46,47 @@ export interface ExtendedProject extends Project {
 export interface ProjectReport {
     systemImage: string | null;
     project: Project;
-    assets: (Asset & { reportId: string })[];
-    components: (Component & { reportId: string })[];
+    assets: Asset[];
+    components: (Component & { number: number })[];
     threats: (Threat & {
         componentName: string | null;
         componentType: number | STANDARD_COMPONENT_TYPES | null;
-        componentReportId: string | null;
+        componentNumber: number | null;
+        genericThreatNumber: number;
         interfaceName: string | null;
         damage: number;
         risk: number;
-        assets: { name: string | undefined; id: number; reportId: string | undefined }[];
+        assets: { name: string; id: number; number: number }[];
         measures: (MeasureImpact & {
-            reportId: string | undefined;
-            name: string | undefined;
-            scheduledAt: string | undefined;
+            number: number;
+            name: string;
+            scheduledAt: string;
         })[];
         netProbability: number;
         netDamage: number;
         netRisk: number;
-        reportId: string;
         bruttoColor: MatrixColorKey;
         nettoColor: MatrixColorKey;
     })[];
     measures: (Measure & {
-        threats: { id: number; reportId: string | undefined; name: string | undefined }[];
+        threats: {
+            id: number;
+            number: number;
+            genericThreatNumber: number;
+            name: string;
+        }[];
     })[];
-    measureImpacts: (MeasureImpact & { measureReportId: string | undefined; threatReportId: string | undefined })[];
+    measureImpacts: (MeasureImpact & {
+        measureNumber: number;
+        threat: { genericThreatNumber: number; number: number };
+    })[];
     threatGroups: ReportThreatGroup[];
 }
 
 // A generic threat as it appears in the report: a group header carrying the
 // shared identity and no risk, plus the ids of its threats in canonical order.
 export interface ReportThreatGroup {
-    reportId: string;
+    number: number;
     genericThreatId: number;
     name: string;
     description: string;

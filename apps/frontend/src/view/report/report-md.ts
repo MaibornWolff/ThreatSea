@@ -3,7 +3,9 @@ import { POINTS_OF_ATTACK } from "#api/types/points-of-attack.types.ts";
 import { ATTACKERS } from "#api/types/attackers.types.ts";
 import { POA_COLORS } from "#view/colors/pointsOfAttack.colors.ts";
 import i18next from "i18next";
+import { formatReference, formatThreatReference } from "#utils/reference.ts";
 import { getOutOfScopeReason, type Milestone, type RiskMatrix } from "#utils/report-risk.ts";
+import { assetAnchorId, componentAnchorId, measureAnchorId, threatAnchorId } from "#view/report/report-anchors.ts";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -12,10 +14,7 @@ import { getOutOfScopeReason, type Milestone, type RiskMatrix } from "#utils/rep
 type ThreatReport = ProjectReport["threats"][number];
 type ReportMeasure = Omit<ProjectReport["measures"][number], "scheduledAt"> & {
     scheduledAt: string;
-    reportId?: string;
 };
-type AssetWithReportId = ProjectReport["assets"][number];
-type ComponentWithReportId = ProjectReport["components"][number];
 
 export interface MarkdownReportOptions {
     data: ProjectReport & { milestones?: Milestone[] | null | undefined };
@@ -249,22 +248,6 @@ function tocLink(label: string, id: string): string {
     return `[${label}](#${id})`;
 }
 
-function threatAnchorId(reportId: string): string {
-    return `threat-${reportId}`;
-}
-
-function assetAnchorId(reportId: string): string {
-    return `asset-${reportId}`;
-}
-
-function componentAnchorId(reportId: string): string {
-    return `component-${reportId}`;
-}
-
-function measureAnchorId(reportId: string): string {
-    return `measure-${reportId}`;
-}
-
 function renderMatrix(T: Translations, matrix: RiskMatrix, title: string): string {
     const lines: string[] = [];
     lines.push(`**${title}**\n`);
@@ -471,14 +454,15 @@ function matrixSection(
     return lines.join("\n");
 }
 
-function componentsSection(T: Translations, components: ComponentWithReportId[]): string {
+function componentsSection(T: Translations, components: ProjectReport["components"]): string {
     const lines: string[] = [];
     lines.push(`## ${anchor("chapter-componentsDetails")}${T.components}`);
     lines.push("");
 
     components.forEach((component) => {
+        const reference = formatReference("component", component.number);
         lines.push(
-            `### ${anchor(componentAnchorId(component.reportId))}${escapeInline(component.reportId)} ${escapeInline(component.name)}`
+            `### ${anchor(componentAnchorId(reference))}${escapeInline(reference)} ${escapeInline(component.name)}`
         );
         lines.push("");
 
@@ -493,16 +477,14 @@ function componentsSection(T: Translations, components: ComponentWithReportId[])
     return lines.join("\n");
 }
 
-function assetsSection(T: Translations, assets: AssetWithReportId[]): string {
+function assetsSection(T: Translations, assets: ProjectReport["assets"]): string {
     const lines: string[] = [];
     lines.push(`## ${anchor("chapter-assetsDetails")}${T.assets}`);
     lines.push("");
 
     assets.forEach((asset) => {
-        const id = `asset-${asset.reportId}`;
-        lines.push(`### ${anchor(id)}${escapeInline(asset.reportId)} ${escapeInline(asset.name)}`);
-        lines.push("");
-        lines.push(`*ID: ${escapeInline(String(asset.id))}*`);
+        const reference = formatReference("asset", asset.number);
+        lines.push(`### ${anchor(assetAnchorId(reference))}${escapeInline(reference)} ${escapeInline(asset.name)}`);
         lines.push("");
         lines.push(`| ${T.confidentiality} | ${T.integrity} | ${T.availability} |`);
         lines.push(`|---|---|---|`);
@@ -546,11 +528,8 @@ function measuresSection(T: Translations, measures: ReportMeasure[]): string {
     lines.push("");
 
     measures.forEach((measure) => {
-        const rid = escapeInline(measure.reportId ?? String(measure.id));
-        const id = `measure-${rid}`;
-        lines.push(`### ${anchor(id)}${rid} ${escapeInline(measure.name)}`);
-        lines.push("");
-        lines.push(`*ID: ${escapeInline(String(measure.id))}*`);
+        const reference = formatReference("measure", measure.number);
+        lines.push(`### ${anchor(measureAnchorId(reference))}${escapeInline(reference)} ${escapeInline(measure.name)}`);
         lines.push("");
 
         lines.push(`*${measure.scheduledAt}*`);
@@ -567,9 +546,9 @@ function measuresSection(T: Translations, measures: ReportMeasure[]): string {
             lines.push(`**${T.threats}:**`);
             lines.push("");
             measure.threats.forEach((threat) => {
-                const threatRid = threat.reportId ?? String(threat.id);
-                const linkText = escapeLinkText(`${threat.id} ${threat.name ?? ""}`);
-                const link = `[${linkText}](#${threatAnchorId(threatRid)})`;
+                const threatReference = formatThreatReference(threat);
+                const linkText = escapeLinkText(`${threatReference} ${threat.name}`);
+                const link = `[${linkText}](#${threatAnchorId(threatReference)})`;
                 lines.push(`- ${link}`);
             });
             lines.push("");
@@ -594,15 +573,16 @@ function threatsListSection(
     threatGroups.forEach((group) => {
         // Generic threat: a group heading row with no risk and no detail link.
         lines.push(
-            `| ${escapeCell(group.reportId)} | **${escapeCell(group.name)}** | ${escapeCell(group.componentName ?? "")} |`
+            `| ${escapeCell(formatReference("genericThreat", group.number))} | **${escapeCell(group.name)}** | ${escapeCell(group.componentName ?? "")} |`
         );
         group.threatIds
             .map((threatId) => threatsById.get(threatId))
             .filter((threat): threat is ThreatReport => threat !== undefined)
             .forEach((threat) => {
-                const link = `[${escapeLinkText(threat.name)}](#${threatAnchorId(threat.reportId)})`;
+                const threatReference = formatThreatReference(threat);
+                const link = `[${escapeLinkText(threat.name)}](#${threatAnchorId(threatReference)})`;
                 const component = escapeCell(threat.componentName ?? "");
-                lines.push(`| ${escapeCell(threat.reportId)} | ${link} | ${component} |`);
+                lines.push(`| ${escapeCell(threatReference)} | ${link} | ${component} |`);
             });
     });
     lines.push("");
@@ -630,7 +610,7 @@ function threatsDetailSection(
 
     threatGroups.forEach((group) => {
         // Generic threat heading with its catalogue description and no risk.
-        lines.push(`### ${escapeInline(group.reportId)} ${escapeInline(group.name)}`);
+        lines.push(`### ${escapeInline(formatReference("genericThreat", group.number))} ${escapeInline(group.name)}`);
         lines.push("");
         if (group.description) {
             lines.push(escapeBlock(group.description));
@@ -642,7 +622,8 @@ function threatsDetailSection(
             .filter((threat): threat is ThreatReport => threat !== undefined);
 
         groupThreats.forEach((threat) => {
-            const id = threatAnchorId(threat.reportId);
+            const threatReference = formatThreatReference(threat);
+            const id = threatAnchorId(threatReference);
             const attackerName = T.attackers[threat.attacker]?.name ?? threat.attacker;
             const pointOfAttackName = T.pointsOfAttacks[threat.pointOfAttack]?.name ?? threat.pointOfAttack;
             const affectedGoals = [
@@ -653,9 +634,7 @@ function threatsDetailSection(
                 .filter(Boolean)
                 .join(", ");
 
-            lines.push(`#### ${anchor(id)}${escapeInline(threat.reportId)} ${escapeInline(threat.name)}`);
-            lines.push("");
-            lines.push(`*ID: ${escapeInline(String(threat.id))}*`);
+            lines.push(`#### ${anchor(id)}${escapeInline(threatReference)} ${escapeInline(threat.name)}`);
             lines.push("");
 
             if (affectedGoals) {
@@ -680,9 +659,10 @@ function threatsDetailSection(
             }
             lines.push("");
 
-            if (threat.componentReportId && linkOptions.linkComponents) {
-                const componentLinkText = escapeLinkText(`${threat.componentReportId} ${threat.componentName ?? ""}`);
-                const componentLink = `[${componentLinkText}](#${componentAnchorId(threat.componentReportId)})`;
+            if (threat.componentNumber !== null && linkOptions.linkComponents) {
+                const componentReference = formatReference("component", threat.componentNumber);
+                const componentLinkText = escapeLinkText(`${componentReference} ${threat.componentName ?? ""}`);
+                const componentLink = `[${componentLinkText}](#${componentAnchorId(componentReference)})`;
                 lines.push(`**${T.component}:** ${componentLink}`);
             } else {
                 lines.push(`**${T.component}:** ${escapeInline(threat.componentName ?? "–")}`);
@@ -704,10 +684,10 @@ function threatsDetailSection(
                 lines.push(`**${T.assets}:**`);
                 lines.push("");
                 threat.assets.forEach((asset) => {
-                    const assetRid = asset.reportId ?? String(asset.id);
-                    const label = `${assetRid} ${asset.name ?? ""}`;
+                    const assetReference = formatReference("asset", asset.number);
+                    const label = `${assetReference} ${asset.name}`;
                     if (linkOptions.linkAssets) {
-                        lines.push(`- [${escapeLinkText(label)}](#${assetAnchorId(assetRid)})`);
+                        lines.push(`- [${escapeLinkText(label)}](#${assetAnchorId(assetReference)})`);
                     } else {
                         lines.push(`- ${escapeInline(label)}`);
                     }
@@ -719,10 +699,10 @@ function threatsDetailSection(
                 lines.push(`**${T.measures}:**`);
                 lines.push("");
                 threat.measures.forEach((measure) => {
-                    const mRid = measure.reportId ?? String(measure.measureId);
-                    const label = `${mRid} ${measure.name ?? ""}`;
+                    const measureReference = formatReference("measure", measure.number);
+                    const label = `${measureReference} ${measure.name}`;
                     const rendered = linkOptions.linkMeasures
-                        ? `[${escapeLinkText(label)}](#${measureAnchorId(mRid)})`
+                        ? `[${escapeLinkText(label)}](#${measureAnchorId(measureReference)})`
                         : escapeInline(label);
                     if (measure.description) {
                         lines.push(`- ${rendered}<br>*${escapeInline(measure.description)}*`);

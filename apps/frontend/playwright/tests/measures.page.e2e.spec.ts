@@ -140,6 +140,7 @@ test.describe("Measures Page tests", () => {
         await page.reload();
 
         await pg.measureListEntries.first().click();
+        await expect(pg.measureReference).toBeVisible();
         await pg.nameInput.fill("");
         await pg.nameInput.fill(updatedName);
         await pg.scheduledAtInput.fill("");

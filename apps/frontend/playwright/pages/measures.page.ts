@@ -8,6 +8,7 @@ export class MeasuresPage extends BasePage {
     readonly measureListEntryScheduledAt: Locator;
     readonly measureCopyButtons: Locator;
     readonly measureDeleteButtons: Locator;
+    readonly measureReference: Locator;
     readonly sortByNameButton: Locator;
     readonly sortByScheduledAtButton: Locator;
 
@@ -34,6 +35,7 @@ export class MeasuresPage extends BasePage {
         );
         this.measureCopyButtons = page.locator('[data-testid="measures-page_measures-list-entry_copy-button"]');
         this.measureDeleteButtons = page.locator('[data-testid="measures-page_measures-list-entry_delete-button"]');
+        this.measureReference = page.getByText(/^M-\d+$/);
         // Sorting happens via the DataGrid column headers; the header element carries
         // aria-sort and toggles the sort on click (the filter toggle inside it stops
         // propagation, so it does not interfere).

@@ -3,6 +3,7 @@
  *     for adding an asset.
  */
 
+import { formatReference } from "#utils/reference.ts";
 import {
     Box,
     Collapse,
@@ -53,7 +54,7 @@ interface AssetDialogFormValues extends FormValues, Omit<Partial<Asset>, keyof F
 
 export interface AddAssetDialogProps extends DialogProps {
     projectId: number | undefined;
-    asset?: Partial<Asset>;
+    asset?: Asset;
     userRole: USER_ROLES | undefined;
     onDialogClose?: () => void;
 }
@@ -182,7 +183,7 @@ const AddAssetDialog = ({ projectId, asset, userRole, onDialogClose, ...props }:
                             textAlign: "right",
                         }}
                     >
-                        ID: {asset.id}
+                        {formatReference("asset", asset.number)}
                     </Typography>
                 )}
                 <NameTextField

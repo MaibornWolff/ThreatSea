@@ -4,7 +4,16 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { db } from "#db/index.js";
-import { assets, catalogs, measureImpacts, measures, threats, usersCatalogs } from "#db/schema.js";
+import {
+    assets,
+    catalogs,
+    genericThreats,
+    measureImpacts,
+    measures,
+    systems,
+    threats,
+    usersCatalogs,
+} from "#db/schema.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { app } from "#server.js";
 import { LANGUAGES } from "#types/languages.type.js";
@@ -16,7 +25,7 @@ import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
 import type { PointOfAttack, SystemData } from "#types/system.types.js";
 import { updateSystem } from "#services/updateSystem.service.js";
 import { nanoid } from "nanoid";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 const VALID_PROJECT: Omit<InstanceType<typeof CreateProjectRequest>, "catalogId"> = {
     name: "Project 1",
@@ -51,6 +60,16 @@ function makeSystemBody(componentNames: string[], description?: string) {
         image: "",
     };
 }
+
+const hasReportIdKey = (value: unknown): boolean => {
+    if (Array.isArray(value)) {
+        return value.some(hasReportIdKey);
+    }
+    if (value !== null && typeof value === "object") {
+        return Object.entries(value).some(([key, nested]) => /reportid/i.test(key) || hasReportIdKey(nested));
+    }
+    return false;
+};
 
 let projectId: number;
 let catalogId: number;
@@ -116,7 +135,7 @@ describe("report", () => {
         expect(Array.isArray(res.body.components)).toBe(true);
     });
 
-    it("sorts components by name and tags them with sequential report ids", async () => {
+    it("sorts components by name and carries their numbers", async () => {
         // Save a system whose components are intentionally out of alphabetical order.
         await request(app)
             .put("/api/projects/" + projectId + "/system")
@@ -124,20 +143,21 @@ describe("report", () => {
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
 
-        const res = await request(app)
+        const response = await request(app)
             .get("/api/projects/" + projectId + "/report")
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
 
-        expect(res.statusCode).toEqual(200);
-        expect(res.body.components.map((component: { name: string }) => component.name)).toEqual([
+        expect(response.statusCode).toEqual(200);
+        expect(response.body.components.map((component: { name: string }) => component.name)).toEqual([
             "Alpha Service",
             "Zebra Service",
         ]);
-        expect(res.body.components.map((component: { reportId: string }) => component.reportId)).toEqual([
-            "C.1",
-            "C.2",
-        ]);
+        const numbers = response.body.components.map((component: { number: number }) => component.number);
+        expect(numbers).toHaveLength(2);
+        expect(numbers.every((number: unknown) => typeof number === "number")).toBe(true);
+        expect(new Set(numbers).size).toBe(2);
+        expect(hasReportIdKey(response.body)).toBe(false);
     });
 
     it("carries the component description through into the report", async () => {
@@ -208,6 +228,7 @@ describe("report risk of out-of-scope threats", () => {
             await db
                 .insert(assets)
                 .values({
+                    number: 100,
                     name: "Asset 1",
                     description: "",
                     confidentiality: 4,
@@ -222,6 +243,8 @@ describe("report risk of out-of-scope threats", () => {
         ).at(0)!;
 
         await updateSystem(projectId, { data: systemDataWithPointOfAttack([asset.id]) });
+
+        return asset;
     };
 
     const getReportThreat = async () => {
@@ -268,7 +291,7 @@ describe("report risk of out-of-scope threats", () => {
         const measure = (
             await db
                 .insert(measures)
-                .values({ name: "Measure 1", description: "", scheduledAt: "2025-01-01", projectId })
+                .values({ number: 101, name: "Measure 1", description: "", scheduledAt: "2025-01-01", projectId })
                 .returning()
         ).at(0)!;
         await db.insert(measureImpacts).values({
@@ -293,10 +316,141 @@ describe("report risk of out-of-scope threats", () => {
         expect(outOfScopeThreat.netRisk).toEqual(0);
         expect(outOfScopeThreat.risk).toEqual(8);
     });
+
+    it("leaves out a threat's asset that no longer exists", async () => {
+        const existingAsset = await seedThreatWithAsset();
+        // Deleting an asset leaves its id in the stored diagram, which updateSystem would otherwise strip.
+        const [system] = await db.select().from(systems).where(eq(systems.projectId, projectId));
+        const [pointOfAttack] = system!.data!.pointsOfAttack!;
+        await db
+            .update(systems)
+            .set({
+                data: {
+                    ...system!.data!,
+                    pointsOfAttack: [{ ...pointOfAttack!, assets: [existingAsset.id, 999_999] }],
+                },
+            })
+            .where(eq(systems.projectId, projectId));
+
+        const reportThreat = await getReportThreat();
+
+        expect(reportThreat.assets).toEqual([
+            { id: existingAsset.id, name: existingAsset.name, number: existingAsset.number },
+        ]);
+    });
+
+    it("carries reference numbers on the nested rows and measure impacts", async () => {
+        await seedThreatWithAsset();
+        const [threat] = await db.select().from(threats).where(eq(threats.projectId, projectId));
+        const measure = (
+            await db
+                .insert(measures)
+                .values({ number: 101, name: "Measure 1", description: "", scheduledAt: "2025-01-01", projectId })
+                .returning()
+        ).at(0)!;
+        await db.insert(measureImpacts).values({
+            description: "",
+            setsOutOfScope: false,
+            impactsProbability: true,
+            probability: 1,
+            impactsDamage: false,
+            damage: null,
+            threatId: threat!.id,
+            measureId: measure.id,
+        });
+
+        const response = await request(app)
+            .get("/api/projects/" + projectId + "/report")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(response.statusCode).toEqual(200);
+        expect(response.body.threats[0].assets[0].number).toEqual(100);
+        expect(response.body.threats[0].measures[0].number).toEqual(101);
+        expect(response.body.measures[0].threats[0].number).toEqual(threat!.number);
+        expect(response.body.measureImpacts[0].measureNumber).toEqual(101);
+        expect(response.body.measureImpacts[0]).toMatchObject({
+            measureNumber: 101,
+            threat: { genericThreatNumber: response.body.threats[0].genericThreatNumber, number: threat!.number },
+        });
+        expect(response.body.measureImpacts[0]).not.toHaveProperty("threatNumber");
+        expect(response.body.measures[0].threats[0].genericThreatNumber).toEqual(
+            response.body.threats[0].genericThreatNumber
+        );
+        expect(response.body.threatGroups[0].number).toEqual(response.body.threats[0].genericThreatNumber);
+        expect(response.body.threats[0].componentNumber).toBeNull();
+        expect(hasReportIdKey(response.body)).toBe(false);
+    });
+
+    it("keeps net-risk order with references out of numeric order", async () => {
+        const lowRiskCatalogThreat = await request(app)
+            .post("/api/catalogs/" + catalogId + "/threats")
+            .send({ ...CATALOG_THREAT, name: "Low Risk Threat", probability: 1 })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(lowRiskCatalogThreat.statusCode).toEqual(200);
+        const highRiskCatalogThreat = await request(app)
+            .post("/api/catalogs/" + catalogId + "/threats")
+            .send({ ...CATALOG_THREAT, name: "High Risk Threat", probability: 3 })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(highRiskCatalogThreat.statusCode).toEqual(200);
+
+        const [asset] = await db
+            .insert(assets)
+            .values({
+                number: 100,
+                name: "Asset 1",
+                description: "",
+                confidentiality: 4,
+                integrity: 5,
+                availability: 1,
+                confidentialityJustification: "",
+                integrityJustification: "",
+                availabilityJustification: "",
+                projectId,
+            })
+            .returning();
+        await updateSystem(projectId, { data: systemDataWithPointOfAttack([asset!.id]) });
+
+        // The catalog query order is not guaranteed, so pin the numbers: the high-risk group gets the higher one.
+        const LOW_RISK_NUMBER = 101;
+        const HIGH_RISK_NUMBER = 102;
+        await db
+            .update(genericThreats)
+            .set({ number: LOW_RISK_NUMBER })
+            .where(and(eq(genericThreats.projectId, projectId), eq(genericThreats.name, "Low Risk Threat")));
+        await db
+            .update(genericThreats)
+            .set({ number: HIGH_RISK_NUMBER })
+            .where(and(eq(genericThreats.projectId, projectId), eq(genericThreats.name, "High Risk Threat")));
+
+        const response = await request(app)
+            .get("/api/projects/" + projectId + "/report")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(response.statusCode).toEqual(200);
+
+        const groupNumbers = response.body.threatGroups.map((group: { number: number }) => group.number);
+        expect(groupNumbers).toHaveLength(2);
+        expect(response.body.threatGroups.map((group: { name: string }) => group.name)).toEqual([
+            "High Risk Threat",
+            "Low Risk Threat",
+        ]);
+        expect(groupNumbers).toEqual([HIGH_RISK_NUMBER, LOW_RISK_NUMBER]);
+        expect(groupNumbers[0]).toBeGreaterThan(groupNumbers[1]);
+        for (const threat of response.body.threats) {
+            const group = response.body.threatGroups.find((candidate: { threatIds: number[] }) =>
+                candidate.threatIds.includes(threat.id)
+            );
+            expect(threat.genericThreatNumber).toEqual(group.number);
+        }
+    });
 });
 
 describe("report assets of other projects", () => {
-    const assetWithRating = (name: string, rating: number, assetProjectId: number) => ({
+    const assetWithRating = (number: number, name: string, rating: number, assetProjectId: number) => ({
+        number,
         name,
         description: "",
         confidentiality: rating,
@@ -326,8 +480,8 @@ describe("report assets of other projects", () => {
         const [ownAsset, otherProjectAsset] = await db
             .insert(assets)
             .values([
-                assetWithRating("Own asset", 1, projectId),
-                assetWithRating("Other project's asset", 5, otherProjectResponse.body.id),
+                assetWithRating(102, "Own asset", 1, projectId),
+                assetWithRating(100, "Other project's asset", 5, otherProjectResponse.body.id),
             ])
             .returning();
 

@@ -78,6 +78,23 @@ describe("EditorSidebarSelectedComponentConnected — sorting & filtering", () =
             expect(screen.queryByTestId("connected-component-name")).not.toBeInTheDocument();
         });
 
+        it.each(["C-3", "c-3", "3"])("matches the reference %s of a connected component", async (searchValue) => {
+            const { user } = setup({
+                connectedComponents: [
+                    createConnectedComponent({
+                        component: createSystemComponent({ id: "c-1", name: "Alpha", number: 3 }),
+                    }),
+                    createConnectedComponent({
+                        component: createSystemComponent({ id: "c-2", name: "Beta", number: 13 }),
+                    }),
+                ],
+            });
+
+            await user.type(screen.getByRole("textbox"), searchValue);
+
+            expect(connectedNames()).toEqual(["Alpha"]);
+        });
+
         it("keeps the ascending order among the filtered results", async () => {
             const { user } = setup({
                 connectedComponents: [
@@ -94,6 +111,21 @@ describe("EditorSidebarSelectedComponentConnected — sorting & filtering", () =
     });
 
     describe("rendering & actions", () => {
+        it("shows the reference of each numbered connected component", () => {
+            setup({
+                connectedComponents: [
+                    createConnectedComponent({
+                        component: createSystemComponent({ id: "c-1", name: "Alpha", number: 3 }),
+                    }),
+                    createConnectedComponent({ component: createSystemComponent({ id: "c-2", name: "Unsaved" }) }),
+                ],
+            });
+
+            expect(screen.getAllByTestId("editor-sidebar-reference").map((element) => element.textContent)).toEqual([
+                "C-3",
+            ]);
+        });
+
         it("appends the communication interface name to the label for a communication infrastructure component", () => {
             setup({
                 selectedComponent: createSystemComponent({

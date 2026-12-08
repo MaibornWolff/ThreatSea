@@ -44,6 +44,7 @@ export async function getMeasureImpact(measureImpactId: number): Promise<Measure
  * Creates a measure impact.
  *
  * @param {CreateMeasureImpact} createMeasureImpactData - Date of the measure impact.
+ * @param {TransactionType} transaction - drizzle transaction.
  * @returns {Promise<MeasureImpact>} A promise that resolves to the created measure impact.
  * @throws {Error} If the measure impact could not be created.
  */
@@ -51,19 +52,32 @@ export async function createMeasureImpact(
     createMeasureImpactData: CreateMeasureImpact,
     transaction: TransactionType | undefined = undefined
 ): Promise<MeasureImpact> {
-    let measureImpact: MeasureImpact | undefined;
-
-    try {
-        [measureImpact] = await (transaction ?? db).insert(measureImpacts).values(createMeasureImpactData).returning();
-    } catch (error) {
-        console.log(error);
-    }
+    const [measureImpact] = await createMeasureImpacts([createMeasureImpactData], transaction);
 
     if (!measureImpact) {
         throw new Error("Failed to create measure impact");
     }
 
     return measureImpact;
+}
+
+/**
+ * Creates multiple measure impacts in a single insert.
+ *
+ * @param {CreateMeasureImpact[]} createMeasureImpactsData - The data of the measure impacts.
+ * @param {TransactionType} transaction - drizzle transaction.
+ * @returns {Promise<MeasureImpact[]>} A promise that resolves to the created measure impacts in input order.
+ */
+export async function createMeasureImpacts(
+    createMeasureImpactsData: CreateMeasureImpact[],
+    transaction: TransactionType | undefined = undefined
+): Promise<MeasureImpact[]> {
+    if (createMeasureImpactsData.length === 0) {
+        return [];
+    }
+
+    // A single statement is already atomic, so no transaction is opened here.
+    return await (transaction ?? db).insert(measureImpacts).values(createMeasureImpactsData).returning();
 }
 
 /**

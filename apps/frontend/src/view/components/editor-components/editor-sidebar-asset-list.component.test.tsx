@@ -26,6 +26,15 @@ describe("EditorSidebarAssetList", () => {
         expect(screen.getByText("Web App")).toBeInTheDocument();
     });
 
+    it("shows the reference of each asset", () => {
+        setup({ items: [createAsset({ id: 1, number: 7, name: "DB Server" }), createAsset({ id: 2, number: 2 })] });
+
+        expect(screen.getAllByTestId("editor-sidebar-reference").map((element) => element.textContent)).toEqual([
+            "A-7",
+            "A-2",
+        ]);
+    });
+
     it("checked assets have their switch turned on", () => {
         setup({ checkedAssets: [1] });
 

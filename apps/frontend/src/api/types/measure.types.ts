@@ -13,6 +13,7 @@ export type UpdateMeasureRequest = Partial<Omit<CreateMeasureRequest, "catalogMe
 
 export interface Measure {
     id: number;
+    number: number;
     name: string;
     description: string;
     scheduledAt: string;

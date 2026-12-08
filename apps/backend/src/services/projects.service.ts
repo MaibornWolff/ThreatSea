@@ -2,7 +2,9 @@
  * Module that acts as a service for the projects.
  */
 import { and, eq, getTableColumns } from "drizzle-orm";
-import { db, TransactionType } from "#db/index.js";
+import { db, runInTransaction, TransactionType } from "#db/index.js";
+import { REFERENCE_COUNTER_FIELDS, ReferenceCounterField } from "#types/reference-counters.types.js";
+import { omitKeys } from "#utils/omit-keys.js";
 import {
     Asset,
     Threat,
@@ -23,6 +25,11 @@ import { getMeasureImpactsByProject } from "#services/measureImpacts.service.js"
 import { ComponentType } from "#types/system.types.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
+
+/** A project as the client sees it: the reference counters are server-owned and stay in the database. */
+type ClientProject = Omit<Project, ReferenceCounterField>;
+
+const clientProjectColumns = omitKeys(getTableColumns(projects), REFERENCE_COUNTER_FIELDS);
 
 /**
  * Calculates the damage produced for the assets by a threat.
@@ -53,37 +60,40 @@ function calcDamage(threat: ReportThreat) {
  * and risk + damage produced.
  *
  * @param {object[]} threats - Data of the threats.
- * @param measuresWithIds
- * @param {object[]} assetsWithId - Assets with reportIds
+ * @param {Measure[]} projectMeasures - Measures of the project
+ * @param {Asset[]} projectAssets - Assets of the project
  * @param {object[]} measureImpacts - measureImpacts of the Project
  * @returns Array of object of the transformed threat data.
  */
 function transformThreats(
     threats: ReportThreat[],
-    measuresWithIds: ExtendedMeasure[],
-    assetsWithId: ExtendedAsset[],
+    projectMeasures: Measure[],
+    projectAssets: Asset[],
     measureImpacts: MeasureImpact[]
 ) {
     return threats
         .map((threat) => {
             const { probability, attacker, pointOfAttack, assets } = threat;
-            const matchedAssets = assets.map((threatAsset) => {
-                const matchingAsset = assetsWithId.find((asset) => asset.id === threatAsset.id);
-                return {
-                    name: matchingAsset?.name,
-                    id: matchingAsset?.id,
-                    reportId: matchingAsset?.reportId,
-                };
+            // An asset the project no longer has is left out, so every listed asset has a number.
+            const matchedAssets = assets.flatMap((threatAsset) => {
+                const matchingAsset = projectAssets.find((asset) => asset.id === threatAsset.id);
+                return matchingAsset
+                    ? [{ name: matchingAsset.name, id: matchingAsset.id, number: matchingAsset.number }]
+                    : [];
             });
             const threatMeasureImpacts = measureImpacts.filter((measureImpact) => measureImpact.threatId === threat.id);
-            const measures = threatMeasureImpacts.map((measureImpact) => {
-                const measure = measuresWithIds.find((measure) => measure.id === measureImpact.measureId);
-                return {
-                    ...measureImpact,
-                    reportId: measure?.reportId,
-                    name: measure?.name,
-                    scheduledAt: measure?.scheduledAt,
-                };
+            const threatMeasures = threatMeasureImpacts.flatMap((measureImpact) => {
+                const measure = projectMeasures.find((candidate) => candidate.id === measureImpact.measureId);
+                return measure
+                    ? [
+                          {
+                              ...measureImpact,
+                              number: measure.number,
+                              name: measure.name,
+                              scheduledAt: measure.scheduledAt,
+                          },
+                      ]
+                    : [];
             });
             const damage = calcDamage(threat);
             const risk = probability * damage;
@@ -94,7 +104,7 @@ function transformThreats(
                 attacker,
                 pointOfAttack,
                 assets: matchedAssets,
-                measures: measures.sort((a, b) => ((a.scheduledAt ?? "") < (b.scheduledAt ?? "") ? -1 : 1)),
+                measures: threatMeasures.sort((first, second) => (first.scheduledAt < second.scheduledAt ? -1 : 1)),
             };
         })
         .map((threat) => {
@@ -136,23 +146,33 @@ function transformThreats(
 }
 
 type TransformedMeasure = Measure & {
-    threats: { id: number | undefined; reportId: string | undefined; name: string | undefined }[];
+    threats: {
+        id: number;
+        number: number;
+        genericThreatNumber: number;
+        name: string;
+    }[];
 };
 
 function transformMeasures(
     measures: Measure[],
-    threats: (Threat & { reportId: string })[],
+    threats: (Threat & { genericThreatNumber: number })[],
     measureImpacts: MeasureImpact[]
 ): TransformedMeasure[] {
     return measures.map((measure) => {
         const measureMeasureImpacts = measureImpacts.filter((measureImpact) => measureImpact.measureId === measure.id);
-        const measureThreats = measureMeasureImpacts.map((measureImpact) => {
+        const measureThreats = measureMeasureImpacts.flatMap((measureImpact) => {
             const matchingThreat = threats.find((threat) => threat.id === measureImpact.threatId);
-            return {
-                id: matchingThreat?.id,
-                reportId: matchingThreat?.reportId,
-                name: matchingThreat?.name,
-            };
+            return matchingThreat
+                ? [
+                      {
+                          id: matchingThreat.id,
+                          number: matchingThreat.number,
+                          genericThreatNumber: matchingThreat.genericThreatNumber,
+                          name: matchingThreat.name,
+                      },
+                  ]
+                : [];
         });
         return {
             ...measure,
@@ -161,13 +181,12 @@ function transformMeasures(
     });
 }
 
-type ExtendedAsset = Asset & { reportId: string };
-type ExtendedMeasure = Measure & { reportId: string };
 type ReportThreat = Threat & {
     assets: Asset[];
     componentName: string | null;
     componentType: number | ComponentType | null;
-    componentReportId: string | null;
+    componentNumber: number | null;
+    genericThreatNumber: number;
     interfaceName: string | null;
 };
 
@@ -179,11 +198,8 @@ type ReportThreat = Threat & {
  * @returns Object with the generated report data.
  */
 export async function getReportData(projectId: number) {
-    const measureReportIdsDict = new Map<number, string>();
-    const threatReportIdsDict = new Map<number, string>();
-    const assetsReportIdsDict = new Map<number, string>();
     // Gets current project.
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
+    const [project] = await db.select(clientProjectColumns).from(projects).where(eq(projects.id, projectId));
 
     // Gets parsed system.
     const system = await findSystem(projectId);
@@ -191,27 +207,19 @@ export async function getReportData(projectId: number) {
     // Gets the images of the parsed system.
     const { image = null } = system || {};
 
-    // Gets the components of the parsed system, sorted and tagged with report ids.
-    const componentReportIdsDict = new Map<string, string>();
+    // A component without a number cannot be referenced, so it stays out of the report.
     const components = (system?.data?.components ?? [])
-        .slice()
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((component, index) => {
-            const reportId = "C." + (index + 1);
-            componentReportIdsDict.set(component.id, reportId);
-            return {
-                ...component,
-                reportId,
-            };
-        });
+        .flatMap((component) => (component.number === undefined ? [] : [{ ...component, number: component.number }]))
+        .sort((first, second) => first.name.localeCompare(second.name));
 
-    // Maps each point of attack to its component's report id so a threat can link
+    // Maps each point of attack to its component's number so a threat can link
     // to the component it targets.
+    const componentNumbersById = new Map(components.map((component) => [component.id, component.number]));
     const pointsOfAttack = await getPointsOfAttack(projectId);
-    const componentReportIdByPointOfAttackId = new Map(
+    const componentNumberByPointOfAttackId = new Map(
         pointsOfAttack.map((pointOfAttack) => [
             pointOfAttack.id,
-            pointOfAttack.componentId ? (componentReportIdsDict.get(pointOfAttack.componentId) ?? null) : null,
+            pointOfAttack.componentId ? (componentNumbersById.get(pointOfAttack.componentId) ?? null) : null,
         ])
     );
 
@@ -235,46 +243,25 @@ export async function getReportData(projectId: number) {
         .flatMap((genericThreat) => genericThreat.threats)
         .map((threat) => ({
             ...threat,
-            componentReportId: componentReportIdByPointOfAttackId.get(threat.pointOfAttackId) ?? null,
+            componentNumber: componentNumberByPointOfAttackId.get(threat.pointOfAttackId) ?? null,
         }))
         .map(withInterfaceComponentName);
 
-    //Get all the assets of the project
-    const assets = await getAssets(projectId);
-    const assetsWithIds = assets
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((asset, index) => {
-            assetsReportIdsDict.set(asset.id, "A." + (index + 1));
-            return {
-                ...asset,
-                reportId: assetsReportIdsDict.get(asset.id)!,
-            };
-        });
+    const assets = (await getAssets(projectId)).sort((first, second) => first.name.localeCompare(second.name));
 
-    // Fetches the planned measures.
-    const measures = await getMeasures(projectId);
-    const measuresWithIds = measures
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((measure, index) => {
-            measureReportIdsDict.set(measure.id, "M." + (index + 1));
-            return {
-                ...measure,
-                reportId: measureReportIdsDict.get(measure.id)!,
-            };
-        });
+    const measures = (await getMeasures(projectId)).sort((first, second) => first.name.localeCompare(second.name));
 
     let measureImpacts = await getMeasureImpactsByProject(projectId);
     measureImpacts = measureImpacts.filter((measureImpact) =>
         threats.some((threat) => threat.id === measureImpact.threatId)
     );
 
-    const transformedThreats = transformThreats(threats, measuresWithIds, assetsWithIds, measureImpacts);
+    const transformedThreats = transformThreats(threats, measures, assets, measureImpacts);
     const transformedThreatsById = new Map(transformedThreats.map((threat) => [threat.id, threat]));
 
     // Group threats under their generic threat. Generic threats are ordered by their
-    // top threat's net risk, threats by net risk within a generic threat (both descending). Report
-    // ids follow this canonical order — generic threat "T.g", threat "T.g.t" — and stay stable
-    // regardless of any display sorting the client applies. Cross-references point at threats.
+    // top threat's net risk, threats by net risk within a generic threat (both descending). References
+    // are the stored project-local numbers, so they can appear out of numeric order.
     const orderedGroups = genericThreatsWithThreats
         .map((genericThreat) => {
             const sortedThreats = genericThreat.threats
@@ -287,19 +274,10 @@ export async function getReportData(projectId: number) {
         .filter((group) => group.threats.length > 0)
         .sort((a, b) => b.topNetRisk - a.topNetRisk);
 
-    const threatsWithIds: ((typeof transformedThreats)[number] & { reportId: string })[] = [];
-    const threatGroups = orderedGroups.map((group, genericThreatIndex) => {
-        const genericThreatReportId = "T." + (genericThreatIndex + 1);
-        const threatIds: number[] = [];
-        group.threats.forEach((threat, threatIndex) => {
-            const reportId = genericThreatReportId + "." + (threatIndex + 1);
-            threatReportIdsDict.set(threat.id, reportId);
-            threatsWithIds.push({ ...threat, reportId });
-            threatIds.push(threat.id);
-        });
+    const threatGroups = orderedGroups.map((group) => {
         const firstThreat = group.threats[0];
         return {
-            reportId: genericThreatReportId,
+            number: group.genericThreat.number,
             genericThreatId: group.genericThreat.id,
             name: group.genericThreat.name,
             description: group.genericThreat.description,
@@ -308,27 +286,36 @@ export async function getReportData(projectId: number) {
             interfaceName: firstThreat?.interfaceName ?? null,
             pointOfAttack: group.genericThreat.pointOfAttack,
             attacker: group.genericThreat.attacker,
-            threatIds,
+            threatIds: group.threats.map((threat) => threat.id),
         };
     });
+    const orderedThreats = orderedGroups.flatMap((group) => group.threats);
 
-    const measureImpactsWithIds = measureImpacts.map((measureImpact) => {
-        return {
-            ...measureImpact,
-            measureReportId: measureReportIdsDict.get(measureImpact.measureId),
-            threatReportId: threatReportIdsDict.get(measureImpact.threatId),
-        };
+    const measureNumbersById = new Map(measures.map((measure) => [measure.id, measure.number]));
+    const threatsById = new Map(orderedThreats.map((threat) => [threat.id, threat]));
+    const measureImpactsWithNumbers = measureImpacts.flatMap((measureImpact) => {
+        const threat = threatsById.get(measureImpact.threatId);
+        const measureNumber = measureNumbersById.get(measureImpact.measureId);
+        return threat && measureNumber !== undefined
+            ? [
+                  {
+                      ...measureImpact,
+                      measureNumber,
+                      threat: { genericThreatNumber: threat.genericThreatNumber, number: threat.number },
+                  },
+              ]
+            : [];
     });
 
     return {
         systemImage: image,
         project: project,
-        assets: assetsWithIds,
-        components: components,
-        threats: threatsWithIds,
+        assets,
+        components,
+        threats: orderedThreats,
         threatGroups,
-        measures: transformMeasures(measuresWithIds, threatsWithIds, measureImpacts),
-        measureImpacts: measureImpactsWithIds,
+        measures: transformMeasures(measures, orderedThreats, measureImpacts),
+        measureImpacts: measureImpactsWithNumbers,
     };
 }
 
@@ -348,22 +335,26 @@ export async function checkProjectExists(projectId: number): Promise<boolean> {
  * @param userId - The id of the user who creates the project.
  * @param {CreateProject} createProjectData - The data of the project.
  * @param transaction - drizzle transaction
- * @returns {Promise<Project>} A promise that resolves to the created project.
+ * @returns {Promise<ClientProject>} A promise that resolves to the created project.
  * @throws {Error} If the project could not be created.
  */
 export async function createProject(
     userId: number,
     createProjectData: CreateProject,
     transaction: TransactionType | undefined = undefined
-): Promise<Project> {
-    return await (transaction ?? db).transaction(async (t) => {
-        const [project] = await t.insert(projects).values(createProjectData).returning();
+): Promise<ClientProject> {
+    return await runInTransaction(transaction, async (nestedTransaction) => {
+        const [project] = await nestedTransaction
+            .insert(projects)
+            // Callers may pass objects carrying counters the type does not declare; counters must always start from the column default.
+            .values(omitKeys(createProjectData, REFERENCE_COUNTER_FIELDS))
+            .returning(clientProjectColumns);
 
         if (!project) {
             throw new Error("Failed to create project");
         }
 
-        await t.insert(usersProjects).values({
+        await nestedTransaction.insert(usersProjects).values({
             userId: userId,
             projectId: project.id,
             role: USER_ROLES.OWNER,
@@ -378,11 +369,15 @@ export async function createProject(
  *
  * @param {number} projectId - The id of the project.
  * @param {UpdateProject} updateProjectData - The data of the project.
- * @returns {Promise<Promise>} A promise that resolves to the updated project.
+ * @returns {Promise<ClientProject>} A promise that resolves to the updated project.
  * @throws {Error} If the project could not be updated.
  */
-export async function updateProject(projectId: number, updateProjectData: UpdateProject): Promise<Project> {
-    const [project] = await db.update(projects).set(updateProjectData).where(eq(projects.id, projectId)).returning();
+export async function updateProject(projectId: number, updateProjectData: UpdateProject): Promise<ClientProject> {
+    const [project] = await db
+        .update(projects)
+        .set(updateProjectData)
+        .where(eq(projects.id, projectId))
+        .returning(clientProjectColumns);
 
     if (!project) {
         throw new Error("Failed to update project");
@@ -396,14 +391,18 @@ export async function updateProject(projectId: number, updateProjectData: Update
  *
  * @param {number} projectId - The id of the project.
  * @param {Pick<UpdateProject, "lineOfToleranceGreen" | "lineOfToleranceRed">} lineOfToleranceData - The new lines of tolerance.
- * @returns {Promise<Project>} A promise that resolves to the updated project.
+ * @returns {Promise<ClientProject>} A promise that resolves to the updated project.
  * @throws {Error} If the project could not be updated.
  */
 export async function updateProjectLineOfTolerance(
     projectId: number,
     lineOfToleranceData: Pick<UpdateProject, "lineOfToleranceGreen" | "lineOfToleranceRed">
-): Promise<Project> {
-    const [project] = await db.update(projects).set(lineOfToleranceData).where(eq(projects.id, projectId)).returning();
+): Promise<ClientProject> {
+    const [project] = await db
+        .update(projects)
+        .set(lineOfToleranceData)
+        .where(eq(projects.id, projectId))
+        .returning(clientProjectColumns);
 
     if (!project) {
         throw new Error("Failed to update project");
@@ -424,7 +423,7 @@ export async function deleteProject(projectId: number): Promise<void> {
 
 // `folderId` is the per-user placement of the project (null = ungrouped); it comes from
 // the caller's own `usersProjects` row, so two members can file the same project differently.
-type ExtendedProject = Project & { role: USER_ROLES; image: string | null; folderId: number | null };
+type ExtendedProject = ClientProject & { role: USER_ROLES; image: string | null; folderId: number | null };
 
 /**
  * Fetches the projects of threatsea with their system images.
@@ -434,7 +433,7 @@ type ExtendedProject = Project & { role: USER_ROLES; image: string | null; folde
 export async function getProjects(userId: number): Promise<ExtendedProject[]> {
     const selectedProjects: ExtendedProject[] = [];
     const items = await db
-        .select({ ...getTableColumns(projects), role: usersProjects.role, folderId: usersProjects.folderId })
+        .select({ ...clientProjectColumns, role: usersProjects.role, folderId: usersProjects.folderId })
         .from(projects)
         .innerJoin(usersProjects, eq(projects.id, usersProjects.projectId))
         .where(eq(usersProjects.userId, userId));
@@ -460,7 +459,7 @@ export async function getProjects(userId: number): Promise<ExtendedProject[]> {
  */
 export async function getProject(projectId: number, userId: number): Promise<ExtendedProject | null> {
     const [project] = await db
-        .select({ ...getTableColumns(projects), role: usersProjects.role, folderId: usersProjects.folderId })
+        .select({ ...clientProjectColumns, role: usersProjects.role, folderId: usersProjects.folderId })
         .from(projects)
         .innerJoin(usersProjects, eq(projects.id, usersProjects.projectId))
         .where(and(eq(projects.id, projectId), eq(usersProjects.userId, userId)));

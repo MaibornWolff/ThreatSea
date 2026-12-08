@@ -6,6 +6,8 @@ import { s1, backgroundColor, s5 } from "#view/report/report.style.ts";
 import { MATRIX_COLOR } from "#view/colors/matrix.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import type { IndexCallback, ProjectReport, ThreatReport } from "#api/types/project.types.ts";
+import { formatReference, formatThreatReference } from "#utils/reference.ts";
+import { threatAnchorId } from "#view/report/report-anchors.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
 interface ThreatsListPageProps {
@@ -19,12 +21,10 @@ interface ThreatsListPageProps {
 }
 
 interface IndexThreatRowProps {
-    reportId: string;
-    id: number;
+    reference: string;
     name: string;
     componentName: string | null;
     nettoColor: MatrixColorKey;
-    number: number;
 }
 
 export const ThreatsListPage = ({
@@ -80,7 +80,7 @@ export const ThreatsListPage = ({
                         justifyContent: "space-between",
                     }}
                 >
-                    <Text size="small" style={{ width: s5, padding: s1 }}>
+                    <Text size="small" style={{ width: s5 + 2 * s1, padding: s1 }}>
                         ID
                     </Text>
                     <Text size="small" style={{ flex: 4, padding: s1, paddingLeft: s1 + 2 }}>
@@ -98,17 +98,23 @@ export const ThreatsListPage = ({
                     }}
                 >
                     {threatGroups.map((group) => (
-                        <View key={group.reportId}>
+                        <View key={group.genericThreatId}>
                             <IndexGenericThreatRow
-                                reportId={group.reportId}
+                                reference={formatReference("genericThreat", group.number)}
                                 name={group.name}
                                 componentName={group.componentName}
                             />
                             {group.threatIds
                                 .map((id) => threatsById.get(id))
                                 .filter((threat): threat is ThreatReport => threat !== undefined)
-                                .map((threat, i) => (
-                                    <IndexThreatRow key={i} number={i + 1} {...threat} />
+                                .map((threat) => (
+                                    <IndexThreatRow
+                                        key={threat.id}
+                                        reference={formatThreatReference(threat)}
+                                        name={threat.name}
+                                        componentName={threat.componentName}
+                                        nettoColor={threat.nettoColor}
+                                    />
                                 ))}
                         </View>
                     ))}
@@ -127,11 +133,11 @@ export const ThreatsListPage = ({
 
 // A generic threat rendered as a bold, unlinked heading row above its threats.
 const IndexGenericThreatRow = ({
-    reportId,
+    reference,
     name,
     componentName,
 }: {
-    reportId: string;
+    reference: string;
     name: string;
     componentName: string | null;
 }) => {
@@ -148,8 +154,8 @@ const IndexGenericThreatRow = ({
             wrap={false}
         >
             <View style={{ display: "flex", flexDirection: "row", alignItems: "center", padding: s1 }}>
-                <Text size="small" style={{ textAlign: "left", width: 25 }}>
-                    {reportId}
+                <Text size="small" style={{ textAlign: "left", width: s5 }}>
+                    {reference}
                 </Text>
             </View>
             <View
@@ -182,10 +188,10 @@ const IndexGenericThreatRow = ({
     );
 };
 
-const IndexThreatRow = ({ reportId, id, name, componentName, nettoColor }: IndexThreatRowProps) => {
+const IndexThreatRow = ({ reference, name, componentName, nettoColor }: IndexThreatRowProps) => {
     return (
         <Link
-            src={`#threat-${reportId}`}
+            src={`#${threatAnchorId(reference)}`}
             style={{
                 display: "flex",
                 flexDirection: "row",
@@ -209,10 +215,10 @@ const IndexThreatRow = ({ reportId, id, name, componentName, nettoColor }: Index
                     size="small"
                     style={{
                         textAlign: "left",
-                        width: 25,
+                        width: s5,
                     }}
                 >
-                    {id}
+                    {reference}
                 </Text>
             </View>
             <View

@@ -19,6 +19,7 @@ export class GenericThreatIdParam extends ProjectIdParam {
 
 export interface GenericThreatResponse {
     id: number;
+    number: number;
     projectId: number;
     name: string;
     description: string;

@@ -22,7 +22,7 @@
 
 ```text
                       ┌───────────────────────────────┐
-                      │  E2E (Playwright, 160 tests)  │
+                      │  E2E (Playwright, 167 tests)  │
                       │  apps/frontend/playwright/    │
                       └───────────────────────────────┘
                                   ▲
@@ -114,6 +114,11 @@ user plus a default catalog; the global teardown drops the schema again. The dev
 `threatsea` is never touched. Since the `pre-push` hook runs these tests too, start Postgres
 before you push.
 
+`project-references-migration.test.ts` is the exception: it creates its own database
+`threatsea_migration_test` through a connection to the `postgres` maintenance database, applies
+the migration files up to the one under test against hand-inserted rows, and drops the database
+afterwards. The database user therefore needs the `CREATEDB` privilege.
+
 **Authentication is mocked.** `vitest.setup.ts` mocks `jose`'s `jwtVerify`, so by default every
 request is authenticated as the seeded user and tests don't log in.
 
@@ -160,11 +165,11 @@ Key patterns:
 apps/frontend/playwright/
 ├── auth.setup.ts       # Per-browser login → tmp/.auth/<browser>-user.json
 ├── pages/               # 12 Page Objects (base.page.ts + one per route)
-├── tests/               # 13 spec files, 160 tests total, e.g.:
+├── tests/               # 13 spec files, 167 tests total, e.g.:
 │   ├── projects.page.e2e.spec.ts   # 7 tests
-│   ├── editor.page.e2e.spec.ts     # 34 tests (some parameterized, e.g. per icon)
-│   ├── members.page.e2e.spec.ts    # 25 tests (most run once for projects, once for catalogs)
-│   └── risk.page.e2e.spec.ts       # 11 tests (2 quarantined, see 7.1)
+│   ├── editor.page.e2e.spec.ts     # 35 tests (some parameterized, e.g. per icon)
+│   ├── members.page.e2e.spec.ts    # 27 tests (most run once for projects, once for catalogs)
+│   └── risk.page.e2e.spec.ts       # 13 tests (1 quarantined, see 7.1)
 ├── fixtures/            # JSON test data
 ├── builder/             # test-data.builder.ts — buildTestId, buildProject, ...
 ├── enums/               # shared test enums

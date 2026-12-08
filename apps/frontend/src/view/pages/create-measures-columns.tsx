@@ -9,6 +9,7 @@ import { checkUserRole, USER_ROLES } from "#api/types/user-roles.types.ts";
 import { IconButton } from "#view/components/icon-button.component.tsx";
 import { ColumnFilterHeader } from "#view/components/column-filter-header.component.tsx";
 import { OverflowText } from "#view/components/overflow-text.component.tsx";
+import { createReferenceColumn } from "./create-reference-column";
 
 interface ColumnConfig {
     t: TFunction;
@@ -31,6 +32,15 @@ export const createMeasuresColumns = ({
     handleDuplicateMeasure,
     handleDeleteOrResetMeasure,
 }: ColumnConfig): GridColDef[] => [
+    createReferenceColumn<Measure>({
+        type: "measure",
+        t,
+        columnFilters,
+        onFilterChange: handleFilterChange,
+        expandedFilters,
+        onToggleExpanded: toggleFilterExpanded,
+        testId: "measures-page_measures-list-entry_reference",
+    }),
     {
         field: "name",
         headerName: t("name"),

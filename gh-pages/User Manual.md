@@ -119,6 +119,12 @@ Projects have seven main views, all of them accessible via the header bar:
 
 The views can also be accessed via the shortcuts in the single project tiles from the projects view.
 
+### References
+
+Every component, asset, generic threat, threat and measure carries a Reference, for example `C-3`, `A-7`, `T-4`, `T-4.2` or `M-4`. The numbers count per project and type, and threats count per generic threat. A Reference never changes, and the number of a deleted entry is not given out again.
+
+References appear in the dialogs, the component details of the editor, the Excel export and the reports. Importing a project numbers its entries anew.
+
 ## System editor
 
 The system editor is used to draw graphical representations of technical systems by decomposing these systems into single components and the connections between them.

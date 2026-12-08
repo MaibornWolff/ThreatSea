@@ -208,6 +208,7 @@ beforeEach(async () => {
             .insert(genericThreats)
             .values({
                 ...VALID_GENERIC_THREAT_1,
+                number: 1,
                 catalogThreatId,
                 projectId,
             })
@@ -219,6 +220,7 @@ beforeEach(async () => {
         await db
             .insert(threats)
             .values({
+                number: 100,
                 ...VALID_THREAT_1,
                 genericThreatId,
                 projectId,
@@ -233,6 +235,7 @@ beforeEach(async () => {
         await db
             .insert(measures)
             .values({
+                number: 101,
                 ...clonedValidMeasure,
                 catalogMeasureId,
                 projectId,
@@ -567,7 +570,7 @@ describe("applying an out-of-scope measure finalizes the threat", () => {
         const otherMeasure = (
             await db
                 .insert(measures)
-                .values({ ...clonedValidMeasure, catalogMeasureId, projectId })
+                .values({ number: 102, ...clonedValidMeasure, catalogMeasureId, projectId })
                 .returning()
         ).at(0)!;
         const res = await request(app)

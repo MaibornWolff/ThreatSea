@@ -48,6 +48,7 @@ import { ThreatAssetsPopper } from "./threat-assets-popper.component";
  * @category Pages
  */
 const DEFAULT_COLUMN_VISIBILITY: GridColumnVisibilityModel = {
+    reference: true,
     name: true,
     // Descriptions are long free text; the column is opt-in via Customize view.
     description: false,
@@ -135,6 +136,7 @@ const ThreatsPageBody = () => {
     const handleClose = () => setAnchorEl(null);
 
     const columnLabels: Record<string, string> = {
+        reference: t("reference"),
         name: t("name"),
         description: t("description"),
         assets: t("assets"),

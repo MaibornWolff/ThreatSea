@@ -205,6 +205,15 @@ test.describe("Threats Page Tests", () => {
         await expect(pg.genericThreatListEntry(PHYSICAL_ATTACK, SERVER)).toHaveCount(1);
     });
 
+    test("Should show a threat's reference when it is opened for editing", async ({ page }) => {
+        const pg = new ThreatsPage(page);
+        await pg.toggleButton(pg.genericThreatListEntry(PHYSICAL_ATTACK, SERVER)).click();
+
+        await pg.editThreatButton(pg.threatListEntry(SERVER_RACK_THREAT)).click();
+
+        await expect(pg.threatReference).toBeVisible();
+    });
+
     test("Should add a threat to a generic threat", async ({ page }) => {
         const pg = new ThreatsPage(page);
 

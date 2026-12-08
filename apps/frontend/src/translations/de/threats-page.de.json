@@ -1,4 +1,5 @@
 {
+  "reference": "ID",
   "threatList.sortBy.nameToggleBtn": "Name",
   "threatList.sortBy.createdAtToggleBtn": "Datum",
   "threatsFound": "Bedrohungen gefunden",
