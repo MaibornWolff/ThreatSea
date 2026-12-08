@@ -90,6 +90,18 @@ export class MeasuresActions {
     static removeMeasure = createAction<Measure>("[measures] remove measures");
 
     /**
+     * Action that moves all measures of one measure set into another
+     * one. Used after a measure set was deleted, because the backend
+     * moves its measures into the default set.
+     * @function reassignMeasureSet
+     * @param {string} type - Action type.
+     * @returns Action function for reassigning the measures of a measure set.
+     */
+    static reassignMeasureSet = createAction<{ fromMeasureSetId: number; toMeasureSetId: number }>(
+        "[measures] reassign measure set"
+    );
+
+    /**
      * Action that resets a measure.
      * @function resetMeasure
      * @param {string} type - Action type.

@@ -2,5 +2,10 @@
   "unapplyMeasure": "Auswirkung entfernen",
   "measureImpactDeleteMessage": "Sind Sie sicher, dass Sie die Maßnahme '{{measureName}}' nicht länger auf die Bedrohung '{{threatName}}' anwenden möchten?",
   "delete": "Maßnahme löschen",
-  "probability": "EW"
+  "probability": "EW",
+  "timelineStart": "Start",
+  "measureSetToggles": {
+    "option_one": "{{name}} ({{count}} Maßnahme)",
+    "option_other": "{{name}} ({{count}} Maßnahmen)"
+  }
 }

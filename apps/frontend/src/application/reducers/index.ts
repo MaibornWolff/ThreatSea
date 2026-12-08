@@ -12,6 +12,7 @@ import catalogThreats from "./catalog-threats.reducer";
 import catalogMeasures from "./catalog-measures.reducer";
 import threats from "./threats.reducer";
 import measures from "./measures.reducer";
+import measureSets from "./measure-sets.reducer";
 import measureImpacts from "./measureImpacts.reducer";
 import { confirmReducer as confirm } from "./confirm.reducer";
 import { userReducer as user } from "./user.reducer";
@@ -33,6 +34,7 @@ const reducers = {
     catalogMeasures,
     threats,
     measures,
+    measureSets,
     measureImpacts,
     confirm,
     user,

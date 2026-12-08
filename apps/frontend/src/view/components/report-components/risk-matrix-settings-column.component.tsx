@@ -1,7 +1,7 @@
-import { FormControl, FormControlLabel, Switch, Typography, Box } from "@mui/material";
-import type { ChangeEvent } from "react";
+import { FormControl, FormControlLabel, MenuItem, Switch, Typography, Box } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import type { MeasureSet } from "#api/types/measure-set.types.ts";
 import type { useReport } from "#application/hooks/use-report.hook.ts";
 import { DialogTextField } from "#view/components/dialog.textfield.component.tsx";
 
@@ -11,21 +11,29 @@ type ReportMilestone = NonNullable<ReportMilestones>[number];
 interface RiskMatrixSettingsColumnProps {
     milestones: ReportMilestones;
     onChangeMilestone: (milestone: ReportMilestone, checked: boolean) => void;
-    fromScheduledAt: string | null;
-    tillScheduledAt: string | null;
-    onChangeFromScheduledAt: (event: ChangeEvent<HTMLInputElement>) => void;
-    onChangeTillScheduledAt: (event: ChangeEvent<HTMLInputElement>) => void;
+    /** The measure sets that bound the report, in set order. */
+    measureSets: MeasureSet[];
+    fromMeasureSetId: number | null;
+    untilMeasureSetId: number | null;
+    onChangeFromMeasureSetId: (measureSetId: number | null) => void;
+    onChangeUntilMeasureSetId: (measureSetId: number | null) => void;
 }
+
+const NO_LIMIT = "";
 
 export const RiskMatrixSettingsColumn = ({
     milestones,
     onChangeMilestone,
-    fromScheduledAt,
-    tillScheduledAt,
-    onChangeFromScheduledAt,
-    onChangeTillScheduledAt,
+    measureSets,
+    fromMeasureSetId,
+    untilMeasureSetId,
+    onChangeFromMeasureSetId,
+    onChangeUntilMeasureSetId,
 }: RiskMatrixSettingsColumnProps) => {
     const { t } = useTranslation("reportPage");
+
+    const fromPosition = measureSets.find((measureSet) => measureSet.id === fromMeasureSetId)?.position ?? null;
+    const untilPosition = measureSets.find((measureSet) => measureSet.id === untilMeasureSetId)?.position ?? null;
 
     return (
         <Box
@@ -71,11 +79,11 @@ export const RiskMatrixSettingsColumn = ({
                         paddingLeft: 1.5,
                     }}
                 >
-                    {milestones?.map((milestone, i) => {
-                        const { scheduledAt, active } = milestone;
+                    {milestones?.map((milestone) => {
+                        const { measureSetName, active } = milestone;
                         return (
                             <FormControl
-                                key={i}
+                                key={milestone.measureSetId}
                                 fullWidth
                                 sx={{
                                     margin: 0,
@@ -89,7 +97,7 @@ export const RiskMatrixSettingsColumn = ({
                                             onChange={(_, value) => onChangeMilestone(milestone, value)}
                                         />
                                     }
-                                    label={scheduledAt}
+                                    label={measureSetName}
                                     labelPlacement="end"
                                     sx={{
                                         marginRight: 0,
@@ -118,7 +126,7 @@ export const RiskMatrixSettingsColumn = ({
                         fontWeight: "bold",
                     }}
                 >
-                    {t("scheduledAt")}
+                    {t("measureSetRange")}
                 </Typography>
                 <Box
                     sx={{
@@ -127,22 +135,56 @@ export const RiskMatrixSettingsColumn = ({
                     }}
                 >
                     <DialogTextField
-                        label={t("fromScheduledAt")}
-                        type="date"
-                        onChange={onChangeFromScheduledAt}
-                        value={fromScheduledAt ?? ""}
+                        select
+                        label={t("fromMeasureSet")}
+                        data-testid="report-page_from-measure-set"
+                        onChange={(event) =>
+                            onChangeFromMeasureSetId(
+                                event.target.value === NO_LIMIT ? null : Number(event.target.value)
+                            )
+                        }
+                        value={fromMeasureSetId ?? NO_LIMIT}
                         margin="normal"
                         fullWidth
-                    />
+                        slotProps={{ select: { displayEmpty: true } }}
+                    >
+                        <MenuItem value={NO_LIMIT}>{t("noMeasureSetLimit")}</MenuItem>
+                        {measureSets.map((measureSet) => (
+                            <MenuItem
+                                key={measureSet.id}
+                                value={measureSet.id}
+                                disabled={untilPosition !== null && measureSet.position > untilPosition}
+                            >
+                                {measureSet.name}
+                            </MenuItem>
+                        ))}
+                    </DialogTextField>
                     <DialogTextField
+                        select
                         sx={{ ml: 1 }}
-                        label={t("tillScheduledAt")}
-                        type="date"
-                        onChange={onChangeTillScheduledAt}
-                        value={tillScheduledAt ?? ""}
+                        label={t("untilMeasureSet")}
+                        data-testid="report-page_until-measure-set"
+                        onChange={(event) =>
+                            onChangeUntilMeasureSetId(
+                                event.target.value === NO_LIMIT ? null : Number(event.target.value)
+                            )
+                        }
+                        value={untilMeasureSetId ?? NO_LIMIT}
                         margin="normal"
                         fullWidth
-                    />
+                        slotProps={{ select: { displayEmpty: true } }}
+                    >
+                        <MenuItem value={NO_LIMIT}>{t("noMeasureSetLimit")}</MenuItem>
+                        {measureSets.map((measureSet) => (
+                            <MenuItem
+                                key={measureSet.id}
+                                value={measureSet.id}
+                                disabled={fromPosition !== null && measureSet.position < fromPosition}
+                            >
+                                {measureSet.name}
+                            </MenuItem>
+                        ))}
+                    </DialogTextField>
                 </Box>
             </Box>
         </Box>

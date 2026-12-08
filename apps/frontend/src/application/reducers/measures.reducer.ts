@@ -36,6 +36,15 @@ const measuresReducer = createReducer(defaultState, (builder) => {
         measuresAdapter.removeOne(state, action.payload.id);
         state.isPending = false;
     });
+
+    builder.addCase(MeasuresActions.reassignMeasureSet, (state, action) => {
+        const { fromMeasureSetId, toMeasureSetId } = action.payload;
+        const affected = Object.values(state.entities).filter((measure) => measure.measureSetId === fromMeasureSetId);
+        measuresAdapter.updateMany(
+            state,
+            affected.map((measure) => ({ id: measure.id, changes: { measureSetId: toMeasureSetId } }))
+        );
+    });
 });
 
 export default measuresReducer;

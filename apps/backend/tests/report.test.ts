@@ -4,6 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { db } from "#db/index.js";
+import { getDefaultMeasureSet } from "#services/measure-sets.service.js";
 import { assets, catalogs, measureImpacts, measures, threats, usersCatalogs } from "#db/schema.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { app } from "#server.js";
@@ -268,7 +269,12 @@ describe("report risk of out-of-scope threats", () => {
         const measure = (
             await db
                 .insert(measures)
-                .values({ name: "Measure 1", description: "", scheduledAt: "2025-01-01", projectId })
+                .values({
+                    name: "Measure 1",
+                    description: "",
+                    projectId,
+                    measureSetId: (await getDefaultMeasureSet(projectId)).id,
+                })
                 .returning()
         ).at(0)!;
         await db.insert(measureImpacts).values({
@@ -344,5 +350,155 @@ describe("report assets of other projects", () => {
         expect(response.body.threats).toHaveLength(1);
         expect(response.body.threats[0].damage).toEqual(1);
         expect(response.body.threats[0].assets.map((asset: { id: number }) => asset.id)).toEqual([ownAsset!.id]);
+    });
+});
+
+describe("report measure sets", () => {
+    const systemUrl = () => `/api/projects/${projectId}/system`;
+
+    const post = async (url: string, body: object) => {
+        const res = await request(app).post(url).send(body).set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
+        expect(res.statusCode, `POST ${url}`).toEqual(200);
+        return res.body;
+    };
+
+    const getReport = async () => {
+        const res = await request(app)
+            .get("/api/projects/" + projectId + "/report")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        return res.body;
+    };
+
+    // Two sets ("Phase 1" after the default set) with measures Alpha and Beta in Phase 1 and Zeta in
+    // the default set, all impacting the one seeded threat.
+    const seedMeasuresInSets = async () => {
+        await post("/api/catalogs/" + catalogId + "/threats", CATALOG_THREAT);
+        const asset = (
+            await db
+                .insert(assets)
+                .values({
+                    name: "Asset 1",
+                    description: "",
+                    confidentiality: 4,
+                    integrity: 5,
+                    availability: 1,
+                    confidentialityJustification: "",
+                    integrityJustification: "",
+                    availabilityJustification: "",
+                    projectId,
+                })
+                .returning()
+        ).at(0)!;
+        await updateSystem(projectId, { data: systemDataWithPointOfAttack([asset.id]) });
+        const [threat] = await db.select().from(threats).where(eq(threats.projectId, projectId));
+
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+        const phase1 = await post(`${systemUrl()}/measureSets`, { name: "Phase 1" });
+
+        const createMeasure = async (name: string, measureSetId: number) => {
+            const measure = await post(`${systemUrl()}/measures`, {
+                name,
+                description: "",
+                catalogMeasureId: null,
+                measureSetId,
+            });
+            await db.insert(measureImpacts).values({
+                description: "",
+                setsOutOfScope: false,
+                impactsProbability: true,
+                probability: 1,
+                impactsDamage: false,
+                damage: null,
+                threatId: threat!.id,
+                measureId: measure.id,
+            });
+            return measure;
+        };
+        await createMeasure("Zeta", defaultMeasureSet.id);
+        await createMeasure("Beta", phase1.id);
+        await createMeasure("Alpha", phase1.id);
+
+        return { defaultMeasureSet, phase1 };
+    };
+
+    it("lists the measure sets of the project in set order", async () => {
+        const { defaultMeasureSet, phase1 } = await seedMeasuresInSets();
+
+        const report = await getReport();
+
+        expect(report.measureSets).toHaveLength(2);
+        expect(report.measureSets[0]).toMatchObject({ id: defaultMeasureSet.id, name: "Default", position: 0 });
+        expect(report.measureSets[1]).toMatchObject({ id: phase1.id, name: "Phase 1", position: 1 });
+    });
+
+    it("tags every report measure with its measure set", async () => {
+        const { defaultMeasureSet, phase1 } = await seedMeasuresInSets();
+
+        const report = await getReport();
+
+        const byName = Object.fromEntries(
+            report.measures.map((measure: { name: string }) => [measure.name, measure] as const)
+        );
+        expect(byName["Zeta"]).toMatchObject({
+            measureSetId: defaultMeasureSet.id,
+            measureSetName: "Default",
+            measureSetPosition: 0,
+        });
+        expect(byName["Alpha"]).toMatchObject({
+            measureSetId: phase1.id,
+            measureSetName: "Phase 1",
+            measureSetPosition: 1,
+        });
+        expect(byName["Beta"]).toMatchObject({ measureSetId: phase1.id, measureSetName: "Phase 1" });
+        for (const measure of report.measures) {
+            expect(measure).not.toHaveProperty("scheduledAt");
+        }
+    });
+
+    it("orders the measures of a threat by set position, then by name", async () => {
+        await seedMeasuresInSets();
+
+        const report = await getReport();
+
+        expect(report.threats).toHaveLength(1);
+        expect(report.threats[0].measures.map((measure: { name: string }) => measure.name)).toEqual([
+            "Zeta",
+            "Alpha",
+            "Beta",
+        ]);
+        expect(report.threats[0].measures[0]).toMatchObject({ measureSetName: "Default", measureSetPosition: 0 });
+        expect(report.threats[0].measures[1]).toMatchObject({ measureSetName: "Phase 1", measureSetPosition: 1 });
+    });
+
+    it("follows a reordering of the measure sets", async () => {
+        const { defaultMeasureSet, phase1 } = await seedMeasuresInSets();
+        const orderRes = await request(app)
+            .put(`${systemUrl()}/measureSets/order`)
+            .send({ measureSetIds: [phase1.id, defaultMeasureSet.id] })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(orderRes.statusCode).toEqual(200);
+
+        const report = await getReport();
+
+        expect(report.measureSets.map((measureSet: { name: string }) => measureSet.name)).toEqual([
+            "Phase 1",
+            "Default",
+        ]);
+        expect(report.threats[0].measures.map((measure: { name: string }) => measure.name)).toEqual([
+            "Alpha",
+            "Beta",
+            "Zeta",
+        ]);
+    });
+
+    it("reports the default measure set of a project without measures", async () => {
+        const report = await getReport();
+
+        expect(report.measureSets).toHaveLength(1);
+        expect(report.measureSets[0]).toMatchObject({ name: "Default", position: 0, isDefault: true });
+        expect(report.measures).toEqual([]);
     });
 });

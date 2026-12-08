@@ -12,6 +12,12 @@ let projectId: number | undefined;
 let catalogId: number | undefined;
 let projectName: string | undefined;
 
+// The measure sets of the imported fixture: the default set holds no measure, "Quarter 1" holds one.
+const DEFAULT_MEASURE_SET = "Default";
+const EXISTING_MEASURE_SET = "Quarter 1";
+/** The entry of the range selects that sets no limit. */
+const NO_LIMIT = "No limit";
+
 test.beforeAll(() => {
     exportedProject = {
         ...threatsFixture.project,
@@ -127,25 +133,113 @@ test.describe("Report Page Tests", () => {
         await expect(pg.openPdfButton).toBeHidden();
     });
 
-    test("Should mark report as changed when scheduled at date is cleared", async ({ page }) => {
+    test("Should mark report as changed when the from measure set is reset", async ({ page }) => {
         const pg = new ReportPage(page);
-        await pg.scheduledFromInput.fill("2026-01-01");
+        await pg.selectFromMeasureSet(EXISTING_MEASURE_SET);
         await expect(pg.createPdfButton).toBeVisible();
         await pg.createPdfButton.click();
         await expect(pg.downloadPdfButton).toBeVisible({ timeout: 30000 });
         await expect(pg.createPdfButton).toBeHidden();
 
-        await pg.scheduledFromInput.fill("");
+        await pg.selectFromMeasureSet(NO_LIMIT);
         await expect(pg.createPdfButton).toBeVisible();
     });
 
-    test("Should mark report as changed when scheduled at date is set", async ({ page }) => {
+    test("Should mark report as changed when the from measure set is set", async ({ page }) => {
         const pg = new ReportPage(page);
         await pg.createPdfButton.click();
         await expect(pg.downloadPdfButton).toBeVisible({ timeout: 30000 });
         await expect(pg.createPdfButton).toBeHidden();
 
-        await pg.scheduledFromInput.fill("2026-01-01");
+        await pg.selectFromMeasureSet(EXISTING_MEASURE_SET);
         await expect(pg.createPdfButton).toBeVisible();
+    });
+
+    test("Should mark report as changed when the until measure set is set", async ({ page }) => {
+        const pg = new ReportPage(page);
+        await pg.createPdfButton.click();
+        await expect(pg.downloadPdfButton).toBeVisible({ timeout: 30000 });
+        await expect(pg.createPdfButton).toBeHidden();
+
+        await pg.selectUntilMeasureSet(DEFAULT_MEASURE_SET);
+        await expect(pg.createPdfButton).toBeVisible();
+    });
+
+    test.describe("Measure set range", () => {
+        test("Should start without a limit on either side", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await expect(pg.fromMeasureSetSelect).toHaveText(NO_LIMIT);
+            await expect(pg.untilMeasureSetSelect).toHaveText(NO_LIMIT);
+        });
+
+        test("Should offer no limit and every measure set in set order", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await pg.fromMeasureSetSelect.click();
+
+            await expect(pg.measureSetOptions).toHaveText([NO_LIMIT, DEFAULT_MEASURE_SET, EXISTING_MEASURE_SET]);
+        });
+
+        test("Should not offer an until set before the chosen from set", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await pg.selectFromMeasureSet(EXISTING_MEASURE_SET);
+            await pg.untilMeasureSetSelect.click();
+
+            await expect(pg.measureSetOption(DEFAULT_MEASURE_SET)).toHaveAttribute("aria-disabled", "true");
+            await expect(pg.measureSetOption(EXISTING_MEASURE_SET)).not.toHaveAttribute("aria-disabled", "true");
+            await expect(pg.measureSetOption(NO_LIMIT)).not.toHaveAttribute("aria-disabled", "true");
+        });
+
+        test("Should not offer a from set after the chosen until set", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await pg.selectUntilMeasureSet(DEFAULT_MEASURE_SET);
+            await pg.fromMeasureSetSelect.click();
+
+            await expect(pg.measureSetOption(EXISTING_MEASURE_SET)).toHaveAttribute("aria-disabled", "true");
+            await expect(pg.measureSetOption(DEFAULT_MEASURE_SET)).not.toHaveAttribute("aria-disabled", "true");
+            await expect(pg.measureSetOption(NO_LIMIT)).not.toHaveAttribute("aria-disabled", "true");
+        });
+
+        test("Should show the chosen measure sets in the selects", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await pg.selectFromMeasureSet(DEFAULT_MEASURE_SET);
+            await pg.selectUntilMeasureSet(EXISTING_MEASURE_SET);
+
+            await expect(pg.fromMeasureSetSelect).toHaveText(DEFAULT_MEASURE_SET);
+            await expect(pg.untilMeasureSetSelect).toHaveText(EXISTING_MEASURE_SET);
+        });
+    });
+
+    test.describe("Measure set milestones", () => {
+        test("Should list a milestone only for measure sets that hold measures", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await expect(pg.pageSection(EXISTING_MEASURE_SET)).toBeVisible();
+            await expect(pg.pageSection(DEFAULT_MEASURE_SET)).toHaveCount(0);
+        });
+
+        test("Should leave out the milestones of measure sets after the until set", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await pg.selectUntilMeasureSet(DEFAULT_MEASURE_SET);
+
+            await expect(pg.pageSection(EXISTING_MEASURE_SET)).toHaveCount(0);
+        });
+
+        test("Should bring a milestone back when the until set is reset", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await pg.selectUntilMeasureSet(DEFAULT_MEASURE_SET);
+            await expect(pg.pageSection(EXISTING_MEASURE_SET)).toHaveCount(0);
+
+            await pg.selectUntilMeasureSet(NO_LIMIT);
+            await expect(pg.pageSection(EXISTING_MEASURE_SET)).toBeVisible();
+        });
+
+        test("Should mark report as changed when a milestone is switched", async ({ page }) => {
+            const pg = new ReportPage(page);
+            await pg.createPdfButton.click();
+            await expect(pg.downloadPdfButton).toBeVisible({ timeout: 30000 });
+            await expect(pg.createPdfButton).toBeHidden();
+
+            await pg.pageSection(EXISTING_MEASURE_SET).click();
+            await expect(pg.createPdfButton).toBeVisible();
+        });
     });
 });

@@ -33,6 +33,7 @@ import { createThreat } from "#services/threats.service.js";
 import { createMeasureImpact } from "#services/measureImpacts.service.js";
 import { upgradeImportBodyToCurrent } from "#controllers/import-migrations.js";
 import { createMeasure } from "#services/measures.service.js";
+import { getDefaultMeasureSet, importMeasureSets } from "#services/measure-sets.service.js";
 import { createEmptySystem, updateSystem } from "#services/system.service.js";
 import { BadRequestError } from "#errors/bad-request.error.js";
 import {
@@ -269,6 +270,10 @@ export async function importProject(request: Request<void>, response: Response, 
             await updateSystem(newProjectId, body.system, tx);
             Logger.debug("log saveSystem");
 
+            // The new project already has its default set; measures whose set cannot be resolved land there.
+            const measureSetIdsDict = await importMeasureSets(newProjectId, body.measureSets ?? [], tx);
+            const defaultMeasureSet = await getDefaultMeasureSet(newProjectId, tx);
+
             for (const oldMeasure of body.measures as Measure[]) {
                 if (oldMeasure.catalogMeasureId != null) {
                     oldMeasure.catalogMeasureId = catalogMeasuresDict.get(oldMeasure.catalogMeasureId) ?? null;
@@ -277,7 +282,7 @@ export async function importProject(request: Request<void>, response: Response, 
                 oldMeasure.projectId = newProjectId;
 
                 const { id: oldMeasureId, ...insertMeasure } = oldMeasure;
-                insertMeasure.scheduledAt = insertMeasure.scheduledAt.slice(0, 10);
+                insertMeasure.measureSetId = measureSetIdsDict.get(oldMeasure.measureSetId) ?? defaultMeasureSet.id;
                 const newMeasure = await createMeasure(insertMeasure, tx);
 
                 measureIdsDict.set(oldMeasureId, newMeasure!.id);

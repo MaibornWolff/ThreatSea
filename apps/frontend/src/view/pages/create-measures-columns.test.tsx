@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { TFunction } from "i18next";
 import type { GridColDef } from "@mui/x-data-grid";
 import { USER_ROLES } from "#api/types/user-roles.types.ts";
-import { createMeasure } from "#test-utils/builders.ts";
+import { createMeasure, createMeasureWithSet } from "#test-utils/builders.ts";
 import { renderWithProviders } from "#test-utils/render-with-providers.tsx";
 import { createMeasuresColumns } from "./create-measures-columns";
 
@@ -53,14 +53,14 @@ const renderColumnHeader = (column: GridColDef | undefined) => {
 describe("createMeasuresColumns — column sizing (resize defaults)", () => {
     it("renders all expected columns in the documented order", () => {
         const { columns } = buildColumns();
-        expect(columns.map((c) => c.field)).toEqual(["name", "description", "scheduledAt", "actions"]);
+        expect(columns.map((c) => c.field)).toEqual(["name", "description", "measureSet", "actions"]);
     });
 
     it("data columns flex equally with sensible minWidths", () => {
         const { columns } = buildColumns();
         const byField = Object.fromEntries(columns.map((c) => [c.field, c]));
 
-        for (const field of ["name", "description", "scheduledAt"]) {
+        for (const field of ["name", "description", "measureSet"]) {
             expect(byField[field]!.flex, `${field} should flex`).toBe(1);
             expect(byField[field]!.minWidth).toBe(200);
         }
@@ -104,19 +104,19 @@ describe("createMeasuresColumns — filter header behavior", () => {
     });
 
     it("shows the filter input when expandedFilters[field] is true", () => {
-        const { columns } = buildColumns({ expandedFilters: { scheduledAt: true } });
-        renderColumnHeader(columns.find((c) => c.field === "scheduledAt"));
+        const { columns } = buildColumns({ expandedFilters: { measureSet: true } });
+        renderColumnHeader(columns.find((c) => c.field === "measureSet"));
 
         expect(screen.getByPlaceholderText("filterPlaceholder")).toBeVisible();
     });
 
     it("clicking the chevron toggles filter expansion with the column field", async () => {
         const { columns, handlers } = buildColumns();
-        renderColumnHeader(columns.find((c) => c.field === "scheduledAt"));
+        renderColumnHeader(columns.find((c) => c.field === "measureSet"));
 
         await userEvent.click(screen.getByRole("button"));
 
-        expect(handlers.toggleFilterExpanded).toHaveBeenCalledWith("scheduledAt");
+        expect(handlers.toggleFilterExpanded).toHaveBeenCalledWith("measureSet");
     });
 
     it("typing in the filter input calls handleFilterChange per keystroke with the field", async () => {
@@ -145,23 +145,28 @@ describe("createMeasuresColumns — description column", () => {
     });
 });
 
-describe("createMeasuresColumns — scheduledAt valueGetter", () => {
-    it("passes a date string through unchanged", () => {
-        const { columns } = buildColumns();
-        const col = columns.find((c) => c.field === "scheduledAt")!;
-        const valueGetter = col.valueGetter as unknown as (value: string | null | undefined) => string;
+describe("createMeasuresColumns — measure set column", () => {
+    const measureSetColumn = () => buildColumns().columns.find((c) => c.field === "measureSet")!;
 
-        expect(valueGetter("2025-07-28")).toBe("2025-07-28");
+    it("renders the name of the measure set with its test id", () => {
+        const column = measureSetColumn();
+
+        renderWithProviders(
+            <>{column.renderCell!({ row: createMeasureWithSet({ measureSetName: "Quarter 1" }) } as never)}</>
+        );
+
+        expect(screen.getByTestId("measures-page_measures-list-entry_measure-set")).toHaveTextContent("Quarter 1");
     });
 
-    it("falls back to the 'not scheduled yet' label for null/undefined/empty", () => {
-        const { columns } = buildColumns();
-        const col = columns.find((c) => c.field === "scheduledAt")!;
-        const valueGetter = col.valueGetter as unknown as (value: string | null | undefined) => string;
+    it("sorts by the position of the set, not by its name", () => {
+        const column = measureSetColumn();
+        const valueGetter = column.valueGetter as unknown as (value: unknown, row: unknown) => number;
 
-        expect(valueGetter(null)).toBe("notScheduledYet");
-        expect(valueGetter(undefined)).toBe("notScheduledYet");
-        expect(valueGetter("")).toBe("notScheduledYet");
+        // "Zeta" sorts after "Alpha" alphabetically but comes first in set order.
+        const zeta = createMeasureWithSet({ measureSetName: "Zeta", measureSetPosition: 0 });
+        const alpha = createMeasureWithSet({ measureSetName: "Alpha", measureSetPosition: 1 });
+
+        expect(valueGetter(undefined, zeta)).toBeLessThan(valueGetter(undefined, alpha));
     });
 });
 
@@ -175,17 +180,14 @@ describe("createMeasuresColumns — actions cell", () => {
         return { handlers, measure, onRowClick };
     };
 
-    it("catalog measures get a reset action, disabled until scheduled", () => {
-        renderActionsCell({ catalogMeasureId: 5, scheduledAt: "" });
-        expect(screen.getByTestId("measures-page_measures-list-entry_reset-button")).toBeDisabled();
+    it("catalog measures get an enabled reset action instead of delete", () => {
+        renderActionsCell({ catalogMeasureId: 5 });
+        expect(screen.getByTestId("measures-page_measures-list-entry_reset-button")).toBeEnabled();
         expect(screen.queryByTestId("measures-page_measures-list-entry_delete-button")).not.toBeInTheDocument();
     });
 
-    it("an enabled reset calls handleDeleteOrResetMeasure without bubbling to the row", async () => {
-        const { handlers, measure, onRowClick } = renderActionsCell({
-            catalogMeasureId: 5,
-            scheduledAt: "2026-01-01",
-        });
+    it("reset calls handleDeleteOrResetMeasure without bubbling to the row", async () => {
+        const { handlers, measure, onRowClick } = renderActionsCell({ catalogMeasureId: 5 });
         await userEvent.click(screen.getByTestId("measures-page_measures-list-entry_reset-button"));
         expect(handlers.handleDeleteOrResetMeasure).toHaveBeenCalledWith(measure);
         expect(onRowClick).not.toHaveBeenCalled();

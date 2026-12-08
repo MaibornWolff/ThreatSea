@@ -8,6 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { nanoid } from "nanoid";
 import { db } from "#db/index.js";
+import { getDefaultMeasureSet } from "#services/measure-sets.service.js";
 import {
     assets,
     catalogs,
@@ -206,7 +207,12 @@ describe("updateSystem generic threat/threat generation", () => {
         const measure = (
             await db
                 .insert(measures)
-                .values({ name: "Firewall", description: "d", scheduledAt: "2025-01-01", projectId })
+                .values({
+                    name: "Firewall",
+                    description: "d",
+                    projectId,
+                    measureSetId: (await getDefaultMeasureSet(projectId)).id,
+                })
                 .returning()
         ).at(0)!;
         await db.insert(measureImpacts).values({

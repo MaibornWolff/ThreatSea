@@ -8,6 +8,7 @@ import type { Measure } from "#api/types/measure.types.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import { useMeasures } from "./use-measures.hook";
 import { useMeasureImpacts } from "./use-measureImpacts.hook";
+import { useMeasureSets } from "./use-measure-sets.hook";
 import { useList } from "./use-list.hooks";
 
 export interface ThreatMeasure {
@@ -17,14 +18,30 @@ export interface ThreatMeasure {
     netDamage: number | null;
     measureId: number;
     measureName: string;
-    measureScheduleAt: string | null;
+    measureSetName: string;
+    measureSetPosition: number;
     threatName?: string;
     measure: Measure;
     measureImpact: MeasureImpact;
 }
 
-const searchableFields = ["measureName", "measureScheduleAt"] as const;
-type SortableField = "measureName" | "measureScheduleAt" | "netProbability" | "netDamage";
+const searchableFields = ["measureName", "measureSetName"] as const;
+
+/** The value of an item that the given column is sorted by. */
+const getSortValue = (item: ThreatMeasure, sortBy: string): string | number => {
+    switch (sortBy) {
+        case "measureName":
+            return item.measureName.toLowerCase();
+        case "measureSet":
+            return item.measureSetPosition;
+        case "netProbability":
+            return item.netProbability ?? 0;
+        case "netDamage":
+            return item.netDamage ?? 0;
+        default:
+            return 0;
+    }
+};
 
 interface UseThreatMeasuresListParams {
     projectId: number;
@@ -38,7 +55,7 @@ interface UseThreatMeasuresListParams {
  * @returns {{threatMeasures: {
  *                     measureId,
  *                     measureName,
- *                     scheduleDate}}[]} list of measures that impact the threat
+ *                     measureSetName}}[]} list of measures that impact the threat
  */
 export const useThreatMeasuresList = ({ projectId, threatId }: UseThreatMeasuresListParams) => {
     const { setSortDirection, setSearchValue, setSortBy, sortDirection, searchValue, sortBy } =
@@ -50,6 +67,12 @@ export const useThreatMeasuresList = ({ projectId, threatId }: UseThreatMeasures
     useEffect(() => {
         loadMeasures(); // <-- just like in your working example
     }, [projectId, loadMeasures]);
+
+    const { loadMeasureSets } = useMeasureSets({ projectId });
+
+    useEffect(() => {
+        loadMeasureSets();
+    }, [projectId, loadMeasureSets]);
 
     const {
         items: measureImpacts,
@@ -85,7 +108,8 @@ export const useThreatMeasuresList = ({ projectId, threatId }: UseThreatMeasures
                 netDamage: measureImpact.damage,
                 measureId: measure.id,
                 measureName: measure.name,
-                measureScheduleAt: measure.scheduledAt ?? null,
+                measureSetName: measure.measureSetName,
+                measureSetPosition: measure.measureSetPosition,
                 measure,
                 measureImpact,
             });
@@ -113,23 +137,13 @@ export const useThreatMeasuresList = ({ projectId, threatId }: UseThreatMeasures
     const sortedItems: ThreatMeasure[] = useMemo(
         () =>
             filteredItems.sort((a, b) => {
-                if (sortDirection === "asc") {
-                    if (sortBy === "measureName") {
-                        return a[sortBy].toLowerCase() < b[sortBy].toLowerCase() ? -1 : 1;
-                    } else {
-                        return new Date(a[sortBy as SortableField] ?? 0) < new Date(b[sortBy as SortableField] ?? 0)
-                            ? -1
-                            : 1;
-                    }
-                } else {
-                    if (sortBy === "measureName") {
-                        return a[sortBy].toLowerCase() > b[sortBy].toLowerCase() ? -1 : 1;
-                    } else {
-                        return new Date(a[sortBy as SortableField] ?? 0) > new Date(b[sortBy as SortableField] ?? 0)
-                            ? -1
-                            : 1;
-                    }
+                const aValue = getSortValue(a, sortBy);
+                const bValue = getSortValue(b, sortBy);
+                if (aValue === bValue) {
+                    return 0;
                 }
+                const isAscending = aValue < bValue;
+                return (sortDirection === "asc") === isAscending ? -1 : 1;
             }),
         [filteredItems, sortBy, sortDirection]
     );

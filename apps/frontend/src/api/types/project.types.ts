@@ -3,6 +3,7 @@ import type { Asset } from "#api/types/asset.types.ts";
 import type { ATTACKERS } from "#api/types/attackers.types.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import type { Measure } from "#api/types/measure.types.ts";
+import type { MeasureSet } from "#api/types/measure-set.types.ts";
 import type { POINTS_OF_ATTACK } from "#api/types/points-of-attack.types.ts";
 import type { STANDARD_COMPONENT_TYPES } from "#api/types/standard-component.types.ts";
 import type { Component } from "#api/types/system.types.ts";
@@ -59,7 +60,9 @@ export interface ProjectReport {
         measures: (MeasureImpact & {
             reportId: string | undefined;
             name: string | undefined;
-            scheduledAt: string | undefined;
+            measureSetId: number | undefined;
+            measureSetName: string | undefined;
+            measureSetPosition: number | undefined;
         })[];
         netProbability: number;
         netDamage: number;
@@ -68,7 +71,10 @@ export interface ProjectReport {
         bruttoColor: MatrixColorKey;
         nettoColor: MatrixColorKey;
     })[];
+    measureSets: MeasureSet[];
     measures: (Measure & {
+        measureSetName: string;
+        measureSetPosition: number;
         threats: { id: number; reportId: string | undefined; name: string | undefined }[];
     })[];
     measureImpacts: (MeasureImpact & { measureReportId: string | undefined; threatReportId: string | undefined })[];

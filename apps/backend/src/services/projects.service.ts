@@ -19,6 +19,7 @@ import { getPointsOfAttack } from "#services/points-of-attack.service.js";
 import { findSystem } from "#services/system.service.js";
 import { getAssets } from "#services/assets.service.js";
 import { getMeasures } from "#services/measures.service.js";
+import { createDefaultMeasureSet, getMeasureSets } from "#services/measure-sets.service.js";
 import { getMeasureImpactsByProject } from "#services/measureImpacts.service.js";
 import { ComponentType } from "#types/system.types.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
@@ -82,7 +83,9 @@ function transformThreats(
                     ...measureImpact,
                     reportId: measure?.reportId,
                     name: measure?.name,
-                    scheduledAt: measure?.scheduledAt,
+                    measureSetId: measure?.measureSetId,
+                    measureSetName: measure?.measureSetName,
+                    measureSetPosition: measure?.measureSetPosition,
                 };
             });
             const damage = calcDamage(threat);
@@ -94,7 +97,12 @@ function transformThreats(
                 attacker,
                 pointOfAttack,
                 assets: matchedAssets,
-                measures: measures.sort((a, b) => ((a.scheduledAt ?? "") < (b.scheduledAt ?? "") ? -1 : 1)),
+                // Report ids are assigned in name order, so the name is the tiebreaker within a set.
+                measures: measures.sort(
+                    (a, b) =>
+                        (a.measureSetPosition ?? 0) - (b.measureSetPosition ?? 0) ||
+                        (a.name ?? "").localeCompare(b.name ?? "")
+                ),
             };
         })
         .map((threat) => {
@@ -135,12 +143,12 @@ function transformThreats(
         });
 }
 
-type TransformedMeasure = Measure & {
+type TransformedMeasure = ExtendedMeasure & {
     threats: { id: number | undefined; reportId: string | undefined; name: string | undefined }[];
 };
 
 function transformMeasures(
-    measures: Measure[],
+    measures: ExtendedMeasure[],
     threats: (Threat & { reportId: string })[],
     measureImpacts: MeasureImpact[]
 ): TransformedMeasure[] {
@@ -162,7 +170,7 @@ function transformMeasures(
 }
 
 type ExtendedAsset = Asset & { reportId: string };
-type ExtendedMeasure = Measure & { reportId: string };
+type ExtendedMeasure = Measure & { reportId: string; measureSetName: string; measureSetPosition: number };
 type ReportThreat = Threat & {
     assets: Asset[];
     componentName: string | null;
@@ -251,15 +259,20 @@ export async function getReportData(projectId: number) {
             };
         });
 
-    // Fetches the planned measures.
+    // Fetches the planned measures together with the measure sets they are grouped in.
+    const measureSets = await getMeasureSets(projectId);
+    const measureSetsById = new Map(measureSets.map((measureSet) => [measureSet.id, measureSet]));
     const measures = await getMeasures(projectId);
-    const measuresWithIds = measures
+    const measuresWithIds: ExtendedMeasure[] = measures
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((measure, index) => {
             measureReportIdsDict.set(measure.id, "M." + (index + 1));
+            const measureSet = measureSetsById.get(measure.measureSetId);
             return {
                 ...measure,
                 reportId: measureReportIdsDict.get(measure.id)!,
+                measureSetName: measureSet?.name ?? "",
+                measureSetPosition: measureSet?.position ?? 0,
             };
         });
 
@@ -327,6 +340,7 @@ export async function getReportData(projectId: number) {
         components: components,
         threats: threatsWithIds,
         threatGroups,
+        measureSets,
         measures: transformMeasures(measuresWithIds, threatsWithIds, measureImpacts),
         measureImpacts: measureImpactsWithIds,
     };
@@ -368,6 +382,8 @@ export async function createProject(
             projectId: project.id,
             role: USER_ROLES.OWNER,
         });
+
+        await createDefaultMeasureSet(project.id, project.catalogId, t);
 
         return project;
     });

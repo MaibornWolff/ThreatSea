@@ -1,9 +1,18 @@
 import { act, renderHook } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
 import { Provider } from "react-redux";
 import type { ReactNode } from "react";
 import { useMatrix } from "./use-matrix.hook";
 import { createStore } from "#application/store.ts";
-import { createThreat, createMeasure, createMeasureImpact, createAsset, createProject } from "#test-utils/builders.ts";
+import { translationUtil } from "#utils/translations.ts";
+import {
+    createThreat,
+    createMeasureWithSet,
+    createMeasureImpact,
+    createMeasureSet,
+    createAsset,
+    createProject,
+} from "#test-utils/builders.ts";
 import { THREAT_STATUSES } from "#api/types/threat-statuses.types.ts";
 import { ProjectsActions } from "#application/actions/projects.actions.ts";
 import {
@@ -11,14 +20,17 @@ import {
     mockUseThreats,
     mockUseMeasureImpacts,
     mockUseMeasures,
+    mockUseMeasureSets,
 } from "#test-utils/mock-hooks.ts";
-import type { Measure } from "#api/types/measure.types.ts";
+import type { MeasureSet } from "#api/types/measure-set.types.ts";
+import type { MeasureWithSet } from "#application/selectors/measures.selectors.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import type { ExtendedThreat } from "#api/types/threat.types.ts";
 
 interface SetupArgs {
     threats?: ExtendedThreat[];
-    measures?: Measure[];
+    measures?: MeasureWithSet[];
+    measureSets?: MeasureSet[];
     measureImpacts?: MeasureImpact[];
     store?: ReturnType<typeof createStore>;
 }
@@ -26,25 +38,49 @@ interface SetupArgs {
 const renderUseMatrix = ({
     threats = [],
     measures = [],
+    measureSets = [],
     measureImpacts = [],
     store = createStore(),
 }: SetupArgs = {}) => {
     mockUseThreats({ items: threats });
     mockUseMeasures({ items: measures });
+    mockUseMeasureSets({ items: measureSets });
     mockUseMeasureImpacts({ items: measureImpacts });
     mockUseCatalogMeasures();
 
-    const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+        <I18nextProvider i18n={translationUtil}>
+            <Provider store={store}>{children}</Provider>
+        </I18nextProvider>
+    );
     return renderHook(() => useMatrix({ projectId: 1, catalogId: 1, language: "en" }), { wrapper });
 };
 
-// A threat wired to a single measure through a measure impact, so the threat's
-// derived `measures[0].active` flag reflects the timeline-date comparison.
-const linkedSetup = (scheduledAt: string): SetupArgs => ({
+const earlySet = createMeasureSet({ id: 100, name: "Early", position: 0 });
+const middleSet = createMeasureSet({ id: 101, name: "Middle", position: 1 });
+const lateSet = createMeasureSet({ id: 102, name: "Late", position: 2 });
+
+// A threat wired to one measure per measure set through measure impacts, so the threat's
+// derived `measures[i].active` flags reflect which measure sets are currently enabled.
+const linkedSetup = (measureSets: MeasureSet[] = [earlySet, middleSet, lateSet]): SetupArgs => ({
     threats: [createThreat({ id: 1 })],
-    measures: [createMeasure({ id: 10, scheduledAt })],
-    measureImpacts: [createMeasureImpact({ id: 1, measureId: 10, threatId: 1 })],
+    measureSets,
+    measures: measureSets.map((measureSet, index) =>
+        createMeasureWithSet({
+            id: 10 + index,
+            name: `Measure ${measureSet.name}`,
+            measureSetId: measureSet.id,
+            measureSetName: measureSet.name,
+            measureSetPosition: measureSet.position,
+        })
+    ),
+    measureImpacts: measureSets.map((_, index) =>
+        createMeasureImpact({ id: 1 + index, measureId: 10 + index, threatId: 1 })
+    ),
 });
+
+const activeFlags = (result: { current: ReturnType<typeof useMatrix> }) =>
+    result.current.threats[0]?.measures.map((measure) => measure.active);
 
 describe("useMatrix", () => {
     afterEach(() => {
@@ -54,11 +90,16 @@ describe("useMatrix", () => {
     it("does not load the threats itself, leaving the single page load to useLoadThreatsOnce", () => {
         const loadThreats = vi.fn();
         mockUseMeasures();
+        mockUseMeasureSets();
         mockUseMeasureImpacts();
         mockUseCatalogMeasures();
         mockUseThreats({ loadThreats });
         const store = createStore();
-        const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>;
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <I18nextProvider i18n={translationUtil}>
+                <Provider store={store}>{children}</Provider>
+            </I18nextProvider>
+        );
 
         const { result } = renderHook(() => useMatrix({ projectId: 1, catalogId: 1, language: "en" }), { wrapper });
 
@@ -68,105 +109,201 @@ describe("useMatrix", () => {
     });
 
     describe("timeline", () => {
-        it("anchors an empty timeline to an empty date string when there are no measures", () => {
-            const { result } = renderUseMatrix({ measures: [] });
+        it("has no marks and rests on the Start position when there are no measure sets", () => {
+            const { result } = renderUseMatrix({ measureSets: [] });
             const { timeline } = result.current;
 
             expect(timeline.marks).toEqual([]);
             expect(timeline.minValue).toBe(-1);
             expect(timeline.maxValue).toBe(0);
-            expect(timeline.startDate).toBe("");
-            expect(timeline.endDate).toBe("");
+            expect(timeline.sliderIndex).toBe(-1);
         });
 
-        it("prepends a Start mark and adds one date-labelled mark per measure", () => {
-            const measure = createMeasure({ id: 10, scheduledAt: "2025-03-10" });
-
-            const { result } = renderUseMatrix({ measures: [measure] });
+        it("prepends a Start mark and adds one mark per measure set, with its name as tooltip", () => {
+            const { result } = renderUseMatrix({ measureSets: [earlySet, middleSet] });
             const { marks } = result.current.timeline;
 
-            expect(marks).toHaveLength(2);
-            expect(marks[0]).toEqual({ value: -1, tooltipText: "Start", date: null, label: "Start" });
-            expect(marks[1]?.value).toBe(0);
-            expect(marks[1]?.tooltipText).toBe("2025-03-10");
-            expect(marks[1]?.label).toBe("2025-03-10");
+            expect(marks).toEqual([
+                { value: -1, tooltipText: "Start", measureSetId: null },
+                { value: 0, tooltipText: "Early", measureSetId: 100 },
+                { value: 1, tooltipText: "Middle", measureSetId: 101 },
+            ]);
         });
 
-        it("preserves the measure's scheduledAt string when building marks", () => {
-            const scheduledAt = "2025-03-10";
-            const measure = createMeasure({ id: 10, scheduledAt });
-
-            const { result } = renderUseMatrix({ measures: [measure] });
-            const { marks } = result.current.timeline;
-
-            expect(marks[1]?.date).toBe(scheduledAt);
-            expect(measure.scheduledAt).toBe(scheduledAt);
-        });
-
-        it("maps mark values to whole-day offsets from the earliest measure", () => {
-            const measures = [
-                createMeasure({ id: 1, scheduledAt: "2025-03-10" }),
-                createMeasure({ id: 2, scheduledAt: "2025-03-12" }),
-                createMeasure({ id: 3, scheduledAt: "2025-03-15" }),
-            ];
-
-            const { result } = renderUseMatrix({ measures });
+        it("spaces the measure set marks evenly, whatever their measures", () => {
+            const { result } = renderUseMatrix({ measureSets: [earlySet, middleSet, lateSet] });
             const { marks, minValue, maxValue } = result.current.timeline;
 
-            expect(marks.slice(1).map((mark) => mark.value)).toEqual([0, 2, 5]);
+            expect(marks.slice(1).map((mark) => mark.value)).toEqual([0, 1, 2]);
             expect(minValue).toBe(-1);
-            expect(maxValue).toBe(5);
+            expect(maxValue).toBe(2);
         });
 
-        it("collapses measures on the same calendar day to the same mark value", () => {
-            const measures = [
-                createMeasure({ id: 1, scheduledAt: "2025-03-10" }),
-                createMeasure({ id: 2, scheduledAt: "2025-03-10" }),
-            ];
+        it("keeps a measure set without measures as a mark", () => {
+            const { result } = renderUseMatrix({ measureSets: [earlySet], measures: [] });
 
-            const { result } = renderUseMatrix({ measures });
-            const { marks, maxValue } = result.current.timeline;
+            expect(result.current.timeline.marks.map((mark) => mark.tooltipText)).toEqual(["Start", "Early"]);
+        });
 
-            expect(marks.slice(1).map((mark) => mark.value)).toEqual([0, 0]);
-            expect(maxValue).toBe(0);
+        it("starts on the Start position", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            expect(result.current.timeline.sliderIndex).toBe(-1);
         });
     });
 
-    describe("measure active flag", () => {
-        it("is inactive while no timeline date is selected", () => {
-            const { result } = renderUseMatrix(linkedSetup("2025-03-10"));
+    describe("slider", () => {
+        it("enables no measure set while it rests on Start", () => {
+            const { result } = renderUseMatrix(linkedSetup());
 
-            expect(result.current.threats[0]?.measures[0]?.active).toBe(false);
+            expect(activeFlags(result)).toEqual([false, false, false]);
+            expect(result.current.measureSetToggles.map((toggle) => toggle.enabled)).toEqual([false, false, false]);
         });
 
-        it("activates when the timeline date is the same day as the measure", () => {
-            const { result } = renderUseMatrix(linkedSetup("2025-03-10"));
+        it("enables the measure sets up to and including the selected one", () => {
+            const { result } = renderUseMatrix(linkedSetup());
 
-            act(() => {
-                result.current.setTimelineDate("2025-03-10");
-            });
+            act(() => result.current.setTimelineIndex(1));
 
-            expect(result.current.threats[0]?.measures[0]?.active).toBe(true);
+            expect(result.current.timeline.sliderIndex).toBe(1);
+            expect(activeFlags(result)).toEqual([true, true, false]);
+            expect(result.current.measureSetToggles.map((toggle) => toggle.enabled)).toEqual([true, true, false]);
         });
 
-        it("stays inactive when the timeline date is on an earlier day", () => {
-            const { result } = renderUseMatrix(linkedSetup("2025-03-10"));
+        it("disables every measure set again when moved back to Start", () => {
+            const { result } = renderUseMatrix(linkedSetup());
 
-            act(() => {
-                result.current.setTimelineDate("2025-03-09");
-            });
+            act(() => result.current.setTimelineIndex(2));
+            act(() => result.current.setTimelineIndex(-1));
 
-            expect(result.current.threats[0]?.measures[0]?.active).toBe(false);
+            expect(activeFlags(result)).toEqual([false, false, false]);
         });
 
-        it("activates when the timeline date is on a later day", () => {
-            const { result } = renderUseMatrix(linkedSetup("2025-03-10"));
+        it("overwrites individual checkbox choices when it moves", () => {
+            const { result } = renderUseMatrix(linkedSetup());
 
-            act(() => {
-                result.current.setTimelineDate("2025-03-11");
+            act(() => result.current.toggleMeasureSet(lateSet.id));
+            expect(activeFlags(result)).toEqual([false, false, true]);
+
+            act(() => result.current.setTimelineIndex(0));
+
+            expect(activeFlags(result)).toEqual([true, false, false]);
+        });
+
+        it("clamps an index beyond the last measure set to the last measure set", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.setTimelineIndex(99));
+
+            expect(result.current.timeline.sliderIndex).toBe(2);
+            expect(activeFlags(result)).toEqual([true, true, true]);
+        });
+
+        it("clamps an index below Start to Start", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.setTimelineIndex(-5));
+
+            expect(result.current.timeline.sliderIndex).toBe(-1);
+            expect(activeFlags(result)).toEqual([false, false, false]);
+        });
+    });
+
+    describe("measure set toggles", () => {
+        it("lists every measure set in order with the number of its measures", () => {
+            const { result } = renderUseMatrix({
+                measureSets: [earlySet, middleSet],
+                measures: [
+                    createMeasureWithSet({ id: 1, measureSetId: 100, measureSetName: "Early", measureSetPosition: 0 }),
+                    createMeasureWithSet({ id: 2, measureSetId: 100, measureSetName: "Early", measureSetPosition: 0 }),
+                    createMeasureWithSet({ id: 3, measureSetId: 101, measureSetName: "Middle", measureSetPosition: 1 }),
+                ],
             });
 
-            expect(result.current.threats[0]?.measures[0]?.active).toBe(true);
+            expect(result.current.measureSetToggles).toEqual([
+                { id: 100, name: "Early", measureCount: 2, enabled: false },
+                { id: 101, name: "Middle", measureCount: 1, enabled: false },
+            ]);
+        });
+
+        it("enables a single measure set without moving the slider", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.toggleMeasureSet(middleSet.id));
+
+            expect(activeFlags(result)).toEqual([false, true, false]);
+            expect(result.current.timeline.sliderIndex).toBe(-1);
+        });
+
+        it("disables an enabled measure set again", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.toggleMeasureSet(middleSet.id));
+            act(() => result.current.toggleMeasureSet(middleSet.id));
+
+            expect(activeFlags(result)).toEqual([false, false, false]);
+        });
+
+        it("can switch off a measure set that the slider enabled", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.setTimelineIndex(2));
+            act(() => result.current.toggleMeasureSet(middleSet.id));
+
+            expect(activeFlags(result)).toEqual([true, false, true]);
+            expect(result.current.timeline.sliderIndex).toBe(2);
+        });
+
+        it("counts the enabled measures of a threat", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.setTimelineIndex(1));
+
+            expect(result.current.threats[0]?.activeMeasures).toBe(2);
+        });
+
+        it("forgets an enabled measure set once it no longer exists", () => {
+            const { result, rerender } = renderUseMatrix(linkedSetup());
+            act(() => result.current.toggleMeasureSet(lateSet.id));
+            expect(activeFlags(result)).toEqual([false, false, true]);
+
+            const reduced = linkedSetup([earlySet, middleSet]);
+            mockUseMeasures({ items: reduced.measures ?? [] });
+            mockUseMeasureSets({ items: reduced.measureSets ?? [] });
+            mockUseMeasureImpacts({ items: reduced.measureImpacts ?? [] });
+            rerender();
+
+            expect(result.current.measureSetToggles.map((toggle) => toggle.id)).toEqual([100, 101]);
+            expect(activeFlags(result)).toEqual([false, false]);
+        });
+
+        it("keeps the slider on an existing mark when measure sets are removed", () => {
+            const { result, rerender } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setTimelineIndex(2));
+
+            mockUseMeasureSets({ items: [earlySet] });
+            rerender();
+
+            expect(result.current.timeline.sliderIndex).toBe(0);
+        });
+
+        it("loads the measure sets of the project", () => {
+            const loadMeasureSets = vi.fn();
+            mockUseThreats();
+            mockUseMeasures();
+            mockUseMeasureImpacts();
+            mockUseCatalogMeasures();
+            mockUseMeasureSets({ loadMeasureSets });
+            const store = createStore();
+            const wrapper = ({ children }: { children: ReactNode }) => (
+                <I18nextProvider i18n={translationUtil}>
+                    <Provider store={store}>{children}</Provider>
+                </I18nextProvider>
+            );
+
+            renderHook(() => useMatrix({ projectId: 1, catalogId: 1, language: "en" }), { wrapper });
+
+            expect(loadMeasureSets).toHaveBeenCalled();
         });
     });
 

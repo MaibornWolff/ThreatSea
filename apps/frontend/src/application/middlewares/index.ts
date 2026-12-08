@@ -9,6 +9,7 @@ import system from "./system/system.middleware";
 import editor from "./editor/editor.middleware";
 import threats from "./threats/threats.middleware";
 import measures from "./measures/measures.middleware";
+import measureSets from "./measure-sets/measure-sets.middleware";
 import measureImpacts from "./measureImpacts/measureImpacts.middleware";
 import catalogThreats from "./catalogThreats/catalog-threats.middleware";
 import catalogMeasures from "./catalogMeasures/catalog-measures.middleware";
@@ -28,6 +29,7 @@ export const middleware: AppMiddleware[] = [
     ...catalogs,
     ...threats,
     ...measures,
+    ...measureSets,
     ...measureImpacts,
     ...catalogThreats,
     ...catalogMeasures,

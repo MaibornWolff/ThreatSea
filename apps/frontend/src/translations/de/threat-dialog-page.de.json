@@ -9,7 +9,6 @@
   "netDamage": "Netto Schaden",
   "pointOfAttack": "Angriffspunkt",
   "status": "Status",
-  "scheduledAt": "Geplant für",
   "genericThreatDescription": "Beschreibung der generischen Bedrohung",
   "tab": {
     "threat": "Bedrohung",

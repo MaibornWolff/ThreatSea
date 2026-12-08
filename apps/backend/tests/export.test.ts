@@ -7,6 +7,7 @@ import { db } from "#db/index.js";
 import { catalogs, usersCatalogs } from "#db/schema.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { app } from "#server.js";
+import { DATAMODEL_VERSION } from "#dataModelVersion.js";
 import { LANGUAGES } from "#types/languages.type.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 
@@ -68,5 +69,62 @@ describe("export", () => {
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
         expect(res.statusCode).toEqual(200);
+    });
+
+    it("should export the current data model version", async () => {
+        const res = await request(app)
+            .get("/api/export/" + projectId)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.datamodelVersion).toBe(DATAMODEL_VERSION);
+    });
+
+    it("should export the measure sets of the project, starting with its default set", async () => {
+        const res = await request(app)
+            .get("/api/export/" + projectId)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.measureSets).toHaveLength(1);
+        expect(res.body.measureSets[0]).toMatchObject({
+            name: "Default",
+            position: 0,
+            isDefault: true,
+            projectId,
+        });
+    });
+
+    it("should export every measure together with its measure set", async () => {
+        const phase = await request(app)
+            .post(`/api/projects/${projectId}/system/measureSets`)
+            .send({ name: "Phase 1" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(phase.statusCode).toEqual(200);
+        const measure = await request(app)
+            .post(`/api/projects/${projectId}/system/measures`)
+            .send({
+                name: "Measure 1",
+                description: "Description 1",
+                catalogMeasureId: null,
+                measureSetId: phase.body.id,
+            })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(measure.statusCode).toEqual(200);
+
+        const res = await request(app)
+            .get("/api/export/" + projectId)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.measureSets.map((measureSet: { name: string }) => measureSet.name)).toEqual([
+            "Default",
+            "Phase 1",
+        ]);
+        expect(res.body.measures).toHaveLength(1);
+        expect(res.body.measures[0].measureSetId).toBe(phase.body.id);
+        expect(res.body.measures[0]).not.toHaveProperty("scheduledAt");
     });
 });

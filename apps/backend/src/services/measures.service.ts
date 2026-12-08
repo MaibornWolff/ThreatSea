@@ -16,7 +16,7 @@ import { ConflictError } from "#errors/conflict.error.js";
 export async function getMeasures(projectId: number): Promise<Measure[]> {
     return await db.query.measures.findMany({
         where: eq(measures.projectId, projectId),
-        orderBy: [asc(measures.scheduledAt)],
+        orderBy: [asc(measures.id)],
     });
 }
 
@@ -49,7 +49,6 @@ export async function createMeasure(
     });
 
     if (measuresWithDuplicateName != null) {
-        console.log("called");
         throw new ConflictError("Measure name is not unique");
     }
 

@@ -7,6 +7,7 @@ import type { Threat } from "#api/types/threat.types.ts";
 import type { GenericThreat } from "#api/types/generic-threat.types.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import type { Measure } from "#api/types/measure.types.ts";
+import type { MeasureSet } from "#api/types/measure-set.types.ts";
 import type { ExtendedProject } from "#api/types/project.types.ts";
 import type { System } from "#api/types/system.types.ts";
 
@@ -19,6 +20,7 @@ export interface ProjectExport {
     catalogThreats: CatalogThreat[];
     catalogMeasures: CatalogMeasure[];
     componentTypes: ComponentType[];
+    measureSets: MeasureSet[];
     measures: Measure[];
     genericThreats: GenericThreat[];
     threats: Threat[];

@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { nanoid } from "nanoid";
 import { db } from "#db/index.js";
+import { getDefaultMeasureSet } from "#services/measure-sets.service.js";
 import {
     catalogMeasures,
     catalogs,
@@ -72,7 +73,6 @@ const VALID_THREAT_1: Omit<CreateThreat, "genericThreatId" | "projectId"> = {
 const VALID_MEASURE_1: InstanceType<typeof CreateMeasureRequest> = {
     name: "valid threat",
     description: "valid description test test",
-    scheduledAt: "2022-01-01",
     catalogMeasureId: null,
 };
 
@@ -236,6 +236,7 @@ beforeEach(async () => {
                 ...clonedValidMeasure,
                 catalogMeasureId,
                 projectId,
+                measureSetId: (await getDefaultMeasureSet(projectId)).id,
             })
             .returning()
     ).at(0);
@@ -567,7 +568,12 @@ describe("applying an out-of-scope measure finalizes the threat", () => {
         const otherMeasure = (
             await db
                 .insert(measures)
-                .values({ ...clonedValidMeasure, catalogMeasureId, projectId })
+                .values({
+                    ...clonedValidMeasure,
+                    catalogMeasureId,
+                    projectId,
+                    measureSetId: (await getDefaultMeasureSet(projectId)).id,
+                })
                 .returning()
         ).at(0)!;
         const res = await request(app)

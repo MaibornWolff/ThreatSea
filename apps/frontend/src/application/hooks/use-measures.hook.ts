@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import type { Measure } from "#api/types/measure.types.ts";
 import { MeasuresActions } from "#application/actions/measures.actions.ts";
 import { measuresSelectors } from "#application/selectors/measures.selectors.ts";
@@ -7,7 +7,8 @@ import { useAppDispatch, useAppSelector } from "./use-app-redux.hook.ts";
 export const useMeasures = ({ projectId }: { projectId: number }) => {
     const dispatch = useAppDispatch();
 
-    const items = useAppSelector((state) => measuresSelectors.selectByProjectId(state, projectId));
+    /** The measures of the project ordered by the position of their measure set, then by name. */
+    const items = useAppSelector((state) => measuresSelectors.selectWithSetByProjectId(state, projectId));
     const isPending = useAppSelector((state) => state.measures.isPending);
 
     const loadMeasures = useCallback(() => {
@@ -18,13 +19,8 @@ export const useMeasures = ({ projectId }: { projectId: number }) => {
         dispatch(MeasuresActions.deleteMeasure({ ...data, projectId }));
     };
 
-    const measures: Measure[] = useMemo(
-        () => [...items].sort((a, b) => (a.scheduledAt === b.scheduledAt ? 0 : a.scheduledAt > b.scheduledAt ? 1 : -1)),
-        [items]
-    );
-
     return {
-        items: measures,
+        items,
         isPending,
         loadMeasures,
         deleteMeasure,

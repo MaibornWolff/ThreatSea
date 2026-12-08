@@ -5,18 +5,26 @@ export class MeasuresPage extends BasePage {
     readonly addMeasureButton: Locator;
     readonly measureListEntries: Locator;
     readonly measureListEntryNames: Locator;
-    readonly measureListEntryScheduledAt: Locator;
+    readonly measureListEntryMeasureSets: Locator;
     readonly measureCopyButtons: Locator;
     readonly measureDeleteButtons: Locator;
     readonly sortByNameButton: Locator;
-    readonly sortByScheduledAtButton: Locator;
+    readonly sortByMeasureSetButton: Locator;
+    readonly manageMeasureSetsButton: Locator;
 
     readonly nameInput: Locator;
     readonly descriptionInput: Locator;
-    readonly scheduledAtInput: Locator;
+    readonly measureSetSelect: Locator;
     readonly saveButton: Locator;
     readonly cancelButton: Locator;
     readonly confirmButton: Locator;
+
+    // "Manage measure sets" dialog
+    readonly measureSetEntries: Locator;
+    readonly measureSetNameInputs: Locator;
+    readonly measureSetNewNameInput: Locator;
+    readonly measureSetAddButton: Locator;
+    readonly measureSetCloseButton: Locator;
 
     readonly projectsNavButton: Locator;
     readonly catalogsNavButton: Locator;
@@ -29,8 +37,8 @@ export class MeasuresPage extends BasePage {
         this.addMeasureButton = page.locator('[data-testid="measures-page_add-measure-button"]');
         this.measureListEntries = page.locator('[data-testid="measures-page_measures-list-entry"]');
         this.measureListEntryNames = page.locator('[data-testid="measures-page_measures-list-entry_name"]');
-        this.measureListEntryScheduledAt = page.locator(
-            '[data-testid="measures-page_measures-list-entry_scheduled-at"]'
+        this.measureListEntryMeasureSets = page.locator(
+            '[data-testid="measures-page_measures-list-entry_measure-set"]'
         );
         this.measureCopyButtons = page.locator('[data-testid="measures-page_measures-list-entry_copy-button"]');
         this.measureDeleteButtons = page.locator('[data-testid="measures-page_measures-list-entry_delete-button"]');
@@ -38,7 +46,8 @@ export class MeasuresPage extends BasePage {
         // aria-sort and toggles the sort on click (the filter toggle inside it stops
         // propagation, so it does not interfere).
         this.sortByNameButton = page.locator('.MuiDataGrid-columnHeader[data-field="name"]');
-        this.sortByScheduledAtButton = page.locator('.MuiDataGrid-columnHeader[data-field="scheduledAt"]');
+        this.sortByMeasureSetButton = page.locator('.MuiDataGrid-columnHeader[data-field="measureSet"]');
+        this.manageMeasureSetsButton = page.locator('[data-testid="measures-page_manage-measure-sets-button"]');
         // (Click sorting goes through toggleSort(), which targets the header label —
         // center-clicking the header element can hit the filter toggle instead.)
 
@@ -46,10 +55,19 @@ export class MeasuresPage extends BasePage {
         this.descriptionInput = page.locator(
             '[data-testid="measure-creation-modal_description-input"] textarea[name="description"]'
         );
-        this.scheduledAtInput = page.locator('[data-testid="measure-creation-modal_scheduled-at-input"] input');
+        // MUI puts the interactive combobox on an inner element, not on the root the data-testid sits on.
+        this.measureSetSelect = page.locator(
+            '[data-testid="measure-creation-modal_measure-set-select"] [role="combobox"]'
+        );
         this.saveButton = page.locator('[data-testid="save-button"]');
         this.cancelButton = page.locator('[data-testid="cancel-button"]');
         this.confirmButton = page.locator('[data-testid="confirm-button"]');
+
+        this.measureSetEntries = page.locator('[data-testid="measure-sets-dialog_entry"]');
+        this.measureSetNameInputs = page.locator('[data-testid="measure-sets-dialog_entry_name-input"]');
+        this.measureSetNewNameInput = page.locator('[data-testid="measure-sets-dialog_new-name-input"]');
+        this.measureSetAddButton = page.locator('[data-testid="measure-sets-dialog_add-button"]');
+        this.measureSetCloseButton = page.locator('[data-testid="measure-sets-dialog_close-button"]');
 
         this.projectsNavButton = page.locator('[data-testid="navigation-header_projects-page-button"]');
         this.catalogsNavButton = page.locator('[data-testid="navigation-header_catalogs-page-button"]');
@@ -72,5 +90,22 @@ export class MeasuresPage extends BasePage {
      */
     async toggleSort(field: string): Promise<void> {
         await this.page.locator(`.MuiDataGrid-columnHeader[data-field="${field}"] p`).first().click();
+    }
+
+    /** Picks the measure set of the measure being created or edited from the dialog's dropdown. */
+    async selectMeasureSet(name: string): Promise<void> {
+        await this.measureSetSelect.click();
+        await this.page.getByRole("option", { name, exact: true }).click();
+    }
+
+    /** The names of the measure sets in the "Manage measure sets" dialog, in display order. */
+    async measureSetNames(): Promise<string[]> {
+        const inputs = await this.measureSetNameInputs.all();
+        return Promise.all(inputs.map((input) => input.inputValue()));
+    }
+
+    /** A button of one entry of the "Manage measure sets" dialog. */
+    measureSetEntryButton(index: number, button: "move-up" | "move-down" | "delete"): Locator {
+        return this.measureSetEntries.nth(index).locator(`[data-testid="measure-sets-dialog_entry_${button}-button"]`);
     }
 }

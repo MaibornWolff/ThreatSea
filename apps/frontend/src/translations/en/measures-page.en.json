@@ -5,5 +5,22 @@
   "noMeasuresFound": "No Measures found",
   "measuresLoading": "Loading measures...",
   "delete": "Delete Measure",
-  "actions": "Actions"
+  "actions": "Actions",
+  "manageMeasureSets": "Manage measure sets",
+  "measureSets": {
+    "title": "Measure sets",
+    "description": "Measure sets group measures. Their order defines the timeline on the risk page and the milestones of the report.",
+    "defaultBadge": "Default",
+    "measureCount_one": "{{count}} measure",
+    "measureCount_other": "{{count}} measures",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete measure set",
+    "deleteDefaultDisabled": "The default measure set cannot be deleted",
+    "deleteMessage": "Do you really want to delete the measure set '{{name}}'?",
+    "deleteMessageWithMeasures_one": "Do you really want to delete the measure set '{{name}}'? Its {{count}} measure will be moved to the default measure set '{{defaultName}}'.",
+    "deleteMessageWithMeasures_other": "Do you really want to delete the measure set '{{name}}'? Its {{count}} measures will be moved to the default measure set '{{defaultName}}'.",
+    "newName": "New measure set",
+    "closeBtn": "Close"
+  }
 }

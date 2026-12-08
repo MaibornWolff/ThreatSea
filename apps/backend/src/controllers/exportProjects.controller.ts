@@ -7,6 +7,7 @@ import { getCatalogThreatsByCatalogId } from "#services/catalog-threats.service.
 import { getCatalogMeasuresByCatalogId } from "#services/catalog-measures.service.js";
 import { getComponentTypes } from "#services/component-types.service.js";
 import { getMeasures } from "#services/measures.service.js";
+import { getMeasureSets } from "#services/measure-sets.service.js";
 import { getMeasureImpactsByProject } from "#services/measureImpacts.service.js";
 import { getGenericThreatsByProjectId } from "#services/generic-threats.service.js";
 import { getThreatsByProjectId } from "#services/threats.service.js";
@@ -47,6 +48,8 @@ export async function exportProject(
 
     const componentTypes = await getComponentTypes(projectId);
 
+    const measureSets = await getMeasureSets(projectId);
+
     const measures = await getMeasures(projectId);
 
     const system = await findSystem(projectId);
@@ -66,6 +69,7 @@ export async function exportProject(
         catalogThreats,
         catalogMeasures,
         componentTypes,
+        measureSets,
         measures,
         genericThreats,
         threats,

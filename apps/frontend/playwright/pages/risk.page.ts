@@ -22,6 +22,8 @@ export class RiskPage extends BasePage {
     readonly lineOfToleranceSaveButton: Locator;
     readonly lineOfToleranceResetButton: Locator;
     readonly timelineThumb: Locator;
+    readonly timelineMarks: Locator;
+    readonly measureSetToggles: Locator;
 
     // "Apply Measure" dialog
     readonly measureSelect: Locator;
@@ -38,7 +40,7 @@ export class RiskPage extends BasePage {
     // Nested "create new measure" dialog (opened from within "Apply Measure")
     readonly newMeasureNameInput: Locator;
     readonly newMeasureDescriptionInput: Locator;
-    readonly newMeasureScheduledAtInput: Locator;
+    readonly newMeasureSetSelect: Locator;
 
     // Generic dialog actions shared across the app (the "Apply Measure" dialog's own save button
     // is dialog-scoped instead, since it and the nested "create new measure" dialog can be open
@@ -64,6 +66,10 @@ export class RiskPage extends BasePage {
         this.lineOfToleranceSaveButton = page.getByTestId("risk-page_line-of-tolerance-save-button");
         this.lineOfToleranceResetButton = page.getByTestId("risk-page_line-of-tolerance-reset-button");
         this.timelineThumb = page.getByTestId("risk-page_measure-timeline-slider").getByRole("slider");
+        // The strokes on the slider: "Start" first, then one per measure set.
+        this.timelineMarks = page.getByTestId("risk-page_measure-timeline-slider").locator(".MuiSlider-mark");
+        // The checkboxes hang below the marks as the labels of the sets' marks, so they are inside the slider.
+        this.measureSetToggles = page.getByTestId("risk-page_measure-set-toggle");
 
         // MUI puts the interactive combobox (and its aria-disabled state) on an inner element,
         // not on the root the data-testid sits on.
@@ -86,8 +92,8 @@ export class RiskPage extends BasePage {
         this.newMeasureDescriptionInput = page.locator(
             '[data-testid="measure-creation-modal_description-input"] textarea[name="description"]'
         );
-        this.newMeasureScheduledAtInput = page.locator(
-            '[data-testid="measure-creation-modal_scheduled-at-input"] input'
+        this.newMeasureSetSelect = page.locator(
+            '[data-testid="measure-creation-modal_measure-set-select"] [role="combobox"]'
         );
 
         this.saveButton = page.locator('[data-testid="save-button"]');
@@ -130,12 +136,12 @@ export class RiskPage extends BasePage {
 
     /**
      * Opens the "Apply Measure" dialog pre-filled with an applied measure's impact (description,
-     * probability/damage). Clicks the row's scheduled-at cell, since the name and the unapply
+     * probability/damage). Clicks the row's measure set cell, since the name and the unapply
      * button each have their own, different click target on the same row.
      */
     async editMeasureImpact(measureName: string): Promise<void> {
         await this.appliedMeasureRow(measureName)
-            .locator('[data-testid="risk-page_applied-measure-list-entry_scheduled-at"]')
+            .locator('[data-testid="risk-page_applied-measure-list-entry_measure-set"]')
             .click();
     }
 
@@ -150,23 +156,32 @@ export class RiskPage extends BasePage {
         await this.page.getByRole("option").filter({ hasText: name }).click();
     }
 
-    /** Fills and saves the nested "create new measure" dialog opened from "Apply Measure". */
+    /**
+     * Fills and saves the nested "create new measure" dialog opened from "Apply Measure". The
+     * dialog starts in the default measure set, which is kept unless a `measureSet` is given.
+     */
     async createNewMeasure({
         name,
         description,
-        scheduledAt,
+        measureSet,
     }: {
         name: string;
         description: string;
-        scheduledAt: string;
+        measureSet?: string;
     }): Promise<void> {
         await this.newMeasureNameInput.fill(name);
         await this.newMeasureDescriptionInput.fill(description);
-        await this.newMeasureScheduledAtInput.fill(scheduledAt);
+        if (measureSet !== undefined) {
+            await this.newMeasureSetSelect.click();
+            await this.page.getByRole("option", { name: measureSet, exact: true }).click();
+        }
         await this.saveButton.click();
     }
 
-    /** Moves the measure timeline forward by the given number of scheduled-measure marks. */
+    /**
+     * Moves the measure timeline forward by the given number of marks. There is one mark per
+     * measure set, after the "Start" mark.
+     */
     async moveTimelineForward(steps = 1): Promise<void> {
         await this.timelineThumb.focus();
         for (let i = 0; i < steps; i++) {
@@ -174,9 +189,25 @@ export class RiskPage extends BasePage {
         }
     }
 
-    /** Resets the measure timeline back to its "Start" mark. */
-    async moveTimelineToStart(): Promise<void> {
+    /** Moves the measure timeline back by the given number of marks. */
+    async moveTimelineBackward(steps = 1): Promise<void> {
         await this.timelineThumb.focus();
-        await this.page.keyboard.press("Home");
+        for (let i = 0; i < steps; i++) {
+            await this.page.keyboard.press("ArrowLeft");
+        }
+    }
+
+    /**
+     * Resets the measure timeline back to its "Start" mark. The marks are the only valid values of
+     * the slider, and MUI then treats "Home" as "one mark back" rather than "first mark", so the
+     * thumb is stepped back once per mark instead (the last steps at "Start" do nothing).
+     */
+    async moveTimelineToStart(): Promise<void> {
+        await this.moveTimelineBackward(await this.timelineMarks.count());
+    }
+
+    /** The checkbox that turns the measures of the given measure set on or off in the risk matrix. */
+    measureSetToggle(measureSetName: string): Locator {
+        return this.measureSetToggles.getByRole("checkbox", { name: `${measureSetName} (` });
     }
 }

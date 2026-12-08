@@ -5,6 +5,7 @@
 import express from "express";
 import { getSystem, updateSystem } from "#controllers/system.controller.js";
 import { measuresRouter } from "#routers/measures.router.js";
+import { measureSetsRouter } from "#routers/measure-sets.router.js";
 import { measureImpactRouter } from "#routers/measure-impact.router.js";
 import { CheckProjectRoleHandler } from "#guards/authorisation.guard.js";
 import { ProjectIdParam } from "#types/project.types.js";
@@ -36,5 +37,6 @@ systemRouter.put<ProjectIdParam, SystemResponse, UpdateSystemRequest>(
 
 /** Put threats, measures and MeasureImpacts into this router */
 systemRouter.use("/measures", measuresRouter);
+systemRouter.use("/measureSets", measureSetsRouter);
 systemRouter.use("/measureImpacts", measureImpactRouter);
 systemRouter.use("/threats", threatsRouter);

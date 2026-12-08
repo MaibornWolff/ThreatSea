@@ -12,7 +12,7 @@ type ProjectDataProps = Partial<ProjectReport> & { project: ProjectReport["proje
 interface MatrixPageProps extends ProjectDataProps {
     indexCallback: IndexCallback;
     language: string;
-    tillScheduledAt: string | null | undefined;
+    untilMeasureSetName: string | null | undefined;
     bruttoMatrix: RiskMatrix | null;
     nettoMatrix: RiskMatrix | null;
     logo?: string;
@@ -23,7 +23,7 @@ interface MatrixPageProps extends ProjectDataProps {
 export const MatrixPage = ({
     indexCallback,
     language,
-    tillScheduledAt,
+    untilMeasureSetName,
     bruttoMatrix,
     nettoMatrix,
     project,
@@ -56,7 +56,7 @@ export const MatrixPage = ({
                 >
                     {t("riskMatrices")}
                 </Text>
-                {tillScheduledAt && (
+                {untilMeasureSetName && (
                     <View>
                         <Text
                             size="small"
@@ -64,7 +64,7 @@ export const MatrixPage = ({
                                 marginBottom: s1,
                             }}
                         >
-                            Start - {new Date(tillScheduledAt).toISOString().split("T")[0]}
+                            Start - {untilMeasureSetName}
                         </Text>
                     </View>
                 )}
@@ -94,13 +94,13 @@ export const MatrixPage = ({
             >
                 {milestones
                     ?.filter((m) => m.active)
-                    .map((milestone, i) => {
-                        const { matrix, scheduledAt } = milestone;
+                    .map((milestone) => {
+                        const { matrix, measureSetId, measureSetName } = milestone;
                         return (
                             <Matrix
                                 language={language}
-                                key={i}
-                                title={scheduledAt}
+                                key={measureSetId}
+                                title={measureSetName}
                                 data={matrix}
                                 style={{ marginTop: s1 }}
                             />

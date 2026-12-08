@@ -31,7 +31,38 @@ export class ReportPage extends BasePage {
         return this.page.getByRole("button", { name, exact: true });
     }
 
-    get scheduledFromInput(): Locator {
-        return this.page.getByLabel("From");
+    /** The select that bounds the report at its first measure set. */
+    get fromMeasureSetSelect(): Locator {
+        return this.page.getByTestId("report-page_from-measure-set").getByRole("combobox");
+    }
+
+    /** The select that bounds the report at its last measure set. */
+    get untilMeasureSetSelect(): Locator {
+        return this.page.getByTestId("report-page_until-measure-set").getByRole("combobox");
+    }
+
+    /** All options of the opened measure set select. */
+    get measureSetOptions(): Locator {
+        return this.page.getByRole("option");
+    }
+
+    /** One option of the opened measure set select. */
+    measureSetOption(name: string): Locator {
+        return this.page.getByRole("option", { name, exact: true });
+    }
+
+    /** Opens the select, picks the option with the given name, and waits for the list to close. */
+    private async selectMeasureSetRange(select: Locator, optionName: string): Promise<void> {
+        await select.click();
+        await this.measureSetOption(optionName).click();
+        await this.page.getByRole("listbox").waitFor({ state: "hidden" });
+    }
+
+    async selectFromMeasureSet(optionName: string): Promise<void> {
+        await this.selectMeasureSetRange(this.fromMeasureSetSelect, optionName);
+    }
+
+    async selectUntilMeasureSet(optionName: string): Promise<void> {
+        await this.selectMeasureSetRange(this.untilMeasureSetSelect, optionName);
     }
 }

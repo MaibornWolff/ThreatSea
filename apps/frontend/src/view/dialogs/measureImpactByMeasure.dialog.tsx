@@ -191,7 +191,6 @@ const MeasureImpactByMeasureDialog = ({
                     name: catalogMeasure.name,
                     catalogMeasureId: catalogMeasure.id,
                     description: catalogMeasure.description,
-                    scheduledAt: undefined,
                     projectId: project.id,
                 },
                 project,
@@ -207,7 +206,6 @@ const MeasureImpactByMeasureDialog = ({
             state: {
                 measure: {
                     active: false,
-                    scheduledAt: undefined,
                     projectId: project.id,
                 },
                 project,

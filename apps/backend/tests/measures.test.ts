@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { nanoid } from "nanoid";
 import { db } from "#db/index.js";
+import { getDefaultMeasureSet } from "#services/measure-sets.service.js";
 import {
     catalogs,
     threats,
@@ -37,20 +38,17 @@ const VALID_PROJECT: Omit<InstanceType<typeof CreateProjectRequest>, "catalogId"
 const VALID_MEASURE_1: Omit<InstanceType<typeof CreateMeasureRequest>, "catalogMeasureId"> = {
     name: "valid threat from measure",
     description: "valid description test test",
-    scheduledAt: "2022-02-01",
 };
 
 const VALID_MEASURE_2: InstanceType<typeof CreateMeasureRequest> = {
     name: "valid threat 2",
     description: "valid description test 2",
-    scheduledAt: "2025-10-10",
     catalogMeasureId: null,
 };
 
 const VALID_MEASURE_3: InstanceType<typeof CreateMeasureRequest> = {
     name: "valid threat 3",
     description: "valid description test 3",
-    scheduledAt: "2025-10-10",
     catalogMeasureId: null,
 };
 
@@ -65,34 +63,6 @@ const VALID_MEASURE_IMPACT_1: Omit<InstanceType<typeof CreateMeasureImpactReques
 
 const INVALID_MEASURE_NAME_MISSING: Omit<InstanceType<typeof CreateMeasureRequest>, "name"> = {
     description: "valid description test test",
-    scheduledAt: "2022-02-01",
-    catalogMeasureId: null,
-};
-
-const INVALID_MEASURE_SCHEDULED_AT_MISSING: Omit<InstanceType<typeof CreateMeasureRequest>, "scheduledAt"> = {
-    name: "valid threat",
-    description: "valid description test test",
-    catalogMeasureId: null,
-};
-
-const INVALID_MEASURE_SCHEDULED_AT_TIMESTAMP: InstanceType<typeof CreateMeasureRequest> = {
-    name: "valid timestamp measure",
-    description: "valid description test test",
-    scheduledAt: "2022-02-01T00:00:00Z",
-    catalogMeasureId: null,
-};
-
-const INVALID_MEASURE_SCHEDULED_AT_NONEXISTENT_DAY: InstanceType<typeof CreateMeasureRequest> = {
-    name: "valid nonexistent-day measure",
-    description: "valid description test test",
-    scheduledAt: "2026-02-30",
-    catalogMeasureId: null,
-};
-
-const INVALID_MEASURE_SCHEDULED_AT_BAD_MONTH: InstanceType<typeof CreateMeasureRequest> = {
-    name: "valid bad-month measure",
-    description: "valid description test test",
-    scheduledAt: "2026-13-45",
     catalogMeasureId: null,
 };
 
@@ -256,7 +226,6 @@ describe("get or create measures", () => {
         expect(res.body.catalogMeasureId).toBe(catalogMeasureId);
         expect(res.body.name).toBe(VALID_MEASURE_1.name);
         expect(res.body.description).toBe(VALID_MEASURE_1.description);
-        expect(res.body.scheduledAt).toBe(VALID_MEASURE_1.scheduledAt);
     });
 
     it("should create a measure without catalog measure", async () => {
@@ -270,7 +239,6 @@ describe("get or create measures", () => {
         expect(res.body.catalogMeasureId).toBe(null);
         expect(res.body.name).toBe(VALID_MEASURE_1.name);
         expect(res.body.description).toBe(VALID_MEASURE_1.description);
-        expect(res.body.scheduledAt).toBe(VALID_MEASURE_1.scheduledAt);
     });
 
     it("should not create a measure (name missing)", async () => {
@@ -292,44 +260,70 @@ describe("get or create measures", () => {
         expect(res.statusCode).toEqual(409);
     });
 
-    it("should not create a measure (scheduled at missing)", async () => {
+    it("should put a new measure into the default measure set when none is given", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+
         const res = await request(app)
             .post(`/api/projects/${projectId}/system/measures`)
-            .send({ ...INVALID_MEASURE_SCHEDULED_AT_MISSING })
+            .send({ ...VALID_MEASURE_1, catalogMeasureId: null })
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
-        expect(res.statusCode).toEqual(400);
-        expect(res.body.validationErrors).toBeDefined();
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.measureSetId).toBe(defaultMeasureSet.id);
     });
 
-    it("should not create a measure (scheduled at is a full timestamp, not a date)", async () => {
-        const res = await request(app)
-            .post(`/api/projects/${projectId}/system/measures`)
-            .send({ ...INVALID_MEASURE_SCHEDULED_AT_TIMESTAMP, threatId })
+    it("should put a new measure into the given measure set", async () => {
+        const measureSetRes = await request(app)
+            .post(`/api/projects/${projectId}/system/measureSets`)
+            .send({ name: "Phase 1" })
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
-        expect(res.statusCode).toEqual(400);
-        expect(res.body.validationErrors).toBeDefined();
+        expect(measureSetRes.statusCode).toEqual(200);
+
+        const res = await request(app)
+            .post(`/api/projects/${projectId}/system/measures`)
+            .send({ ...VALID_MEASURE_1, catalogMeasureId: null, measureSetId: measureSetRes.body.id })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.measureSetId).toBe(measureSetRes.body.id);
     });
 
-    it("should not create a measure (scheduledAt is a nonexistent calendar day)", async () => {
+    it("should not create a measure in a measure set of another project", async () => {
+        const otherProjectRes = await request(app)
+            .post("/api/projects")
+            .send({ ...VALID_PROJECT, catalogId })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        const otherDefaultMeasureSet = await getDefaultMeasureSet(otherProjectRes.body.id);
+
         const res = await request(app)
             .post(`/api/projects/${projectId}/system/measures`)
-            .send({ ...INVALID_MEASURE_SCHEDULED_AT_NONEXISTENT_DAY, threatId })
+            .send({ ...VALID_MEASURE_1, catalogMeasureId: null, measureSetId: otherDefaultMeasureSet.id })
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
         expect(res.statusCode).toEqual(400);
-        expect(res.body.validationErrors).toBeDefined();
     });
 
-    it("should not create a measure (scheduledAt has an out-of-range month/day)", async () => {
+    it("should not create a measure in a nonexistent measure set", async () => {
         const res = await request(app)
             .post(`/api/projects/${projectId}/system/measures`)
-            .send({ ...INVALID_MEASURE_SCHEDULED_AT_BAD_MONTH, threatId })
+            .send({ ...VALID_MEASURE_1, catalogMeasureId: null, measureSetId: 2147483647 })
             .set("X-CSRF-TOKEN", csrfToken)
             .set("Cookie", cookies);
-        expect(res.statusCode).toEqual(400);
-        expect(res.body.validationErrors).toBeDefined();
+        expect(res.statusCode).toEqual(404);
+    });
+
+    it("should not create a measure with a null or non-integer measure set", async () => {
+        for (const measureSetId of [null, "abc", 1.5]) {
+            const res = await request(app)
+                .post(`/api/projects/${projectId}/system/measures`)
+                .send({ ...VALID_MEASURE_1, catalogMeasureId: null, measureSetId })
+                .set("X-CSRF-TOKEN", csrfToken)
+                .set("Cookie", cookies);
+            expect(res.statusCode).toEqual(400);
+            expect(res.body.validationErrors).toBeDefined();
+        }
     });
 });
 
@@ -343,6 +337,7 @@ describe("get, delete or update a single measure", () => {
                     ...VALID_MEASURE_1,
                     catalogMeasureId,
                     projectId,
+                    measureSetId: (await getDefaultMeasureSet(projectId)).id,
                 })
                 .returning()
         ).at(0);
@@ -359,7 +354,50 @@ describe("get, delete or update a single measure", () => {
         expect(res.statusCode).toEqual(200);
         expect(res.body.name).toBe(VALID_MEASURE_2.name);
         expect(res.body.description).toBe(VALID_MEASURE_2.description);
-        expect(res.body.scheduledAt).toBe(VALID_MEASURE_2.scheduledAt);
+    });
+
+    it("should leave the measure set unchanged when the update names none", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+
+        const res = await request(app)
+            .put("/api/projects/" + projectId + "/system/measures/" + measureId)
+            .send(VALID_MEASURE_2)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.measureSetId).toBe(defaultMeasureSet.id);
+    });
+
+    it("should move a measure into another measure set of its project", async () => {
+        const measureSetRes = await request(app)
+            .post(`/api/projects/${projectId}/system/measureSets`)
+            .send({ name: "Phase 2" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        const res = await request(app)
+            .put("/api/projects/" + projectId + "/system/measures/" + measureId)
+            .send({ ...VALID_MEASURE_2, measureSetId: measureSetRes.body.id })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.measureSetId).toBe(measureSetRes.body.id);
+    });
+
+    it("should not move a measure into a measure set of another project", async () => {
+        const otherProjectRes = await request(app)
+            .post("/api/projects")
+            .send({ ...VALID_PROJECT, catalogId })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        const otherDefaultMeasureSet = await getDefaultMeasureSet(otherProjectRes.body.id);
+
+        const res = await request(app)
+            .put("/api/projects/" + projectId + "/system/measures/" + measureId)
+            .send({ ...VALID_MEASURE_2, measureSetId: otherDefaultMeasureSet.id })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(400);
     });
 
     it("should keep a measure in its project when the body names another project", async () => {
@@ -439,6 +477,7 @@ describe("measures impacts (invalid data)", () => {
                     ...VALID_MEASURE_1,
                     catalogMeasureId,
                     projectId,
+                    measureSetId: (await getDefaultMeasureSet(projectId)).id,
                 })
                 .returning()
         ).at(0);

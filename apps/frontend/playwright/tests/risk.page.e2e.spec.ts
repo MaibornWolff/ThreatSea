@@ -5,6 +5,7 @@ import { getProjects, importProject, deleteProject } from "../utils/project.api.
 import { deleteCatalog } from "../utils/catalog.api.ts";
 import { createThreat, getThreats } from "../utils/threat.api.ts";
 import { getMeasures } from "../utils/measure.api.ts";
+import { createMeasureSet, getMeasureSets } from "../utils/measure-set.api.ts";
 import { createMeasureImpact } from "../utils/measure-impact.api.ts";
 import { addMember, findAddableMemberId } from "../utils/member.api.ts";
 import {
@@ -24,10 +25,13 @@ type ExportedProject = typeof riskFixture.project;
 // - "Physical attack on the server": probability 4, damage 2 -> gross risk 8.
 // - "Physical attack on the server rack": probability 2, damage 2 -> gross risk 4.
 // - "Social engineering against users": probability 5, damage 5 -> gross risk 25.
-// - "Nothing special here": an existing, unapplied project measure with a scheduledAt in the past.
+// - "Nothing special here": an existing, unapplied project measure in the measure set "Quarter 1".
+// - The project's measure sets, in order: "Default" (the default set, no measures) and "Quarter 1".
 // Rows are located by substring (hasText), so "Physical attack on the server" also matches the
 // server rack threat; the tests use the unambiguous names.
 const EXISTING_MEASURE_NAME = "Nothing special here";
+const DEFAULT_MEASURE_SET = "Default";
+const EXISTING_MEASURE_SET = "Quarter 1";
 const SERVER_RACK_THREAT = "Physical attack on the server rack";
 const THREAT_NAMES_ASC = [
     "Breach of isolation on the server",
@@ -160,7 +164,11 @@ test.describe("Risk page tests", () => {
 
         await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/risk$`));
         await expect(pg.appliedMeasureRow(EXISTING_MEASURE_NAME)).toBeVisible();
-        // The measure exists and is applied, but isn't "active" until the timeline reaches it.
+        // The measure exists and is applied, but isn't "active" until the timeline reaches its set.
+        await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
+
+        // The first mark after "Start" is the default set, which does not hold the measure.
+        await pg.moveTimelineForward();
         await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
 
         await pg.moveTimelineForward();
@@ -170,7 +178,7 @@ test.describe("Risk page tests", () => {
         await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
     });
 
-    test("Should create a new measure inline while applying it to a threat", async ({ page }) => {
+    test("Should create a new measure inline while applying it to a threat", async ({ page, request }) => {
         const pg = new RiskPage(page);
         await pg.goto(projectId);
 
@@ -180,16 +188,24 @@ test.describe("Risk page tests", () => {
         await pg.measureSelect.click();
         await pg.addNewMeasureButton.click();
 
+        // A new measure starts in the default measure set; this one is moved to another set.
+        await expect(pg.newMeasureSetSelect).toHaveText(DEFAULT_MEASURE_SET);
         await pg.createNewMeasure({
             name: "Restrict processing access",
             description: "Limit who can reach the processing infrastructure",
-            scheduledAt: "2030-01-01",
+            measureSet: EXISTING_MEASURE_SET,
         });
 
         await pg.applyMeasureSaveButton.click();
 
         await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/risk$`));
         await expect(pg.appliedMeasureRow("Restrict processing access")).toBeVisible();
+        await expect(pg.appliedMeasureRow("Restrict processing access")).toContainText(EXISTING_MEASURE_SET);
+
+        const measureSets = await getMeasureSets(request, ownerToken, projectId);
+        const measures = await getMeasures(request, ownerToken, projectId);
+        const createdMeasure = measures.find((measure) => measure.name === "Restrict processing access")!;
+        expect(createdMeasure.measureSetId).toBe(measureSets.find((set) => set.name === EXISTING_MEASURE_SET)!.id);
     });
 
     test("Should edit an already-applied measure's impact", async ({ page, request }) => {
@@ -447,5 +463,147 @@ test.describe("Risk page tests", () => {
 
         await pg.sortByNameButton.click();
         await expect(pg.threatNameCells).toHaveText(THREAT_NAMES_ASC);
+    });
+
+    test.describe("Measure set timeline", () => {
+        /** Applies the existing measure (in "Quarter 1") to the server rack threat: risk 4 drops to 2. */
+        async function applyExistingMeasureToServerRack(request: APIRequestContext): Promise<void> {
+            const threats = await getThreats(request, ownerToken, projectId);
+            const measures = await getMeasures(request, ownerToken, projectId);
+            await createMeasureImpact(request, ownerToken, {
+                projectId,
+                threatId: threats.find((threat) => threat.name === SERVER_RACK_THREAT)!.id,
+                measureId: measures.find((measure) => measure.name === EXISTING_MEASURE_NAME)!.id,
+                description: "",
+                setsOutOfScope: false,
+                impactsProbability: false,
+                probability: null,
+                impactsDamage: true,
+                damage: 1,
+            });
+        }
+
+        const timelineIndex = async (pg: RiskPage) => Number(await pg.timelineThumb.getAttribute("aria-valuenow"));
+
+        test("Should offer a toggle per measure set, none of them on at the start", async ({ page }) => {
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            // The label shows the name only; the measure count is part of the accessible name.
+            await expect(pg.measureSetToggles).toHaveText([DEFAULT_MEASURE_SET, EXISTING_MEASURE_SET]);
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).toHaveAccessibleName(
+                `${DEFAULT_MEASURE_SET} (0 measures)`
+            );
+            await expect(pg.measureSetToggle(EXISTING_MEASURE_SET)).toHaveAccessibleName(
+                `${EXISTING_MEASURE_SET} (1 measure)`
+            );
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).not.toBeChecked();
+            await expect(pg.measureSetToggle(EXISTING_MEASURE_SET)).not.toBeChecked();
+            expect(await timelineIndex(pg)).toBe(-1);
+        });
+
+        test("Should hang each toggle centered below the mark of its measure set", async ({ page, request }) => {
+            await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            const toggleCount = 3;
+            await expect(pg.measureSetToggles).toHaveCount(toggleCount);
+            // Start comes first and has no toggle: the toggles belong to the marks after it.
+            await expect(pg.timelineMarks).toHaveCount(toggleCount + 1);
+
+            for (let index = 0; index < toggleCount; index++) {
+                const mark = (await pg.timelineMarks.nth(index + 1).boundingBox())!;
+                const toggle = (await pg.measureSetToggles.nth(index).boundingBox())!;
+
+                expect(Math.abs(toggle.x + toggle.width / 2 - (mark.x + mark.width / 2))).toBeLessThanOrEqual(2);
+                expect(toggle.y).toBeGreaterThanOrEqual(mark.y + mark.height - 1);
+            }
+        });
+
+        test("Should not move the slider when a toggle is clicked", async ({ page, request }) => {
+            await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            // A click on the last toggle sits far from the thumb at "Start"; the slider must stay.
+            await pg.measureSetToggle("Quarter 2").click();
+
+            await expect(pg.measureSetToggle("Quarter 2")).toBeChecked();
+            expect(await timelineIndex(pg)).toBe(-1);
+        });
+
+        test("Should turn on every measure set up to the slider position", async ({ page, request }) => {
+            await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            await pg.moveTimelineForward(2);
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).toBeChecked();
+            await expect(pg.measureSetToggle(EXISTING_MEASURE_SET)).toBeChecked();
+            await expect(pg.measureSetToggle("Quarter 2")).not.toBeChecked();
+            expect(await timelineIndex(pg)).toBe(1);
+
+            await pg.moveTimelineBackward();
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).toBeChecked();
+            await expect(pg.measureSetToggle(EXISTING_MEASURE_SET)).not.toBeChecked();
+            await expect(pg.measureSetToggle("Quarter 2")).not.toBeChecked();
+
+            await pg.moveTimelineForward(2);
+            await expect(pg.measureSetToggle("Quarter 2")).toBeChecked();
+
+            await pg.moveTimelineToStart();
+            await expect(pg.measureSetToggles.getByRole("checkbox", { checked: true })).toHaveCount(0);
+            expect(await timelineIndex(pg)).toBe(-1);
+        });
+
+        test("Should toggle a single measure set without moving the slider", async ({ page, request }) => {
+            await applyExistingMeasureToServerRack(request);
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
+
+            await pg.measureSetToggle(EXISTING_MEASURE_SET).check();
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("2");
+            // Only the toggled set is on, not the sets in front of it, and the slider stays at "Start".
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).not.toBeChecked();
+            expect(await timelineIndex(pg)).toBe(-1);
+
+            await pg.measureSetToggle(EXISTING_MEASURE_SET).uncheck();
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
+            expect(await timelineIndex(pg)).toBe(-1);
+        });
+
+        test("Should replace the toggled measure sets when the slider is moved", async ({ page, request }) => {
+            await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            await pg.measureSetToggle("Quarter 2").check();
+            await pg.moveTimelineForward();
+
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).toBeChecked();
+            await expect(pg.measureSetToggle("Quarter 2")).not.toBeChecked();
+            expect(await timelineIndex(pg)).toBe(0);
+
+            await pg.measureSetToggle("Quarter 2").check();
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).toBeChecked();
+            expect(await timelineIndex(pg)).toBe(0);
+        });
+
+        test("Should keep the measures of a set out of the matrix until its toggle is on", async ({
+            page,
+            request,
+        }) => {
+            await applyExistingMeasureToServerRack(request);
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            await pg.moveTimelineForward(2);
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("2");
+
+            await pg.measureSetToggle(EXISTING_MEASURE_SET).uncheck();
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
+        });
     });
 });

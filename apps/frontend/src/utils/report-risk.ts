@@ -2,7 +2,7 @@ import type { ProjectReport } from "#api/types/project.types.ts";
 import type { MatrixColorKey } from "#view/colors/matrix.ts";
 import { calcThreatNetRisk } from "#utils/calcRisk.ts";
 import { THREAT_STATUSES } from "#api/types/threat-statuses.types.ts";
-import { dayNumberFromDateString, addThreatsToRiskMatrix } from "#utils/riskMatrix.ts";
+import { addThreatsToRiskMatrix } from "#utils/riskMatrix.ts";
 
 export type ReportThreat = ProjectReport["threats"][number];
 export type ReportMeasure = ProjectReport["measures"][number];
@@ -20,7 +20,9 @@ export interface RiskBarGraph {
 }
 
 export interface Milestone {
-    scheduledAt: string;
+    measureSetId: number;
+    measureSetName: string;
+    measureSetPosition: number;
     matrix: RiskMatrix | null;
     barGraph: RiskBarGraph | null;
     measures?: ReportMeasure[];
@@ -28,22 +30,23 @@ export interface Milestone {
 }
 
 /**
- * True when the measure is scheduled inside the [fromDay, tillDay] range (day numbers, inclusive).
- * A missing or unparseable scheduledAt is treated as out of range. A null bound means "unbounded".
+ * True when the measure's set lies inside the [fromPosition, untilPosition] range of set positions
+ * (inclusive). A measure without a set position is treated as out of range. A null bound means
+ * "unbounded".
  */
-const isMeasureWithinScheduledRange = (
-    measure: { scheduledAt?: string | null | undefined },
-    fromDay: number | null,
-    tillDay: number | null
+const isMeasureWithinSetRange = (
+    measure: { measureSetPosition?: number | null | undefined },
+    fromPosition: number | null,
+    untilPosition: number | null
 ): boolean => {
-    const scheduledAtDay = measure.scheduledAt ? dayNumberFromDateString(measure.scheduledAt) : NaN;
-    if (Number.isNaN(scheduledAtDay)) {
+    const position = measure.measureSetPosition;
+    if (typeof position !== "number") {
         return false;
     }
-    if (fromDay !== null && fromDay > scheduledAtDay) {
+    if (fromPosition !== null && fromPosition > position) {
         return false;
     }
-    if (tillDay !== null && tillDay < scheduledAtDay) {
+    if (untilPosition !== null && untilPosition < position) {
         return false;
     }
     return true;
@@ -70,23 +73,21 @@ export const getOutOfScopeReason = (threat: {
 };
 
 /**
- * Keeps only the measures scheduled inside the range on each threat and recomputes the threat's
- * net probability/damage/risk from the surviving measures, so the report reflects exactly the
- * measures shown for the selected period. Returns the threats unchanged when no range is set.
+ * Keeps only the measures whose set lies inside the range on each threat and recomputes the
+ * threat's net probability/damage/risk from the surviving measures, so the report reflects exactly
+ * the measures shown for the selected sets. Returns the threats unchanged when no range is set.
  */
-export const filterThreatsByScheduledRange = (
+export const filterThreatsByMeasureSetRange = (
     threats: ReportThreat[],
-    fromScheduledAt: string | null,
-    tillScheduledAt: string | null
+    fromPosition: number | null,
+    untilPosition: number | null
 ): ReportThreat[] => {
-    if (!fromScheduledAt && !tillScheduledAt) {
+    if (fromPosition === null && untilPosition === null) {
         return threats;
     }
-    const fromDay = fromScheduledAt ? dayNumberFromDateString(fromScheduledAt) : null;
-    const tillDay = tillScheduledAt ? dayNumberFromDateString(tillScheduledAt) : null;
     return threats.map((threat) => {
         const filteredMeasures = threat.measures.filter((measure) =>
-            isMeasureWithinScheduledRange(measure, fromDay, tillDay)
+            isMeasureWithinSetRange(measure, fromPosition, untilPosition)
         );
         const { netProbability, netDamage, netRisk } = calcThreatNetRisk(threat, filteredMeasures);
         return {
@@ -100,46 +101,41 @@ export const filterThreatsByScheduledRange = (
 };
 
 /**
- * Keeps only the measures scheduled inside the range. Returns the measures unchanged when no
+ * Keeps only the measures whose set lies inside the range. Returns the measures unchanged when no
  * range is set.
  */
-export const filterMeasuresByScheduledRange = (
+export const filterMeasuresByMeasureSetRange = (
     measures: ReportMeasure[],
-    fromScheduledAt: string | null,
-    tillScheduledAt: string | null
+    fromPosition: number | null,
+    untilPosition: number | null
 ): ReportMeasure[] => {
-    if (!fromScheduledAt && !tillScheduledAt) {
+    if (fromPosition === null && untilPosition === null) {
         return measures;
     }
-    const fromDay = fromScheduledAt ? dayNumberFromDateString(fromScheduledAt) : null;
-    const tillDay = tillScheduledAt ? dayNumberFromDateString(tillScheduledAt) : null;
-    return measures.filter((measure) => isMeasureWithinScheduledRange(measure, fromDay, tillDay));
+    return measures.filter((measure) => isMeasureWithinSetRange(measure, fromPosition, untilPosition));
 };
 
 /**
- * Net risk of a threat when only the measures scheduled on or before the given date are applied.
+ * Net risk of a threat when only the measures of the sets up to and including the given set
+ * position are applied.
  */
-export const calcActiveMeasureNetRisk = (threat: ReportThreat, scheduledAt: string) => {
-    const activeMeasures = threat.measures.filter((measure) => {
-        if (!measure.scheduledAt) {
-            return false;
-        }
-        const measureScheduledAt = dayNumberFromDateString(measure.scheduledAt);
-        return !Number.isNaN(measureScheduledAt) && measureScheduledAt <= dayNumberFromDateString(scheduledAt);
-    });
+export const calcActiveMeasureNetRisk = (threat: ReportThreat, measureSetPosition: number) => {
+    const activeMeasures = threat.measures.filter(
+        (measure) => typeof measure.measureSetPosition === "number" && measure.measureSetPosition <= measureSetPosition
+    );
     return calcThreatNetRisk(threat, activeMeasures);
 };
 
 export const calcNetRiskMatrix = (
     threats: ReportThreat[] | null | undefined,
     matrix: RiskMatrix | null,
-    scheduledAt: string
+    measureSetPosition: number
 ): RiskMatrix | null => {
     if (!threats || !matrix) {
         return null;
     }
     return addThreatsToRiskMatrix(matrix, threats, (threat) => {
-        const { netProbability, netDamage } = calcActiveMeasureNetRisk(threat, scheduledAt);
+        const { netProbability, netDamage } = calcActiveMeasureNetRisk(threat, measureSetPosition);
         return { probability: netProbability, damage: netDamage };
     });
 };

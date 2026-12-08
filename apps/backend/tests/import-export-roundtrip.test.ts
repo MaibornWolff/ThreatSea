@@ -41,6 +41,13 @@ interface ThreatRow {
 interface MeasureRow {
     id: number;
     name: string;
+    measureSetId: number;
+}
+interface MeasureSetRow {
+    id: number;
+    name: string;
+    position: number;
+    isDefault: boolean;
 }
 interface MeasureImpactRow {
     id: number;
@@ -55,9 +62,10 @@ interface MeasureImpactRow {
 // Only the fields the tests read; the runtime object carries the full export (structuredClone keeps
 // everything, so re-import still gets a complete body).
 interface ExportBody {
-    project: { name: string };
+    project: { id: number; name: string };
     genericThreats: ThreatRow[];
     threats: ThreatRow[];
+    measureSets: MeasureSetRow[];
     measures: MeasureRow[];
     measureImpacts: MeasureImpactRow[];
 }
@@ -220,7 +228,153 @@ describe("import/export round-trip fidelity", () => {
     });
 });
 
+const orderedSetNames = (exported: ExportBody) =>
+    [...exported.measureSets]
+        .sort((a, b) => a.position - b.position || a.id - b.id)
+        .map((measureSet) => measureSet.name);
+
+// Name of the set each measure sits in, keyed by measure name, so the assignment is comparable
+// across two imports despite remapped ids.
+const setNameByMeasureName = (exported: ExportBody) => {
+    const setById = new Map(exported.measureSets.map((measureSet) => [measureSet.id, measureSet.name]));
+    return Object.fromEntries(exported.measures.map((measure) => [measure.name, setById.get(measure.measureSetId)]));
+};
+
+async function apiRequest(method: "post" | "put", url: string, body: object) {
+    const res = await request(app)[method](url).send(body).set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
+    expect(res.statusCode, `${method.toUpperCase()} ${url}`).toEqual(200);
+    return res.body;
+}
+
+describe("import/export round-trip of measure sets", () => {
+    const SOURCE_NAME = "measure-sets-source";
+    const COPY_NAME = "measure-sets-copy";
+
+    it("exports the measure sets together with the measure assignment", async () => {
+        const body = structuredClone(VALID_TEST_PROJECT) as unknown as ExportBody;
+        body.project.name = SOURCE_NAME;
+        await importProject(body);
+
+        const source = await exportByName(SOURCE_NAME);
+        const systemUrl = `/api/projects/${source.project.id}/system`;
+
+        // The fixture is a v4 export, so its scheduled measure already became a "2025-03-20" set next to
+        // the default set. Shape the project further: rename the default set, add two sets, and
+        // reorder so the default set ends up last.
+        expect(orderedSetNames(source)).toEqual(["Default", "2025-03-20"]);
+        const defaultSet = source.measureSets.find((measureSet) => measureSet.isDefault)!;
+        const dateSet = source.measureSets.find((measureSet) => !measureSet.isDefault)!;
+        await apiRequest("put", `${systemUrl}/measureSets/${defaultSet.id}`, { name: "Backlog" });
+        const phase1 = await apiRequest("post", `${systemUrl}/measureSets`, { name: "Phase 1" });
+        const phase2 = await apiRequest("post", `${systemUrl}/measureSets`, { name: "Phase 2" });
+        await apiRequest("put", `${systemUrl}/measureSets/order`, {
+            measureSetIds: [phase2.id, phase1.id, dateSet.id, defaultSet.id],
+        });
+        await apiRequest("post", `${systemUrl}/measures`, {
+            name: "In phase 1",
+            description: "assigned to Phase 1",
+            catalogMeasureId: null,
+            measureSetId: phase1.id,
+        });
+        await apiRequest("post", `${systemUrl}/measures`, {
+            name: "In phase 2",
+            description: "assigned to Phase 2",
+            catalogMeasureId: null,
+            measureSetId: phase2.id,
+        });
+
+        const exported = await exportByName(SOURCE_NAME);
+
+        expect(orderedSetNames(exported)).toEqual(["Phase 2", "Phase 1", "2025-03-20", "Backlog"]);
+        expect(exported.measureSets.filter((measureSet) => measureSet.isDefault)).toHaveLength(1);
+        expect(exported.measureSets.find((measureSet) => measureSet.isDefault)!.name).toBe("Backlog");
+        expect(setNameByMeasureName(exported)).toMatchObject({
+            "Test measure": "2025-03-20",
+            "In phase 1": "Phase 1",
+            "In phase 2": "Phase 2",
+        });
+    });
+
+    it("export -> import -> export preserves set names, order, default flag and assignments", async () => {
+        const first = await exportByName(SOURCE_NAME);
+
+        const reimport = structuredClone(first);
+        reimport.project.name = COPY_NAME;
+        await importProject(reimport);
+
+        const second = await exportByName(COPY_NAME);
+
+        expect(orderedSetNames(second)).toEqual(orderedSetNames(first));
+        expect(setNameByMeasureName(second)).toEqual(setNameByMeasureName(first));
+
+        // Exactly one default set, and it is the renamed one - the import reuses the project's own
+        // default set instead of adding a second one.
+        expect(second.measureSets).toHaveLength(first.measureSets.length);
+        const defaultSets = second.measureSets.filter((measureSet) => measureSet.isDefault);
+        expect(defaultSets).toHaveLength(1);
+        expect(defaultSets[0]!.name).toBe("Backlog");
+
+        // The copy owns its sets: nothing points back into the source project.
+        const sourceSetIds = new Set(first.measureSets.map((measureSet) => measureSet.id));
+        expect(second.measureSets.some((measureSet) => sourceSetIds.has(measureSet.id))).toBe(false);
+    });
+
+    it("puts measures without a usable measure set into the default set", async () => {
+        const NAME = "measure-sets-fallback";
+        const body = structuredClone(VALID_TEST_PROJECT) as unknown as ExportBody;
+        body.project.name = NAME;
+        // A current-version export whose measures reference a set that is not part of the export.
+        const current = body as unknown as { datamodelVersion: number; measureSets: unknown[] };
+        current.datamodelVersion = 5;
+        current.measureSets = [];
+        for (const measure of body.measures) {
+            measure.measureSetId = 987654;
+        }
+
+        await importProject(body);
+
+        const exported = await exportByName(NAME);
+        const defaultSet = exported.measureSets.find((measureSet) => measureSet.isDefault)!;
+        expect(exported.measureSets).toHaveLength(1);
+        expect(exported.measures.length).toBeGreaterThan(0);
+        for (const measure of exported.measures) {
+            expect(measure.measureSetId).toBe(defaultSet.id);
+        }
+    });
+});
+
 describe("import upgrades legacy exports", () => {
+    it("imports a v4 export by turning scheduled dates into measure sets", async () => {
+        const NAME = "legacy-v4-source";
+        const body = structuredClone(VALID_TEST_PROJECT) as unknown as ExportBody & {
+            datamodelVersion: number;
+            measures: Record<string, unknown>[];
+        };
+        body.project.name = NAME;
+        body.datamodelVersion = 4;
+        const [original] = body.measures;
+        // The fixture is a v4 export: one measure scheduled on 2025-03-20. Add an earlier day and a
+        // second measure on the same day as the original.
+        body.measures.push(
+            { ...original, id: 2, name: "Earlier measure", scheduledAt: "2025-01-05T08:00:00.000Z" },
+            { ...original, id: 3, name: "Same day measure", scheduledAt: "2025-03-20T17:45:00.000Z" }
+        );
+
+        await importProject(body);
+
+        const exported = await exportByName(NAME);
+        expect(orderedSetNames(exported)).toEqual(["Default", "2025-01-05", "2025-03-20"]);
+        expect(exported.measureSets.find((measureSet) => measureSet.isDefault)!.name).toBe("Default");
+        expect(setNameByMeasureName(exported)).toEqual({
+            "Test measure": "2025-03-20",
+            "Earlier measure": "2025-01-05",
+            "Same day measure": "2025-03-20",
+        });
+        for (const measure of exported.measures) {
+            expect(measure).not.toHaveProperty("scheduledAt");
+        }
+    });
+
     it("imports a v3 flat-threat export by rebuilding generic threats + threats", async () => {
         const NAME = "legacy-v3-source";
 

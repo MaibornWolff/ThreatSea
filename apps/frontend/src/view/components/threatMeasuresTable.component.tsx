@@ -99,14 +99,14 @@ export const ThreatMeasuresTable = ({
                                     {t("measure")}
                                 </CustomTableHeaderCell>
                                 <CustomTableHeaderCell
-                                    name="measureScheduleAt"
+                                    name="measureSet"
                                     sortBy={sortBy}
                                     sortDirection={sortDirection}
                                     showBorder={true}
                                     onClick={onChangeSortBy}
-                                    data-testid="measureScheduleAt"
+                                    data-testid="measureSet"
                                 >
-                                    {t("scheduledAt")}
+                                    {t("measureSet")}
                                 </CustomTableHeaderCell>
                                 <CustomTableHeaderCell
                                     name="netProbability"
@@ -176,7 +176,7 @@ const ThreatMeasuresTableRow = ({
     project,
     onClickEditMeasure,
 }: ThreatMeasuresTableRowProps) => {
-    const { measureName, netProbability, netDamage, measureImpact, measureScheduleAt, setsOutOfScope, measure } =
+    const { measureName, netProbability, netDamage, measureImpact, measureSetName, setsOutOfScope, measure } =
         threatMeasure;
 
     const { t } = useTranslation("threatDialogPage");
@@ -219,7 +219,7 @@ const ThreatMeasuresTableRow = ({
                     fontSize: "0.875rem",
                 }}
             >
-                {measureScheduleAt ? measureScheduleAt : t("notScheduledYet")}
+                {measureSetName}
             </TableCell>
             {setsOutOfScope && (
                 <TableCell

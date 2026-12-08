@@ -1,6 +1,6 @@
 import type { ProjectReport } from "#api/types/project.types.ts";
 import type { SortDirection } from "#application/actions/list.actions.ts";
-import { createRiskMatrixDesign, addThreatsToRiskMatrix, dayNumberFromDateString } from "#utils/riskMatrix.ts";
+import { createRiskMatrixDesign, addThreatsToRiskMatrix } from "#utils/riskMatrix.ts";
 import { useAlert } from "#application/hooks/use-alert.hook.ts";
 import { useState, useMemo, useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,8 +9,8 @@ import { calcRiskColour } from "#utils/calcRisk.ts";
 import {
     calcNetRiskMatrix,
     calcRiskBarGraph,
-    filterMeasuresByScheduledRange,
-    filterThreatsByScheduledRange,
+    filterMeasuresByMeasureSetRange,
+    filterThreatsByMeasureSetRange,
     getOutOfScopeReason,
     type Milestone,
     type RiskMatrix,
@@ -40,13 +40,22 @@ export const useReport = ({ projectId }: { projectId: number }) => {
     const [showMeasuresPage, setShowMeasuresPage] = useState<boolean>(true);
     const [showThreatListPage, setShowThreatListPage] = useState<boolean>(true);
     const [showThreatsPage, setShowThreatsPage] = useState<boolean>(true);
-    const [fromScheduledAt, setFromScheduledAt] = useState<string | null>(null);
-    const [tillScheduledAt, setTillScheduledAt] = useState<string | null>(null);
-    const [riskMatrixMeasures, setRiskMatrixMeasures] = useState<string[]>([]);
+    const [fromMeasureSetId, setFromMeasureSetId] = useState<number | null>(null);
+    const [untilMeasureSetId, setUntilMeasureSetId] = useState<number | null>(null);
+    const [riskMatrixMeasures, setRiskMatrixMeasures] = useState<number[]>([]);
     const [systemImageOnSeparatePage, setSystemImageOnSeparatePage] = useState<boolean>(false);
 
     const threats = data?.threats;
     const measures = data?.measures;
+
+    const measureSets = useMemo(
+        () => [...(data?.measureSets ?? [])].sort((a, b) => a.position - b.position || a.id - b.id),
+        [data?.measureSets]
+    );
+    const fromMeasureSet = measureSets.find((measureSet) => measureSet.id === fromMeasureSetId) ?? null;
+    const untilMeasureSet = measureSets.find((measureSet) => measureSet.id === untilMeasureSetId) ?? null;
+    const fromPosition = fromMeasureSet?.position ?? null;
+    const untilPosition = untilMeasureSet?.position ?? null;
 
     const isFetchingRef = useRef(false);
 
@@ -93,8 +102,8 @@ export const useReport = ({ projectId }: { projectId: number }) => {
         if (!threats) {
             return null;
         }
-        return filterThreatsByScheduledRange(threats, fromScheduledAt, tillScheduledAt);
-    }, [threats, fromScheduledAt, tillScheduledAt]);
+        return filterThreatsByMeasureSetRange(threats, fromPosition, untilPosition);
+    }, [threats, fromPosition, untilPosition]);
 
     const transformedThreats: (ReportThreat & { bruttoColor: string; nettoColor: string })[] | null = useMemo(() => {
         if (!filteredThreats) {
@@ -131,8 +140,8 @@ export const useReport = ({ projectId }: { projectId: number }) => {
         if (!measures) {
             return null;
         }
-        return filterMeasuresByScheduledRange(measures, fromScheduledAt, tillScheduledAt);
-    }, [measures, fromScheduledAt, tillScheduledAt]);
+        return filterMeasuresByMeasureSetRange(measures, fromPosition, untilPosition);
+    }, [measures, fromPosition, untilPosition]);
 
     const bruttoMatrix: RiskMatrix | null = useMemo(() => {
         if (!transformedThreats || !matrixDesign) {
@@ -166,46 +175,38 @@ export const useReport = ({ projectId }: { projectId: number }) => {
         if (!matrixDesign) {
             return null;
         }
-        const map: Record<number, Milestone> = filteredMeasures.reduce(
-            (obj, item) => {
-                if (!item.scheduledAt) {
-                    return obj;
-                }
-                const scheduledAt = item.scheduledAt.slice(0, 10);
-                const scheduledAtTime = dayNumberFromDateString(scheduledAt);
-                if (Number.isNaN(scheduledAtTime)) {
-                    return obj;
-                }
-                const matrix = calcNetRiskMatrix(filteredThreats, matrixDesign, scheduledAt);
-                const barGraph = calcRiskBarGraph(matrix);
-
-                if (!obj[scheduledAtTime]) {
-                    obj[scheduledAtTime] = {
-                        scheduledAt,
-                        matrix,
-                        barGraph,
-                        measures: [],
-                    };
-                }
-                obj[scheduledAtTime].measures?.push(item);
-                return obj;
-            },
-            {} as Record<number, Milestone>
+        // One cumulative milestone per measure set, in set order. Sets without measures in the
+        // selected range produce no milestone.
+        const map = new Map<number, Milestone>();
+        for (const measure of filteredMeasures) {
+            const existing = map.get(measure.measureSetId);
+            if (existing) {
+                existing.measures?.push(measure);
+                continue;
+            }
+            const matrix = calcNetRiskMatrix(filteredThreats, matrixDesign, measure.measureSetPosition);
+            map.set(measure.measureSetId, {
+                measureSetId: measure.measureSetId,
+                measureSetName: measure.measureSetName,
+                measureSetPosition: measure.measureSetPosition,
+                matrix,
+                barGraph: calcRiskBarGraph(matrix),
+                measures: [measure],
+            });
+        }
+        return [...map.values()].sort(
+            (a, b) => a.measureSetPosition - b.measureSetPosition || a.measureSetId - b.measureSetId
         );
-        return Object.values(map).sort((a, b) => (a.scheduledAt < b.scheduledAt ? -1 : 1));
     }, [filteredMeasures, filteredThreats, matrixDesign]);
 
     const transformedMilestones: Milestone[] | null = useMemo(() => {
         if (!milestones) {
             return null;
         }
-        return milestones.map((milestone) => {
-            const { scheduledAt } = milestone;
-            return {
-                ...milestone,
-                active: riskMatrixMeasures.includes(scheduledAt),
-            };
-        });
+        return milestones.map((milestone) => ({
+            ...milestone,
+            active: riskMatrixMeasures.includes(milestone.measureSetId),
+        }));
     }, [milestones, riskMatrixMeasures]);
 
     const sortedThreats: typeof transformedThreats = useMemo(() => {
@@ -233,8 +234,10 @@ export const useReport = ({ projectId }: { projectId: number }) => {
         nettoMatrix,
         milestones: transformedMilestones,
         isChanged,
-        fromScheduledAt,
-        tillScheduledAt,
+        measureSets,
+        fromMeasureSetId,
+        untilMeasureSetId,
+        untilMeasureSetName: untilMeasureSet?.name ?? null,
         sortDirection,
         sortBy,
         showCoverPage,
@@ -253,8 +256,8 @@ export const useReport = ({ projectId }: { projectId: number }) => {
         threats: sortedThreats,
         setRiskMatrixMeasures,
         setIsChanged,
-        setFromScheduledAt,
-        setTillScheduledAt,
+        setFromMeasureSetId,
+        setUntilMeasureSetId,
         setSortDirection,
         setSortBy,
         setShowCoverPage,

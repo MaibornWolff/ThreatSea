@@ -81,7 +81,9 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
         setSortDirection,
         setSortBy,
         setSelectedCell,
-        setTimelineDate,
+        setTimelineIndex,
+        toggleMeasureSet,
+        measureSetToggles,
         loadThreats: loadThreats,
         deleteMeasureImpact,
     } = useMatrix({
@@ -131,8 +133,8 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
         setThreatSearchValue(event.target.value);
     };
 
-    const handleChangeTimeline = (_event: unknown, date: string | null) => {
-        setTimelineDate(date);
+    const handleChangeTimeline = (_event: unknown, index: number) => {
+        setTimelineIndex(index);
     };
 
     const handleSelectMatrixCell = (_event: unknown, cell: SelectedMatrixCell | null) => {
@@ -197,7 +199,6 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                     ...measure,
                     id: measure.measureId,
                     projectId,
-                    scheduledAt: measure.scheduledAt,
                 },
             },
         });
@@ -247,7 +248,9 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
         <Page sx={{ boxSizing: "border-box" }}>
             <MeasureTimeline
                 timeline={timeline}
+                measureSets={measureSetToggles}
                 onChange={handleChangeTimeline}
+                onToggleMeasureSet={toggleMeasureSet}
                 sx={{
                     marginTop: 6,
                     boxSizing: "border-box",
@@ -261,7 +264,7 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                     alignItems: "flex-start",
                     position: "relative",
                     flex: 1,
-                    mt: 8,
+                    mt: 2,
                     mb: 2,
                     paddingBottom: "2px",
                     paddingRight: "2px",
@@ -655,7 +658,7 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                             {t("name")}
                                                         </ThreatTableHeaderCell>
                                                         <ThreatTableHeaderCell
-                                                            name="scheduledAt"
+                                                            name="measureSetPosition"
                                                             sortBy={measureSortBy}
                                                             sortDirection={measureSortDirection}
                                                             showBorder={false}
@@ -665,7 +668,7 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                                 fontWeight: "normal",
                                                             }}
                                                         >
-                                                            {t("scheduledAt")}
+                                                            {t("measureSet")}
                                                         </ThreatTableHeaderCell>
                                                         <ThreatTableHeaderCell></ThreatTableHeaderCell>
                                                     </TableRow>
@@ -675,6 +678,10 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                         .sort((a, b) => {
                                                             const threatMeasureSortBy =
                                                                 measureSortBy as keyof ThreatMeasure;
+                                                            // Measures of the same set tie on the position, so they keep their order.
+                                                            if (a[threatMeasureSortBy] === b[threatMeasureSortBy]) {
+                                                                return 0;
+                                                            }
                                                             if (measureSortDirection === "asc") {
                                                                 if (
                                                                     typeof a[threatMeasureSortBy] === "string" &&
@@ -708,7 +715,7 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                             }
                                                         })
                                                         .map((measure, i) => {
-                                                            const { name, scheduledAt, active, measureImpact } =
+                                                            const { name, measureSetName, active, measureImpact } =
                                                                 measure;
                                                             return (
                                                                 <TableRow
@@ -751,7 +758,7 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                                             </Tooltip>
                                                                         )}
 
-                                                                        {scheduledAt && !active && (
+                                                                        {!active && (
                                                                             <Tooltip title={t("scheduledTooltip")}>
                                                                                 <CalendarToday
                                                                                     sx={{
@@ -792,14 +799,14 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                                         sx={{
                                                                             borderRightColor: "border.divider",
                                                                         }}
-                                                                        data-testid="risk-page_applied-measure-list-entry_scheduled-at"
+                                                                        data-testid="risk-page_applied-measure-list-entry_measure-set"
                                                                     >
                                                                         <Typography
                                                                             sx={{
                                                                                 fontSize: "0.875rem",
                                                                             }}
                                                                         >
-                                                                            {scheduledAt || t("notScheduledYet")}
+                                                                            {measureSetName}
                                                                         </Typography>
                                                                     </CustomTableCell>
                                                                     <CustomTableCell
@@ -810,7 +817,6 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                                         {checkUserRole(userRole, USER_ROLES.EDITOR) && (
                                                                             <Box>
                                                                                 <IconButton
-                                                                                    disabled={!scheduledAt}
                                                                                     title={t("unapplyMeasure")}
                                                                                     data-testid="risk-page_applied-measure-list-entry_unapply-button"
                                                                                     onClick={(e) => {

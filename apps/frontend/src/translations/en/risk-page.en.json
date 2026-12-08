@@ -2,5 +2,10 @@
   "unapplyMeasure": "Unapply Measure",
   "measureImpactDeleteMessage": "Do you really want to no longer apply the measure '{{measureName}}' to the threat '{{threatName}}'?",
   "delete": "Delete Measure",
-  "applyMeasure": "Apply Measure"
+  "applyMeasure": "Apply Measure",
+  "timelineStart": "Start",
+  "measureSetToggles": {
+    "option_one": "{{name}} ({{count}} measure)",
+    "option_other": "{{name}} ({{count}} measures)"
+  }
 }

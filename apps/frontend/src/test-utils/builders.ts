@@ -8,6 +8,8 @@ import type { ExtendedProject, ProjectReport, ThreatReport } from "#api/types/pr
 import type { ExtendedThreat } from "#api/types/threat.types.ts";
 import { THREAT_STATUSES } from "#api/types/threat-statuses.types.ts";
 import type { Measure } from "#api/types/measure.types.ts";
+import type { MeasureSet } from "#api/types/measure-set.types.ts";
+import type { MeasureWithSet } from "#application/selectors/measures.selectors.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import type { ThreatMeasure } from "#application/hooks/use-threat-measures-list.hook.ts";
 import {
@@ -266,11 +268,22 @@ export function createAnnotation<T extends AnnotationType>(
     } as unknown as Extract<Annotation, { type: T }>;
 }
 
+export const createMeasureSet = (overrides: Partial<MeasureSet> = {}): MeasureSet => ({
+    id: 1,
+    name: "Test Measure Set",
+    position: 0,
+    isDefault: false,
+    projectId: 1,
+    createdAt: "2025-01-01T00:00:00.000Z",
+    updatedAt: "2025-01-01T00:00:00.000Z",
+    ...overrides,
+});
+
 export const createMeasure = (overrides: Partial<Measure> = {}): Measure => ({
     id: 1,
     name: "Test Measure",
     description: "",
-    scheduledAt: "2025-01-01",
+    measureSetId: 1,
     projectId: 1,
     catalogMeasureId: null,
     createdAt: new Date("2025-01-01"),
@@ -278,8 +291,17 @@ export const createMeasure = (overrides: Partial<Measure> = {}): Measure => ({
     ...overrides,
 });
 
+export const createMeasureWithSet = (overrides: Partial<MeasureWithSet> = {}): MeasureWithSet => ({
+    ...createMeasure(),
+    measureSetName: "Test Measure Set",
+    measureSetPosition: 0,
+    ...overrides,
+});
+
 export const createReportMilestone = (overrides: Partial<Milestone> = {}): Milestone & { active: boolean } => ({
-    scheduledAt: "2025-01-01",
+    measureSetId: 1,
+    measureSetName: "Test Measure Set",
+    measureSetPosition: 0,
     matrix: null,
     barGraph: null,
     active: false,
@@ -309,7 +331,8 @@ export const createThreatMeasure = (overrides: Partial<ThreatMeasure> = {}): Thr
     netDamage: null,
     measureId: 1,
     measureName: "Test Measure",
-    measureScheduleAt: "2025-01-01",
+    measureSetName: "Test Measure Set",
+    measureSetPosition: 0,
     threatName: "Test Threat",
     measure: createMeasure(),
     measureImpact: createMeasureImpact(),
@@ -323,7 +346,9 @@ export const createReportThreatMeasure = (overrides: Partial<ReportThreatMeasure
     ...createMeasureImpact(),
     reportId: "M-01",
     name: "Test Measure",
-    scheduledAt: "2025-01-01",
+    measureSetId: 1,
+    measureSetName: "Test Measure Set",
+    measureSetPosition: 0,
     ...overrides,
 });
 
@@ -362,6 +387,8 @@ export const createReportThreat = (overrides: Partial<ThreatReport> = {}): Threa
 
 export const createReportMeasure = (overrides: Partial<ReportMeasure> = {}): ReportMeasure => ({
     ...createMeasure(),
+    measureSetName: "Test Measure Set",
+    measureSetPosition: 0,
     threats: [],
     ...overrides,
 });
@@ -372,6 +399,7 @@ export const createProjectReport = (overrides: Partial<ProjectReport> = {}): Pro
     components: [],
     assets: [],
     threats: [],
+    measureSets: [],
     measures: [],
     measureImpacts: [],
     threatGroups: [],

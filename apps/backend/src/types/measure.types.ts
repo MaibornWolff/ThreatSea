@@ -1,18 +1,7 @@
 import { ProjectIdParam } from "#types/project.types.js";
-import {
-    IsDefined,
-    IsInt,
-    IsISO8601,
-    IsNotEmpty,
-    IsString,
-    Length,
-    Matches,
-    MaxLength,
-    ValidateIf,
-} from "class-validator";
+import { IsDefined, IsInt, IsNotEmpty, IsString, Length, MaxLength, ValidateIf } from "class-validator";
 import {
     FIELD_MUST_BE_INT_MESSAGE,
-    FIELD_MUST_BE_ISO_8601_DATE,
     FIELD_MUST_BE_STRING_MESSAGE,
     FIELD_MUST_EXIST_MESSAGE,
     MAX_DESCRIPTION_LENGTH,
@@ -46,11 +35,11 @@ export class UpdateMeasureRequest {
     @Length(0, MAX_DESCRIPTION_LENGTH, { message: STRING_TOO_LONG_MESSAGE("description", MAX_DESCRIPTION_LENGTH) })
     description!: string;
 
-    @IsDefined({ message: FIELD_MUST_EXIST_MESSAGE("scheduledAt") })
-    @IsString({ message: FIELD_MUST_BE_STRING_MESSAGE("scheduledAt") })
-    @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: FIELD_MUST_BE_ISO_8601_DATE("scheduledAt") })
-    @IsISO8601({ strict: true }, { message: FIELD_MUST_BE_ISO_8601_DATE("scheduledAt") })
-    scheduledAt!: string;
+    // Absent on create means the project's default set; absent on update leaves the set unchanged.
+    // Validated whenever present, so an explicit null is rejected instead of reaching the NOT NULL column.
+    @ValidateIf((request: UpdateMeasureRequest) => request.measureSetId !== undefined)
+    @IsInt({ message: FIELD_MUST_BE_INT_MESSAGE("measureSetId") })
+    measureSetId?: number;
 }
 
 export class CreateMeasureRequest extends UpdateMeasureRequest {
@@ -64,6 +53,7 @@ export interface MeasureResponse extends CreateMeasureRequest {
     id: number;
     projectId: number;
     catalogMeasureId: number | null;
+    measureSetId: number;
     createdAt: string;
     updatedAt: string;
 }

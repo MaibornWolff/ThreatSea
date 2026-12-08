@@ -9,8 +9,7 @@ import { backgroundColor, s1 } from "#view/report/report.style.ts";
 import type { IndexCallback, ProjectReport } from "#api/types/project.types.ts";
 import { colors } from "#view/wrappers/color-tokens.ts";
 
-type ReportMeasure = Omit<ProjectReport["measures"][number], "scheduledAt"> & {
-    scheduledAt: string;
+type ReportMeasure = ProjectReport["measures"][number] & {
     reportId?: string;
 };
 
@@ -85,7 +84,7 @@ export const MeasuresDetailsPage = ({
     );
 };
 
-const MeasureCard = ({ language, reportId, id, name, description, scheduledAt, threats }: MeasureCardProps) => {
+const MeasureCard = ({ language, reportId, id, name, description, measureSetName, threats }: MeasureCardProps) => {
     const fitsOnOnePage = measureCardFitsOnOnePage({ name, description, threats });
     return (
         <View
@@ -134,7 +133,7 @@ const MeasureCard = ({ language, reportId, id, name, description, scheduledAt, t
                         fontStyle: "italic",
                     }}
                 >
-                    {scheduledAt}
+                    {measureSetName}
                 </Text>
                 <View
                     style={{

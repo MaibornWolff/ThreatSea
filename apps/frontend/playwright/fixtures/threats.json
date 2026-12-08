@@ -1,7 +1,7 @@
 {
   "project": {
     "success": true,
-    "datamodelVersion": 4,
+    "datamodelVersion": 5,
     "project": {
       "id": 3605,
       "name": "Sample Project",
@@ -1209,12 +1209,32 @@
       }
     ],
     "componentTypes": [],
+    "measureSets": [
+      {
+        "id": 71,
+        "name": "Default",
+        "position": 0,
+        "isDefault": true,
+        "createdAt": "2023-10-12T08:04:35.000Z",
+        "updatedAt": "2023-10-12T08:04:35.000Z",
+        "projectId": 3605
+      },
+      {
+        "id": 72,
+        "name": "Quarter 1",
+        "position": 1,
+        "isDefault": false,
+        "createdAt": "2023-10-12T08:04:35.000Z",
+        "updatedAt": "2023-10-12T08:04:35.000Z",
+        "projectId": 3605
+      }
+    ],
     "measures": [
       {
         "id": 1041,
         "name": "Nothing special here",
         "description": "*snoring*",
-        "scheduledAt": "2009-09-11T17:30:28.000Z",
+        "measureSetId": 72,
         "createdAt": "2023-10-12T08:04:35.000Z",
         "updatedAt": "2023-10-12T08:04:35.000Z",
         "catalogMeasureId": null,

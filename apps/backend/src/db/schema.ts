@@ -4,7 +4,6 @@ import {
     type AnyPgColumn,
     boolean,
     check,
-    date,
     index,
     integer,
     json,
@@ -236,17 +235,19 @@ export const measureImpacts = pgTable(
     ]
 );
 
-export type Measure = typeof measures.$inferSelect;
-export type CreateMeasure = Omit<typeof measures.$inferInsert, DefaultFields>;
-export type UpdateMeasure = Omit<CreateMeasure, "projectId" | "catalogMeasureId">;
-export const measures = pgTable(
-    "measures",
+// Ordered groups of measures that replace per-measure scheduling dates. Every project has exactly
+// one default set (isDefault) that cannot be deleted. `position` is deliberately not unique so a
+// bulk reorder never collides mid-update; reads order by (position, id).
+export type MeasureSet = typeof measureSets.$inferSelect;
+export type CreateMeasureSet = Omit<typeof measureSets.$inferInsert, DefaultFields>;
+export type UpdateMeasureSet = Pick<CreateMeasureSet, "name">;
+export const measureSets = pgTable(
+    "measure_sets",
     {
         id: integer().notNull().primaryKey().generatedByDefaultAsIdentity(),
         name: varchar({ length: 255 }).notNull(),
-        description: text().notNull(),
-        scheduledAt: date({ mode: "string" }).notNull(),
-        catalogMeasureId: integer().references(() => catalogMeasures.id, { onDelete: "set null", onUpdate: "cascade" }),
+        position: integer().notNull(),
+        isDefault: boolean().notNull().default(false),
         createdAt: timestamp({ mode: "string", withTimezone: true })
             .notNull()
             .default(sql`now()`),
@@ -258,9 +259,46 @@ export const measures = pgTable(
             .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
     },
     (table) => [
+        check("measure_sets_name_not_empty", sql`${table.name} <> ''`),
+        unique("measure_sets_project_id_name_unique").on(table.projectId, table.name),
+        uniqueIndex("measure_sets_project_id_default_unique")
+            .on(table.projectId)
+            .where(sql`${table.isDefault}`),
+        index("measure_sets_project_id_position").on(table.projectId, table.position),
+    ]
+);
+
+export type Measure = typeof measures.$inferSelect;
+export type CreateMeasure = Omit<typeof measures.$inferInsert, DefaultFields>;
+export type UpdateMeasure = Omit<CreateMeasure, "projectId" | "catalogMeasureId" | "measureSetId"> &
+    Partial<Pick<CreateMeasure, "measureSetId">>;
+export const measures = pgTable(
+    "measures",
+    {
+        id: integer().notNull().primaryKey().generatedByDefaultAsIdentity(),
+        name: varchar({ length: 255 }).notNull(),
+        description: text().notNull(),
+        catalogMeasureId: integer().references(() => catalogMeasures.id, { onDelete: "set null", onUpdate: "cascade" }),
+        createdAt: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`now()`),
+        updatedAt: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`now()`),
+        projectId: integer()
+            .notNull()
+            .references(() => projects.id, { onDelete: "cascade", onUpdate: "cascade" }),
+        // "no action" rather than restrict: deleting a project cascades to both measures and
+        // measure sets, and a restrict would fail depending on cascade order.
+        measureSetId: integer()
+            .notNull()
+            .references(() => measureSets.id, { onDelete: "no action", onUpdate: "cascade" }),
+    },
+    (table) => [
         check("measures_name_not_empty", sql`${table.name} <> ''`),
         index("measures_catalog_measure_id").on(table.catalogMeasureId),
         index("measures_project_id").on(table.projectId),
+        index("measures_measure_set_id").on(table.measureSetId),
     ]
 );
 

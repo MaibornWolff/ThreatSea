@@ -6,9 +6,6 @@ export interface RiskMatrixCellBase {
     amount?: number;
 }
 
-export const dayNumberFromDateString = (date: string): number =>
-    Math.floor(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86_400_000);
-
 /**
  * Create empty 5x5 risk-matrix-"design" (only background)
  * according to given line of tolerance.

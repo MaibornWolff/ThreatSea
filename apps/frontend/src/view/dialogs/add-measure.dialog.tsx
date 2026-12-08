@@ -5,13 +5,15 @@
 
 import { Box, DialogActions, DialogTitle } from "@mui/material";
 import type { DialogProps } from "@mui/material/Dialog";
-import { useForm } from "react-hook-form";
+import { useEffect } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useDialog } from "#application/hooks/use-dialog.hook.ts";
+import { useMeasureSets } from "#application/hooks/use-measure-sets.hook.ts";
 import { Button } from "#view/components/button.component.tsx";
 import { Dialog } from "#view/components/dialog.component.tsx";
-import { DialogTextField } from "#view/components/dialog.textfield.component.tsx";
+import { MeasureSetSelect } from "#view/components/measure-set-select.component.tsx";
 import { BoxNameTextField } from "#view/components/name-textfield.component.tsx";
 import { DescriptionTextField } from "#view/components/description-textfield.component.tsx";
 import type { Project } from "#api/types/project.types.ts";
@@ -22,7 +24,7 @@ interface FormValues {
     id: number | undefined;
     name: string;
     description: string;
-    scheduledAt: string | null;
+    measureSetId: number | "";
     catalogMeasureId: number | null;
 }
 
@@ -48,6 +50,9 @@ const AddMeasureDialog = ({ project, measure, ...props }: AddMeasureDialogProps)
     const {
         register,
         handleSubmit,
+        control,
+        getValues,
+        setValue,
         formState: { errors },
     } = useForm<MeasureFormValues>({
         defaultValues: {
@@ -55,10 +60,24 @@ const AddMeasureDialog = ({ project, measure, ...props }: AddMeasureDialogProps)
             id: measure?.id,
             name: measure?.name ?? "",
             description: measure?.description ?? "",
-            scheduledAt: measure?.scheduledAt ?? null,
+            measureSetId: measure?.measureSetId ?? "",
             catalogMeasureId: measure?.catalogMeasureId ?? null,
         },
     });
+
+    const { items: measureSets, defaultMeasureSet, loadMeasureSets } = useMeasureSets({ projectId: project.id });
+
+    useEffect(() => {
+        loadMeasureSets();
+    }, [loadMeasureSets]);
+
+    // A new measure starts in the default set. The sets load asynchronously, so preselect
+    // once the default set is known, and never override a choice the user already made.
+    useEffect(() => {
+        if (defaultMeasureSet !== undefined && getValues("measureSetId") === "") {
+            setValue("measureSetId", defaultMeasureSet.id);
+        }
+    }, [defaultMeasureSet, getValues, setValue]);
 
     const { t } = useTranslation("catalogMeasureDialogPage");
 
@@ -143,21 +162,20 @@ const AddMeasureDialog = ({ project, measure, ...props }: AddMeasureDialogProps)
                         data-testid="measure-creation-modal_description-input"
                     />
 
-                    <DialogTextField
-                        slotProps={{
-                            inputLabel: {
-                                shrink: true,
-                            },
-                        }}
-                        label={t("scheduledAt")}
-                        type="date"
-                        {...register("scheduledAt", {
-                            required: t("errorMessages.dateRequired"),
-                        })}
-                        margin="normal"
-                        error={!!errors?.scheduledAt}
-                        helperText={errors?.scheduledAt?.message}
-                        data-testid="measure-creation-modal_scheduled-at-input"
+                    <Controller
+                        name="measureSetId"
+                        control={control}
+                        rules={{ required: t("errorMessages.measureSetRequired") }}
+                        render={({ field: { onChange, value } }) => (
+                            <MeasureSetSelect
+                                measureSets={measureSets}
+                                value={value}
+                                onChange={onChange}
+                                label={t("measureSet")}
+                                errorMessage={errors?.measureSetId?.message}
+                                data-testid="measure-creation-modal_measure-set-select"
+                            />
+                        )}
                     />
                 </Box>
                 <DialogActions

@@ -103,7 +103,7 @@ export const buildReportExcelTabs = (reportData: ProjectReport): Tab[] => {
                 { label: "ID", property: "id" },
                 { label: "Name", property: "name" },
                 { label: "Description", property: "description" },
-                { label: "ScheduledAt", property: "scheduledAt" },
+                { label: "Measure Set", property: "measureSetName" },
                 { label: "Impacted Threats IDs", property: "impactedThreatIds" },
                 { label: "Impacted Threats Names", property: "impactedThreatNames" },
             ],

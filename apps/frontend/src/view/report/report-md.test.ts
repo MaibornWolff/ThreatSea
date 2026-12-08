@@ -279,9 +279,11 @@ describe("generateMarkdownReport – matrix rendering", () => {
         expect(md).not.toContain("| P \\ D |");
     });
 
-    it("renders a milestone matrix with the milestone date as title", () => {
+    it("renders a milestone matrix with the measure set name as title", () => {
         const milestone = {
-            scheduledAt: "2025-06-01",
+            measureSetId: 1,
+            measureSetName: "Phase 1",
+            measureSetPosition: 0,
             matrix: TEST_MATRIX,
             barGraph: null,
             active: true,
@@ -290,6 +292,48 @@ describe("generateMarkdownReport – matrix rendering", () => {
             ...matrixOptions,
             data: { ...report, milestones: [milestone] },
         });
-        expect(md).toContain("**2025-06-01**");
+        expect(md).toContain("**Phase 1**");
+    });
+
+    it("leaves out a milestone matrix that is not active", () => {
+        const milestone = {
+            measureSetId: 1,
+            measureSetName: "Phase 1",
+            measureSetPosition: 0,
+            matrix: TEST_MATRIX,
+            barGraph: null,
+            active: false,
+        };
+        const md = generateMarkdownReport({
+            ...matrixOptions,
+            data: { ...report, milestones: [milestone] },
+        });
+        expect(md).not.toContain("**Phase 1**");
+    });
+
+    it("keeps a measure set name from breaking out of its line", () => {
+        const milestone = {
+            measureSetId: 1,
+            measureSetName: "Phase 1\n# injected",
+            measureSetPosition: 0,
+            matrix: TEST_MATRIX,
+            barGraph: null,
+            active: true,
+        };
+        const md = generateMarkdownReport({
+            ...matrixOptions,
+            data: { ...report, milestones: [milestone] },
+        });
+        expect(md).not.toContain("\n# injected");
+    });
+
+    it("names the last measure set of the range next to the matrices", () => {
+        const md = generateMarkdownReport({ ...matrixOptions, untilMeasureSetName: "Phase 2" });
+        expect(md).toContain("*Start – Phase 2*");
+    });
+
+    it("omits the range line when no until set is selected", () => {
+        const md = generateMarkdownReport({ ...matrixOptions, untilMeasureSetName: null });
+        expect(md).not.toContain("*Start –");
     });
 });

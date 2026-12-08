@@ -10,8 +10,7 @@ import { getOutOfScopeReason, type Milestone, type RiskMatrix } from "#utils/rep
 // ---------------------------------------------------------------------------
 
 type ThreatReport = ProjectReport["threats"][number];
-type ReportMeasure = Omit<ProjectReport["measures"][number], "scheduledAt"> & {
-    scheduledAt: string;
+type ReportMeasure = ProjectReport["measures"][number] & {
     reportId?: string;
 };
 type AssetWithReportId = ProjectReport["assets"][number];
@@ -22,7 +21,7 @@ export interface MarkdownReportOptions {
     bruttoMatrix?: RiskMatrix | null | undefined;
     nettoMatrix?: RiskMatrix | null | undefined;
     date?: string | undefined;
-    tillScheduledAt?: string | null | undefined;
+    untilMeasureSetName?: string | null | undefined;
     showCoverPage?: boolean | undefined;
     showTableOfContentsPage?: boolean | undefined;
     showMethodExplanation?: boolean | undefined;
@@ -436,16 +435,15 @@ function matrixSection(
     T: Translations,
     bruttoMatrix: RiskMatrix | null | undefined,
     nettoMatrix: RiskMatrix | null | undefined,
-    tillScheduledAt: string | null | undefined,
+    untilMeasureSetName: string | null | undefined,
     milestones: Milestone[] | null | undefined
 ): string {
     const lines: string[] = [];
     lines.push(`## ${anchor("chapter-matrix")}${T.riskMatrices}`);
     lines.push("");
 
-    if (tillScheduledAt) {
-        const dateStr = new Date(tillScheduledAt).toISOString().split("T")[0];
-        lines.push(`*Start – ${dateStr}*`);
+    if (untilMeasureSetName) {
+        lines.push(`*Start – ${escapeInline(untilMeasureSetName)}*`);
         lines.push("");
     }
 
@@ -462,7 +460,7 @@ function matrixSection(
     if (activeMilestones && activeMilestones.length > 0) {
         activeMilestones.forEach((milestone) => {
             if (milestone.matrix) {
-                lines.push(renderMatrix(T, milestone.matrix, milestone.scheduledAt));
+                lines.push(renderMatrix(T, milestone.matrix, escapeInline(milestone.measureSetName)));
                 lines.push("");
             }
         });
@@ -553,7 +551,7 @@ function measuresSection(T: Translations, measures: ReportMeasure[]): string {
         lines.push(`*ID: ${escapeInline(String(measure.id))}*`);
         lines.push("");
 
-        lines.push(`*${measure.scheduledAt}*`);
+        lines.push(`*${escapeInline(measure.measureSetName)}*`);
         lines.push("");
 
         if (measure.description && measure.description.length > 0) {
@@ -748,7 +746,7 @@ export function generateMarkdownReport(options: MarkdownReportOptions): string {
         bruttoMatrix,
         nettoMatrix,
         date = new Date().toISOString().split("T")[0]!,
-        tillScheduledAt,
+        untilMeasureSetName,
         showCoverPage = true,
         showTableOfContentsPage = true,
         showMethodExplanation = true,
@@ -820,7 +818,7 @@ export function generateMarkdownReport(options: MarkdownReportOptions): string {
     }
 
     if (showMatrixPage) {
-        sections.push(matrixSection(T, bruttoMatrix, nettoMatrix, tillScheduledAt, data.milestones));
+        sections.push(matrixSection(T, bruttoMatrix, nettoMatrix, untilMeasureSetName, data.milestones));
     }
 
     if (showComponentsPage && data.components.length > 0) {

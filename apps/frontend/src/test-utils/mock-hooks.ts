@@ -8,6 +8,7 @@ import * as threatMeasuresListHook from "#application/hooks/use-threat-measures-
 import * as threatsHook from "#application/hooks/use-threats.hook.ts";
 import * as measuresHook from "#application/hooks/use-measures.hook.ts";
 import * as measureImpactsHook from "#application/hooks/use-measureImpacts.hook.ts";
+import * as measureSetsHook from "#application/hooks/use-measure-sets.hook.ts";
 import * as catalogMeasuresHook from "#application/hooks/use-catalog-measures.hook.ts";
 import * as projectExportHook from "#application/hooks/use-export.hook.ts";
 import * as foldersHook from "#application/hooks/use-folders.hook.ts";
@@ -37,6 +38,7 @@ type UseThreatMeasuresListResult = ReturnType<typeof threatMeasuresListHook.useT
 type UseThreatsResult = ReturnType<typeof threatsHook.useThreats>;
 type UseMeasuresResult = ReturnType<typeof measuresHook.useMeasures>;
 type UseMeasureImpactsResult = ReturnType<typeof measureImpactsHook.useMeasureImpacts>;
+type UseMeasureSetsResult = ReturnType<typeof measureSetsHook.useMeasureSets>;
 type UseCatalogMeasuresResult = ReturnType<typeof catalogMeasuresHook.useCatalogMeasures>;
 type UseProjectExportResult = ReturnType<typeof projectExportHook.useProjectExport>;
 type UseFoldersResult = ReturnType<typeof foldersHook.useFolders>;
@@ -202,6 +204,21 @@ export const mockUseMeasures = (config?: Partial<UseMeasuresResult>): MockInstan
         isPending: false,
         loadMeasures: vi.fn(),
         deleteMeasure: vi.fn(),
+        ...config,
+    }));
+};
+
+export const mockUseMeasureSets = (config?: Partial<UseMeasureSetsResult>): MockInstance => {
+    return vi.spyOn(measureSetsHook, "useMeasureSets").mockImplementation(() => ({
+        items: [],
+        defaultMeasureSet: undefined,
+        isPending: false,
+        loadMeasureSets: vi.fn(),
+        createMeasureSet: vi.fn(),
+        renameMeasureSet: vi.fn(),
+        reorderMeasureSets: vi.fn(),
+        moveMeasureSet: vi.fn(),
+        deleteMeasureSet: vi.fn(),
         ...config,
     }));
 };

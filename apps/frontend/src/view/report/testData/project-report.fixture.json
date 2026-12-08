@@ -125,7 +125,9 @@
                     "projectId": 1,
                     "reportId": "M-01",
                     "name": "Input Validation",
-                    "scheduledAt": "2024-06-01",
+                    "measureSetId": 1,
+                    "measureSetName": "Phase 1",
+                    "measureSetPosition": 0,
                     "createdAt": "2024-01-01T00:00:00.000Z",
                     "updatedAt": "2024-01-01T00:00:00.000Z"
                 }
@@ -174,12 +176,34 @@
             "genericThreatId": 102
         }
     ],
+    "measureSets": [
+        {
+            "id": 1,
+            "name": "Phase 1",
+            "position": 0,
+            "isDefault": false,
+            "projectId": 1,
+            "createdAt": "2024-01-01T00:00:00.000Z",
+            "updatedAt": "2024-01-01T00:00:00.000Z"
+        },
+        {
+            "id": 2,
+            "name": "Phase 2",
+            "position": 1,
+            "isDefault": true,
+            "projectId": 1,
+            "createdAt": "2024-01-01T00:00:00.000Z",
+            "updatedAt": "2024-01-01T00:00:00.000Z"
+        }
+    ],
     "measures": [
         {
             "id": 1,
             "name": "Input Validation",
             "description": "Use parameterised queries and input sanitisation to prevent injection attacks.",
-            "scheduledAt": "2024-06-01",
+            "measureSetId": 1,
+            "measureSetName": "Phase 1",
+            "measureSetPosition": 0,
             "projectId": 1,
             "catalogMeasureId": null,
             "reportId": "M-01",

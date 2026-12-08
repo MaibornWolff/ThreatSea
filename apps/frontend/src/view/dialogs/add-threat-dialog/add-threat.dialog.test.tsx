@@ -169,7 +169,7 @@ describe("AddThreatDialog — Delete Measure Impact", () => {
 });
 
 describe("AddThreatDialog — Edit Measure Impact routing", () => {
-    const threatMeasure = createThreatMeasure();
+    const threatMeasure = createThreatMeasure({ measureSetName: "Quarter 1" });
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -180,7 +180,7 @@ describe("AddThreatDialog — Edit Measure Impact routing", () => {
         const { project, threat, user } = setup(USER_ROLES.EDITOR, "threats");
 
         await user.click(screen.getByRole("tab", { name: /measures/i }));
-        await user.click(screen.getByText("2025-01-01"));
+        await user.click(screen.getByText("Quarter 1"));
 
         expect(navigate).toHaveBeenLastCalledWith(`/projects/${project.id}/threats/measureImpacts/edit`, {
             state: {
@@ -195,7 +195,7 @@ describe("AddThreatDialog — Edit Measure Impact routing", () => {
         const { project, user } = setup(USER_ROLES.EDITOR, "measures");
 
         await user.click(screen.getByRole("tab", { name: /measures/i }));
-        await user.click(screen.getByText("2025-01-01"));
+        await user.click(screen.getByText("Quarter 1"));
 
         expect(navigate).toHaveBeenLastCalledWith(
             `/projects/${project.id}/measures/${threatMeasure.measure.id}/measureImpacts/edit`,
@@ -213,7 +213,7 @@ describe("AddThreatDialog — Edit Measure Impact routing", () => {
         const { project, threat, user } = setup(USER_ROLES.EDITOR, "risk");
 
         await user.click(screen.getByRole("tab", { name: /measures/i }));
-        await user.click(screen.getByText("2025-01-01"));
+        await user.click(screen.getByText("Quarter 1"));
 
         expect(navigate).toHaveBeenLastCalledWith(`/projects/${project.id}/risk/measureImpacts/edit`, {
             state: {

@@ -4,6 +4,7 @@
  */
 import { NextFunction, Request, Response } from "express";
 import * as MeasuresService from "#services/measures.service.js";
+import * as MeasureSetsService from "#services/measure-sets.service.js";
 import { NotFoundError } from "#errors/not-found.error.js";
 import { BadRequestError } from "#errors/bad-request.error.js";
 import { ProjectIdParam } from "#types/project.types.js";
@@ -42,8 +43,14 @@ export async function createMeasure(
 
     const data = request.body;
     try {
+        const measureSetId =
+            data.measureSetId === undefined
+                ? (await MeasureSetsService.getDefaultMeasureSet(projectId)).id
+                : (await MeasureSetsService.getMeasureSetOfProject(projectId, data.measureSetId)).id;
+
         const measure = await MeasuresService.createMeasure({
             ...data,
+            measureSetId,
             projectId,
         });
 
@@ -81,6 +88,10 @@ export async function updateMeasure(
 
     const data = request.body;
     try {
+        if (data.measureSetId !== undefined) {
+            await MeasureSetsService.getMeasureSetOfProject(projectId, data.measureSetId);
+        }
+
         const updatedMeasure: MeasureResponse = await MeasuresService.updateMeasure(projectId, measureId, data);
 
         response.json(updatedMeasure);

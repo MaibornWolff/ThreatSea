@@ -56,7 +56,7 @@ Font.register({
 });
 
 export interface ReportProps {
-    tillScheduledAt?: string | null;
+    untilMeasureSetName?: string | null;
     showCoverPage?: boolean;
     showTableOfContentsPage?: boolean;
     showMethodExplanation?: boolean;
@@ -77,7 +77,7 @@ export interface ReportProps {
 }
 
 export const Report: FC<ReportProps> = ({
-    tillScheduledAt,
+    untilMeasureSetName,
     showCoverPage = true,
     showTableOfContentsPage = true,
     showMethodExplanation = true,
@@ -159,7 +159,7 @@ export const Report: FC<ReportProps> = ({
                     <MatrixPage
                         indexCallback={addToIndex}
                         language={language}
-                        tillScheduledAt={tillScheduledAt}
+                        untilMeasureSetName={untilMeasureSetName}
                         date={date}
                         bruttoMatrix={bruttoMatrix}
                         nettoMatrix={nettoMatrix}

@@ -15,7 +15,7 @@ interface MarkdownDownloadState {
     measures: ProjectReport["measures"] | null | undefined;
     bruttoMatrix: RiskMatrix | null | undefined;
     nettoMatrix: RiskMatrix | null | undefined;
-    tillScheduledAt: string | null | undefined;
+    untilMeasureSetName: string | null | undefined;
     showCoverPage?: boolean;
     showTableOfContentsPage?: boolean;
     showMethodExplanation?: boolean;
@@ -42,7 +42,7 @@ export function downloadMarkdownReport({
     measures,
     bruttoMatrix,
     nettoMatrix,
-    tillScheduledAt,
+    untilMeasureSetName,
     showCoverPage,
     showTableOfContentsPage,
     showMethodExplanation,
@@ -63,7 +63,7 @@ export function downloadMarkdownReport({
         data: { ...data, milestones, threats: threats ?? [], measures: measures ?? [] },
         bruttoMatrix,
         nettoMatrix,
-        tillScheduledAt,
+        untilMeasureSetName,
         showCoverPage,
         showTableOfContentsPage,
         showMethodExplanation,

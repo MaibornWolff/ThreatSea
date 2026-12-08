@@ -73,6 +73,17 @@ describe("buildReportExcelTabs", () => {
         expect(row!["impactedThreatNames"]).toBe("SQL Injection, XSS");
     });
 
+    it("lists the name of the measure set of a measure instead of a date", () => {
+        const measure = createReportMeasure({ measureSetName: "Quarter 1" });
+        const tabs = buildReportExcelTabs(createProjectReport({ measures: [measure] }));
+        const measuresTab = tabByName(tabs, "Measures");
+
+        const [row] = measuresTab.items as Record<string, unknown>[];
+        expect(row!["measureSetName"]).toBe("Quarter 1");
+        expect(measuresTab.header).toContainEqual({ label: "Measure Set", property: "measureSetName" });
+        expect(measuresTab.header.map((column) => column.property)).not.toContain("scheduledAt");
+    });
+
     it("labels null damage and probability of a measure impact as 'no Impact'", () => {
         const tabs = buildReportExcelTabs(
             createProjectReport({

@@ -1,0 +1,526 @@
+/**
+ * Module that defines tests for measure sets.
+ */
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import request from "supertest";
+import { and, eq } from "drizzle-orm";
+import { db } from "#db/index.js";
+import { catalogs, measureSets, projects, usersCatalogs, usersProjects } from "#db/schema.js";
+import { app } from "#server.js";
+import { getDefaultMeasureSet, getMeasureSets } from "#services/measure-sets.service.js";
+import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
+import { LANGUAGES } from "#types/languages.type.js";
+import { USER_ROLES } from "#types/user-roles.types.js";
+
+const VALID_PROJECT = {
+    name: "Project 1",
+    description: "Des 1",
+    confidentialityLevel: CONFIDENTIALITY_LEVELS.INTERNAL,
+};
+
+let cookies: string[];
+let csrfToken: string;
+let userId: number;
+let catalogId: number;
+let projectId: number;
+
+const createProject = async (forCatalogId: number = catalogId): Promise<number> => {
+    const res = await request(app)
+        .post("/api/projects")
+        .send({ ...VALID_PROJECT, catalogId: forCatalogId })
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
+    expect(res.statusCode).toEqual(200);
+    return res.body.id;
+};
+
+const createCatalog = async (language: LANGUAGES): Promise<number> => {
+    const [catalog] = await db.insert(catalogs).values({ name: "Katalog", language }).returning();
+    await db.insert(usersCatalogs).values({ userId, catalogId: catalog!.id, role: USER_ROLES.OWNER });
+    return catalog!.id;
+};
+
+const measureSetsUrl = (forProjectId: number = projectId) => `/api/projects/${forProjectId}/system/measureSets`;
+
+const createMeasureSet = async (name: string, forProjectId: number = projectId) => {
+    const res = await request(app)
+        .post(measureSetsUrl(forProjectId))
+        .send({ name })
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
+    expect(res.statusCode).toEqual(200);
+    return res.body as { id: number; name: string; position: number; isDefault: boolean; projectId: number };
+};
+
+const createMeasure = async (name: string, measureSetId?: number, forProjectId: number = projectId) => {
+    const res = await request(app)
+        .post(`/api/projects/${forProjectId}/system/measures`)
+        .send({ name, description: "", catalogMeasureId: null, measureSetId })
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
+    expect(res.statusCode).toEqual(200);
+    return res.body as { id: number; measureSetId: number };
+};
+
+const listMeasureSets = async (forProjectId: number = projectId) => {
+    const res = await request(app)
+        .get(measureSetsUrl(forProjectId))
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
+    expect(res.statusCode).toEqual(200);
+    return res.body as { id: number; name: string; position: number; isDefault: boolean }[];
+};
+
+const reorder = (measureSetIds: unknown, forProjectId: number = projectId) =>
+    request(app)
+        .put(`${measureSetsUrl(forProjectId)}/order`)
+        .send({ measureSetIds })
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
+
+const setProjectRole = async (role: USER_ROLES): Promise<void> => {
+    await db
+        .update(usersProjects)
+        .set({ role })
+        .where(and(eq(usersProjects.userId, userId), eq(usersProjects.projectId, projectId)));
+};
+
+beforeAll(async () => {
+    const csrfRes = await request(app).get("/api/csrf-token");
+    expect(csrfRes.status).toBe(200);
+    csrfToken = csrfRes.body.token;
+
+    const setCookieHeader = csrfRes.headers["set-cookie"];
+    cookies = setCookieHeader !== undefined ? [setCookieHeader] : [];
+    cookies = [...cookies, "accessToken=fakeaccessToken"];
+
+    const authRes = await request(app).get("/api/auth/status").set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
+    userId = authRes.body.data.userId;
+});
+
+beforeEach(async () => {
+    catalogId = await createCatalog(LANGUAGES.EN);
+    projectId = await createProject();
+});
+
+describe("default measure set", () => {
+    it("should be created together with a new project", async () => {
+        const sets = await listMeasureSets();
+
+        expect(sets).toHaveLength(1);
+        expect(sets[0]).toMatchObject({ name: "Default", position: 0, isDefault: true });
+    });
+
+    it("should be named after the language of the catalog", async () => {
+        const germanProjectId = await createProject(await createCatalog(LANGUAGES.DE));
+
+        const sets = await listMeasureSets(germanProjectId);
+
+        expect(sets).toHaveLength(1);
+        expect(sets[0]).toMatchObject({ name: "Standard", isDefault: true });
+    });
+
+    it("should be the only default set of its project", async () => {
+        await createMeasureSet("Phase 1");
+        await createMeasureSet("Phase 2");
+
+        const sets = await listMeasureSets();
+
+        expect(sets.filter((measureSet) => measureSet.isDefault)).toHaveLength(1);
+    });
+
+    it("should not be creatable a second time for a project", async () => {
+        await expect(
+            db.insert(measureSets).values({ name: "Second default", position: 5, isDefault: true, projectId })
+        ).rejects.toThrow();
+    });
+});
+
+describe("list and create measure sets", () => {
+    it("should list the sets of a project only", async () => {
+        const otherProjectId = await createProject();
+        await createMeasureSet("Only in the other project", otherProjectId);
+
+        const sets = await listMeasureSets();
+
+        expect(sets.map((measureSet) => measureSet.name)).toEqual(["Default"]);
+    });
+
+    it("should append a new set at the end", async () => {
+        const first = await createMeasureSet("Phase 1");
+        const second = await createMeasureSet("Phase 2");
+
+        expect(first).toMatchObject({ name: "Phase 1", position: 1, isDefault: false, projectId });
+        expect(second).toMatchObject({ name: "Phase 2", position: 2, isDefault: false, projectId });
+        expect((await listMeasureSets()).map((measureSet) => measureSet.name)).toEqual([
+            "Default",
+            "Phase 1",
+            "Phase 2",
+        ]);
+    });
+
+    it("should trim the name", async () => {
+        const measureSet = await createMeasureSet("  Phase 1  ");
+
+        expect(measureSet.name).toBe("Phase 1");
+    });
+
+    it("should not create a set with a duplicate name", async () => {
+        await createMeasureSet("Phase 1");
+
+        const res = await request(app)
+            .post(measureSetsUrl())
+            .send({ name: "Phase 1" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(409);
+    });
+
+    it("should not create a set with the name of the default set", async () => {
+        const res = await request(app)
+            .post(measureSetsUrl())
+            .send({ name: "Default" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(409);
+    });
+
+    it("should allow the same name in different projects", async () => {
+        const otherProjectId = await createProject();
+
+        await createMeasureSet("Phase 1");
+        const other = await createMeasureSet("Phase 1", otherProjectId);
+
+        expect(other.projectId).toBe(otherProjectId);
+    });
+
+    it("should not create a set without a usable name", async () => {
+        for (const body of [{}, { name: "" }, { name: "   " }, { name: "x".repeat(256) }]) {
+            const res = await request(app)
+                .post(measureSetsUrl())
+                .send(body)
+                .set("X-CSRF-TOKEN", csrfToken)
+                .set("Cookie", cookies);
+
+            expect(res.statusCode).toEqual(400);
+            expect(res.body.validationErrors).toBeDefined();
+        }
+    });
+});
+
+describe("rename a measure set", () => {
+    it("should rename a set", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const res = await request(app)
+            .put(`${measureSetsUrl()}/${measureSet.id}`)
+            .send({ name: "Phase one" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body).toMatchObject({ id: measureSet.id, name: "Phase one", position: measureSet.position });
+    });
+
+    it("should rename the default set and keep it the default", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+
+        const res = await request(app)
+            .put(`${measureSetsUrl()}/${defaultMeasureSet.id}`)
+            .send({ name: "Backlog" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body).toMatchObject({ id: defaultMeasureSet.id, name: "Backlog", isDefault: true });
+    });
+
+    it("should allow keeping the current name", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const res = await request(app)
+            .put(`${measureSetsUrl()}/${measureSet.id}`)
+            .send({ name: "Phase 1" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(200);
+    });
+
+    it("should not rename a set to the name of another set", async () => {
+        await createMeasureSet("Phase 1");
+        const second = await createMeasureSet("Phase 2");
+
+        const res = await request(app)
+            .put(`${measureSetsUrl()}/${second.id}`)
+            .send({ name: "Phase 1" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(409);
+    });
+
+    it("should not rename a set with an empty name", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const res = await request(app)
+            .put(`${measureSetsUrl()}/${measureSet.id}`)
+            .send({ name: " " })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(400);
+    });
+
+    it("should not rename a nonexistent set", async () => {
+        const res = await request(app)
+            .put(`${measureSetsUrl()}/2147483647`)
+            .send({ name: "Phase 1" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(404);
+    });
+
+    it("should not rename a set through another project", async () => {
+        const otherProjectId = await createProject();
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const res = await request(app)
+            .put(`${measureSetsUrl(otherProjectId)}/${measureSet.id}`)
+            .send({ name: "Hijacked" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(400);
+        expect((await listMeasureSets()).map((set) => set.name)).toContain("Phase 1");
+    });
+});
+
+describe("reorder measure sets", () => {
+    it("should rewrite the positions to match the given order", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+        const first = await createMeasureSet("Phase 1");
+        const second = await createMeasureSet("Phase 2");
+
+        const res = await reorder([second.id, defaultMeasureSet.id, first.id]);
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.map((measureSet: { id: number }) => measureSet.id)).toEqual([
+            second.id,
+            defaultMeasureSet.id,
+            first.id,
+        ]);
+        expect(res.body.map((measureSet: { position: number }) => measureSet.position)).toEqual([0, 1, 2]);
+
+        const persisted = await listMeasureSets();
+        expect(persisted.map((measureSet) => measureSet.id)).toEqual([second.id, defaultMeasureSet.id, first.id]);
+    });
+
+    it("should let the default set move away from the first position", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+        const first = await createMeasureSet("Phase 1");
+
+        await reorder([first.id, defaultMeasureSet.id]);
+
+        expect((await getDefaultMeasureSet(projectId)).position).toBe(1);
+    });
+
+    it("should append a new set after the last one following a reorder", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+        const first = await createMeasureSet("Phase 1");
+        await reorder([first.id, defaultMeasureSet.id]);
+
+        const appended = await createMeasureSet("Phase 2");
+
+        expect(appended.position).toBe(2);
+    });
+
+    it("should reject ids that are not an exact permutation and change nothing", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+        const first = await createMeasureSet("Phase 1");
+        const otherProjectId = await createProject();
+        const foreign = await getDefaultMeasureSet(otherProjectId);
+
+        const invalidOrders = [
+            [first.id],
+            [first.id, defaultMeasureSet.id, foreign.id],
+            [first.id, foreign.id],
+            [first.id, first.id],
+            [],
+        ];
+        for (const invalidOrder of invalidOrders) {
+            const res = await reorder(invalidOrder);
+            expect(res.statusCode).toEqual(400);
+        }
+
+        const persisted = await listMeasureSets();
+        expect(persisted.map((measureSet) => measureSet.id)).toEqual([defaultMeasureSet.id, first.id]);
+    });
+
+    it("should reject a malformed body", async () => {
+        for (const measureSetIds of [undefined, "1,2", [1, "a"], [1.5]]) {
+            const res = await reorder(measureSetIds);
+            expect(res.statusCode).toEqual(400);
+            expect(res.body.validationErrors).toBeDefined();
+        }
+    });
+});
+
+describe("delete a measure set", () => {
+    it("should delete a set and move its measures to the default set", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+        const measureSet = await createMeasureSet("Phase 1");
+        const measure = await createMeasure("Firewall", measureSet.id);
+        expect(measure.measureSetId).toBe(measureSet.id);
+
+        const res = await request(app)
+            .delete(`${measureSetsUrl()}/${measureSet.id}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(204);
+        expect((await listMeasureSets()).map((set) => set.id)).toEqual([defaultMeasureSet.id]);
+
+        const measuresRes = await request(app)
+            .get(`/api/projects/${projectId}/system/measures`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(measuresRes.body).toHaveLength(1);
+        expect(measuresRes.body[0]).toMatchObject({ id: measure.id, measureSetId: defaultMeasureSet.id });
+    });
+
+    it("should close the gap in the positions", async () => {
+        const first = await createMeasureSet("Phase 1");
+        await createMeasureSet("Phase 2");
+        await createMeasureSet("Phase 3");
+
+        await request(app)
+            .delete(`${measureSetsUrl()}/${first.id}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        const sets = await listMeasureSets();
+        expect(sets.map((measureSet) => measureSet.name)).toEqual(["Default", "Phase 2", "Phase 3"]);
+        expect(sets.map((measureSet) => measureSet.position)).toEqual([0, 1, 2]);
+    });
+
+    it("should not delete the default set", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+
+        const res = await request(app)
+            .delete(`${measureSetsUrl()}/${defaultMeasureSet.id}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(400);
+        expect(await listMeasureSets()).toHaveLength(1);
+    });
+
+    it("should not delete the default set after it was renamed and moved", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+        const first = await createMeasureSet("Phase 1");
+        await reorder([first.id, defaultMeasureSet.id]);
+
+        const res = await request(app)
+            .delete(`${measureSetsUrl()}/${defaultMeasureSet.id}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(400);
+    });
+
+    it("should not delete a nonexistent set", async () => {
+        const res = await request(app)
+            .delete(`${measureSetsUrl()}/2147483647`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(404);
+    });
+
+    it("should not delete a set through another project", async () => {
+        const otherProjectId = await createProject();
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const res = await request(app)
+            .delete(`${measureSetsUrl(otherProjectId)}/${measureSet.id}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(400);
+        expect(await listMeasureSets()).toHaveLength(2);
+    });
+});
+
+describe("roles", () => {
+    it("should let a viewer read the sets but not change them", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+        await setProjectRole(USER_ROLES.VIEWER);
+
+        const readRes = await request(app).get(measureSetsUrl()).set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
+        expect(readRes.statusCode).toEqual(200);
+
+        const createRes = await request(app)
+            .post(measureSetsUrl())
+            .send({ name: "Phase 2" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(createRes.statusCode).toEqual(403);
+
+        const renameRes = await request(app)
+            .put(`${measureSetsUrl()}/${measureSet.id}`)
+            .send({ name: "Renamed" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(renameRes.statusCode).toEqual(403);
+
+        const reorderRes = await reorder([measureSet.id]);
+        expect(reorderRes.statusCode).toEqual(403);
+
+        const deleteRes = await request(app)
+            .delete(`${measureSetsUrl()}/${measureSet.id}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(deleteRes.statusCode).toEqual(403);
+    });
+
+    it("should let an editor change the sets", async () => {
+        await setProjectRole(USER_ROLES.EDITOR);
+
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const deleteRes = await request(app)
+            .delete(`${measureSetsUrl()}/${measureSet.id}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(deleteRes.statusCode).toEqual(204);
+    });
+
+    it("should not expose the sets of a project the user is not a member of", async () => {
+        await db.delete(usersProjects).where(eq(usersProjects.projectId, projectId));
+
+        const res = await request(app).get(measureSetsUrl()).set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
+
+        expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    });
+});
+
+describe("deleting a project", () => {
+    it("should delete the sets and measures of the project", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+        await createMeasure("Firewall", measureSet.id);
+        await createMeasure("Logging");
+
+        const res = await request(app)
+            .delete(`/api/projects/${projectId}`)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(204);
+        expect(await db.select().from(projects).where(eq(projects.id, projectId))).toHaveLength(0);
+        expect(await getMeasureSets(projectId)).toHaveLength(0);
+    });
+});

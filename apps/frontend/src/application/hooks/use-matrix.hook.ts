@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import type { ExtendedThreat } from "#api/types/threat.types.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import { calcThreatNetRisk } from "#utils/calcRisk.ts";
-import { createRiskMatrixDesign, addThreatsToRiskMatrix, dayNumberFromDateString } from "#utils/riskMatrix.ts";
+import { createRiskMatrixDesign, addThreatsToRiskMatrix } from "#utils/riskMatrix.ts";
 import { useCatalogMeasures } from "./use-catalog-measures.hook.ts";
 import { useThreats } from "./use-threats.hook.ts";
 import { useMeasureImpacts } from "./use-measureImpacts.hook.ts";
 import { useMeasures } from "./use-measures.hook.ts";
+import { useMeasureSets } from "./use-measure-sets.hook.ts";
 import { useAppDispatch, useAppSelector } from "./use-app-redux.hook.ts";
 import { projectsSelectors } from "#application/selectors/projects.selectors.ts";
 import { ProjectsActions } from "#application/actions/projects.actions.ts";
@@ -21,7 +22,9 @@ export interface ThreatMeasure {
     catalogMeasureId: number | null;
     name: string;
     description: string;
-    scheduledAt: string;
+    measureSetId: number;
+    measureSetName: string;
+    measureSetPosition: number;
     measureImpact: MeasureImpact | undefined;
 }
 
@@ -47,16 +50,24 @@ export type MatrixGrid = MatrixCell[][];
 interface TimelineMark {
     value: number;
     tooltipText: string;
-    date: string | null;
-    label: string;
+    /** The measure set the mark stands for, or `null` for the Start mark. */
+    measureSetId: number | null;
 }
 
 export interface TimelineData {
     marks: TimelineMark[];
-    startDate: string;
-    endDate: string;
     minValue: number;
     maxValue: number;
+    /** The mark the slider rests on: `-1` is Start, `k` is the measure set at index `k`. */
+    sliderIndex: number;
+}
+
+/** One checkbox of the measure set toggles, shown below the mark of its set on the timeline slider. */
+export interface MeasureSetToggle {
+    id: number;
+    name: string;
+    measureCount: number;
+    enabled: boolean;
 }
 
 export interface SelectedMatrixCell {
@@ -76,6 +87,8 @@ const searchableThreatFields: (keyof Pick<ThreatWithMetrics, "name" | "descripti
     "componentName",
 ];
 
+const START_INDEX = -1;
+
 export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
     const { t } = useTranslation("common");
     const dispatch = useAppDispatch();
@@ -89,12 +102,21 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
     const { loadCatalogMeasures } = useCatalogMeasures({ catalogId });
     const { items: measureImpacts, loadMeasureImpacts, deleteMeasureImpact } = useMeasureImpacts({ projectId });
     const { items: measures, loadMeasures, deleteMeasure } = useMeasures({ projectId });
+    const { items: measureSets, loadMeasureSets } = useMeasureSets({ projectId });
 
     const [selectedCell, setSelectedCell] = useState<SelectedMatrixCell | null>(null);
-    const [timelineDate, setTimelineDate] = useState<string | null>(null);
+    const [requestedSliderIndex, setRequestedSliderIndex] = useState<number>(START_INDEX);
+    const [requestedMeasureSetIds, setRequestedMeasureSetIds] = useState<ReadonlySet<number>>(new Set());
     const [threatSearchValue, setThreatSearchValue] = useState<string>("");
     const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
     const [sortBy, setSortBy] = useState<"name" | "newProbability" | "newRisk" | "componentName">("name");
+
+    // Measure sets can be deleted elsewhere, so the stored selection is clamped to the sets that still exist.
+    const sliderIndex = Math.max(START_INDEX, Math.min(requestedSliderIndex, measureSets.length - 1));
+    const enabledMeasureSetIds = useMemo(() => {
+        const existingIds = new Set(measureSets.map((measureSet) => measureSet.id));
+        return new Set([...requestedMeasureSetIds].filter((id) => existingIds.has(id)));
+    }, [measureSets, requestedMeasureSetIds]);
 
     const threats: ThreatWithMetrics[] = useMemo(
         () =>
@@ -118,17 +140,15 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
                                 });
                             })
                             .map((measure) => {
-                                const active =
-                                    !!timelineDate &&
-                                    dayNumberFromDateString(timelineDate) >=
-                                        dayNumberFromDateString(measure.scheduledAt);
                                 return {
                                     measureId: measure.id,
-                                    active: active,
+                                    active: enabledMeasureSetIds.has(measure.measureSetId),
                                     catalogMeasureId: measure.catalogMeasureId,
                                     name: measure.name,
                                     description: measure.description,
-                                    scheduledAt: measure.scheduledAt,
+                                    measureSetId: measure.measureSetId,
+                                    measureSetName: measure.measureSetName,
+                                    measureSetPosition: measure.measureSetPosition,
                                     measureImpact: measureImpacts.find((measureImpact) => {
                                         return (
                                             measureImpact.measureId == measure.id && measureImpact.threatId == threat.id
@@ -149,12 +169,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
                         netRisk: newRisk,
                     } = calcThreatNetRisk(threat, activeMeasureImpacts);
                     const risk = probability * damage;
-                    const activeMeasures = measures.reduce((sum, measure) => {
-                        if (measure.scheduledAt) {
-                            sum++;
-                        }
-                        return sum;
-                    }, 0);
+                    const activeMeasures = measures.filter((measure) => measure.active).length;
                     const measuresDone =
                         activeMeasures === measures.length || (newDamage === 1 && newProbability === 1);
                     return {
@@ -167,7 +182,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
                         measuresDone,
                     };
                 }),
-        [threatsRaw, measures, timelineDate, measureImpacts]
+        [threatsRaw, measures, enabledMeasureSetIds, measureImpacts]
     );
 
     const matrixDesign: MatrixGrid = useMemo(() => {
@@ -216,49 +231,42 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
     }, [matrix, selectedCell]);
 
     const timeline: TimelineData = useMemo(() => {
-        if (measures.length === 0) {
+        if (measureSets.length === 0) {
             return {
                 marks: [],
-                startDate: "",
-                endDate: "",
-                minValue: -1,
+                minValue: START_INDEX,
                 maxValue: 0,
+                sliderIndex,
             };
         }
 
-        const startDate = measures[0]?.scheduledAt ?? "";
-        const endDate = measures[measures.length - 1]?.scheduledAt ?? "";
-        const maxDate = dayNumberFromDateString(endDate);
-        const minDate = dayNumberFromDateString(startDate);
-        const minValue = -1;
-        const maxValue = maxDate - minDate;
-        const marks: TimelineMark[] = measures.map((measure) => {
-            const value = dayNumberFromDateString(measure.scheduledAt) - minDate;
-            const tooltipText = measure.scheduledAt;
-            return {
-                value: value,
-                tooltipText: tooltipText,
-                date: measure.scheduledAt,
-                label: tooltipText,
-            };
-        });
+        const startLabel = t("timelineStart", { ns: "riskPage" });
+        const marks: TimelineMark[] = measureSets.map((measureSet, index) => ({
+            value: index,
+            tooltipText: measureSet.name,
+            measureSetId: measureSet.id,
+        }));
 
         return {
-            marks: [
-                {
-                    value: -1,
-                    tooltipText: "Start",
-                    date: null,
-                    label: "Start",
-                },
-                ...marks,
-            ],
-            startDate,
-            endDate,
-            minValue,
-            maxValue,
+            marks: [{ value: START_INDEX, tooltipText: startLabel, measureSetId: null }, ...marks],
+            minValue: START_INDEX,
+            maxValue: measureSets.length - 1,
+            sliderIndex,
         };
-    }, [measures]);
+    }, [measureSets, sliderIndex, t]);
+
+    const measureSetToggles: MeasureSetToggle[] = useMemo(() => {
+        const measureCounts = new Map<number, number>();
+        for (const measure of measures) {
+            measureCounts.set(measure.measureSetId, (measureCounts.get(measure.measureSetId) ?? 0) + 1);
+        }
+        return measureSets.map((measureSet) => ({
+            id: measureSet.id,
+            name: measureSet.name,
+            measureCount: measureCounts.get(measureSet.id) ?? 0,
+            enabled: enabledMeasureSetIds.has(measureSet.id),
+        }));
+    }, [measureSets, measures, enabledMeasureSetIds]);
 
     const sortedThreats: ThreatWithMetrics[] = useMemo(
         () =>
@@ -292,6 +300,32 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
         loadMeasures();
     }, [projectId, loadMeasures]);
 
+    useEffect(() => {
+        loadMeasureSets();
+    }, [projectId, loadMeasureSets]);
+
+    /**
+     * Moves the timeline slider. The measure sets up to and including the
+     * given index become the enabled ones, replacing any earlier selection.
+     * Start (`-1`) enables none.
+     */
+    const setTimelineIndex = (index: number) => {
+        const clampedIndex = Math.max(START_INDEX, Math.min(index, measureSets.length - 1));
+        setRequestedSliderIndex(clampedIndex);
+        setRequestedMeasureSetIds(new Set(measureSets.slice(0, clampedIndex + 1).map((measureSet) => measureSet.id)));
+    };
+
+    /** Enables or disables a single measure set without moving the slider. */
+    const toggleMeasureSet = (measureSetId: number) => {
+        const next = new Set(enabledMeasureSetIds);
+        if (next.has(measureSetId)) {
+            next.delete(measureSetId);
+        } else {
+            next.add(measureSetId);
+        }
+        setRequestedMeasureSetIds(next);
+    };
+
     const setLineOfTolerance = (lineOfToleranceGreen: number, lineOfToleranceRed: number) => {
         dispatch(ProjectsActions.setLineOfToleranceDraft({ projectId, lineOfToleranceGreen, lineOfToleranceRed }));
     };
@@ -302,7 +336,8 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
 
     return {
         setSelectedCell,
-        setTimelineDate,
+        setTimelineIndex,
+        toggleMeasureSet,
         setSortDirection,
         setSortBy,
         setThreatSearchValue,
@@ -320,9 +355,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
         matrix: matrixSelected,
         selectedCell,
         threats: sortedThreats,
-        timeline: {
-            ...timeline,
-            currentDate: timelineDate,
-        },
+        timeline,
+        measureSetToggles,
     };
 };

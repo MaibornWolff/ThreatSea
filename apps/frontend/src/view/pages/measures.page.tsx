@@ -1,4 +1,5 @@
 import FilterAltOff from "@mui/icons-material/FilterAltOff";
+import FormatListNumbered from "@mui/icons-material/FormatListNumbered";
 import Visibility from "@mui/icons-material/Visibility";
 import { Box, Button, Checkbox, FormControlLabel, LinearProgress, Menu, MenuItem, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -26,6 +27,7 @@ import { withProject } from "#view/components/with-project.hoc.tsx";
 import { applyColumnFilters } from "#utils/column-filters.ts";
 import { getWrappingRowHeight, wrappingGridRowStyles } from "#utils/wrapping-grid-rows.ts";
 import MeasureDetailsDialogPage from "./measure-details-dialog.page";
+import MeasureSetsDialogPage from "./measure-sets-dialog.page";
 import { MeasureImpactByThreatDialogPage } from "./measure-impact-by-threat-dialog.page";
 import ThreatDialogPage from "./threat-dialog.page";
 import { createMeasuresColumns } from "./create-measures-columns";
@@ -41,7 +43,7 @@ const DEFAULT_COLUMN_VISIBILITY: GridColumnVisibilityModel = {
     name: true,
     // Descriptions are long free text; the column is opt-in via Customize view.
     description: false,
-    scheduledAt: true,
+    measureSet: true,
     actions: true,
 };
 
@@ -49,9 +51,8 @@ interface MeasuresPageBodyProps {
     project: ExtendedProject;
 }
 
-type MeasureDialogState = Omit<Partial<Measure>, "id" | "scheduledAt"> & {
+type MeasureDialogState = Omit<Partial<Measure>, "id"> & {
     id?: number | undefined;
-    scheduledAt?: string | undefined;
     active?: boolean;
 };
 
@@ -93,7 +94,7 @@ const MeasuresPageBody = ({ project }: MeasuresPageBodyProps) => {
     const columnLabels: Record<string, string> = {
         name: t("name"),
         description: t("description"),
-        scheduledAt: t("scheduledAt"),
+        measureSet: t("measureSet"),
         actions: t("actions"),
     };
 
@@ -112,9 +113,9 @@ const MeasuresPageBody = ({ project }: MeasuresPageBodyProps) => {
     const filteredMeasures = useMemo(
         () =>
             applyColumnFilters(measures, columnFilters, {
-                scheduledAt: (measure) => measure.scheduledAt || t("notScheduledYet"),
+                measureSet: (measure) => measure.measureSetName,
             }),
-        [measures, columnFilters, t]
+        [measures, columnFilters]
     );
 
     const onClickAddMeasure = () => {
@@ -142,7 +143,6 @@ const MeasuresPageBody = ({ project }: MeasuresPageBodyProps) => {
                 catalogMeasureId: null,
                 id: undefined,
                 name: t("duplicateName", { name: measure.name }),
-                scheduledAt: undefined,
             };
             navigate(`/projects/${projectIdParam}/measures/edit`, {
                 state: { measure: measureState, project },
@@ -292,6 +292,17 @@ const MeasuresPageBody = ({ project }: MeasuresPageBodyProps) => {
                                     </MenuItem>
                                 ))}
                             </Menu>
+                            {checkUserRole(userRole, USER_ROLES.EDITOR) && (
+                                <Button
+                                    variant="outlined"
+                                    startIcon={<FormatListNumbered />}
+                                    onClick={() => navigate(`/projects/${projectIdParam}/measures/sets`)}
+                                    data-testid="measures-page_manage-measure-sets-button"
+                                    sx={{ textTransform: "none", ml: 1 }}
+                                >
+                                    {t("manageMeasureSets")}
+                                </Button>
+                            )}
                         </Box>
                         <Box sx={{ display: "flex", alignItems: "center" }}>
                             {hasActiveFilter && (
@@ -369,6 +380,7 @@ const MeasuresPageBody = ({ project }: MeasuresPageBodyProps) => {
                 </Box>
                 <Routes>
                     <Route path="edit" element={<MeasureDetailsDialogPage />} />
+                    <Route path="sets" element={<MeasureSetsDialogPage />} />
                     <Route path=":measureId/measureImpacts/edit" element={<MeasureImpactByThreatDialogPage />} />
                     <Route path="threats/edit" element={<ThreatDialogPage />} />
                 </Routes>

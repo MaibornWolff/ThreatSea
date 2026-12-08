@@ -10,6 +10,7 @@ import {
     folders,
     threats,
     measureImpacts,
+    measureSets,
     measures,
     systems,
     users,
@@ -28,6 +29,7 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
     assets: many(assets),
     componentTypes: many(componentTypes),
     measures: many(measures),
+    measureSets: many(measureSets),
     catalog: one(catalogs, {
         fields: [projects.catalogId],
         references: [catalogs.id],
@@ -113,6 +115,18 @@ export const measuresRelations = relations(measures, ({ one, many }) => ({
         fields: [measures.projectId],
         references: [projects.id],
     }),
+    measureSet: one(measureSets, {
+        fields: [measures.measureSetId],
+        references: [measureSets.id],
+    }),
+}));
+
+export const measureSetsRelations = relations(measureSets, ({ one, many }) => ({
+    project: one(projects, {
+        fields: [measureSets.projectId],
+        references: [projects.id],
+    }),
+    measures: many(measures),
 }));
 
 export const systemsRelations = relations(systems, ({ one }) => ({

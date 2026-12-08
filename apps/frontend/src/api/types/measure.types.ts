@@ -1,7 +1,8 @@
 export interface CreateMeasureRequest {
     name: string;
     description: string;
-    scheduledAt: string;
+    /** The measure set the measure belongs to. The backend uses the default set when omitted. */
+    measureSetId?: number;
     projectId: number;
     catalogMeasureId?: number;
 }
@@ -15,7 +16,7 @@ export interface Measure {
     id: number;
     name: string;
     description: string;
-    scheduledAt: string;
+    measureSetId: number;
     projectId: number;
     catalogMeasureId: number | null;
     createdAt: Date;

@@ -6,6 +6,7 @@ import { type GridColDef, type GridRenderCellParams } from "@mui/x-data-grid";
 import type { TFunction } from "i18next";
 import type { Measure } from "#api/types/measure.types.ts";
 import { checkUserRole, USER_ROLES } from "#api/types/user-roles.types.ts";
+import type { MeasureWithSet } from "#application/selectors/measures.selectors.ts";
 import { IconButton } from "#view/components/icon-button.component.tsx";
 import { ColumnFilterHeader } from "#view/components/column-filter-header.component.tsx";
 import { OverflowText } from "#view/components/overflow-text.component.tsx";
@@ -74,25 +75,27 @@ export const createMeasuresColumns = ({
         ),
     },
     {
-        field: "scheduledAt",
-        headerName: t("scheduledAt"),
+        field: "measureSet",
+        headerName: t("measureSet"),
         flex: 1,
         minWidth: 200,
         align: "center",
         headerAlign: "center",
         renderHeader: () => (
             <ColumnFilterHeader
-                field="scheduledAt"
-                label={t("scheduledAt")}
+                field="measureSet"
+                label={t("measureSet")}
                 columnFilters={columnFilters}
                 onFilterChange={handleFilterChange}
                 expandedFilters={expandedFilters}
                 onToggleExpanded={toggleFilterExpanded}
             />
         ),
-        valueGetter: (value: string | null | undefined) => value || t("notScheduledYet"),
-        renderCell: ({ value }: GridRenderCellParams<Measure>) => (
-            <span data-testid="measures-page_measures-list-entry_scheduled-at">{value}</span>
+        // The cell value is the position of the set so the column sorts in set order rather
+        // than alphabetically. The cell itself renders the set name.
+        valueGetter: (_value: unknown, row: MeasureWithSet) => row.measureSetPosition,
+        renderCell: ({ row }: GridRenderCellParams<MeasureWithSet>) => (
+            <span data-testid="measures-page_measures-list-entry_measure-set">{row.measureSetName}</span>
         ),
     },
     ...(checkUserRole(userRole, USER_ROLES.EDITOR)
@@ -133,7 +136,6 @@ export const createMeasuresColumns = ({
                               {isCatalogMeasure ? (
                                   <IconButton
                                       title={t("reset")}
-                                      disabled={!measure.scheduledAt}
                                       data-testid="measures-page_measures-list-entry_reset-button"
                                       onClick={(e) => {
                                           e.stopPropagation();

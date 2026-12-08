@@ -53,8 +53,10 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
         nettoMatrix,
         milestones,
         isChanged,
-        fromScheduledAt,
-        tillScheduledAt,
+        measureSets,
+        fromMeasureSetId,
+        untilMeasureSetId,
+        untilMeasureSetName,
         sortDirection,
         sortBy,
         showCoverPage,
@@ -73,8 +75,8 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
         threats,
         setRiskMatrixMeasures,
         setIsChanged,
-        setFromScheduledAt,
-        setTillScheduledAt,
+        setFromMeasureSetId,
+        setUntilMeasureSetId,
         setSortDirection,
         setSortBy,
         setShowCoverPage,
@@ -154,15 +156,13 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
         },
     ];
 
-    const onChangeFromScheduledAt = (event: ChangeEvent<HTMLInputElement>) => {
-        const value = event.currentTarget.value;
-        setFromScheduledAt(value);
+    const onChangeFromMeasureSetId = (measureSetId: number | null) => {
+        setFromMeasureSetId(measureSetId);
         setIsChanged(true);
     };
 
-    const onChangeTillScheduledAt = (event: ChangeEvent<HTMLInputElement>) => {
-        const value = event.currentTarget.value;
-        setTillScheduledAt(value);
+    const onChangeUntilMeasureSetId = (measureSetId: number | null) => {
+        setUntilMeasureSetId(measureSetId);
         setIsChanged(true);
     };
 
@@ -172,7 +172,7 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
         }
         setIsChanged(false);
         generate({
-            tillScheduledAt,
+            untilMeasureSetName,
             showCoverPage,
             showTableOfContentsPage,
             showMethodExplanation,
@@ -208,7 +208,7 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
     };
 
     const onChangeActiveMilestone = (milestone: ReportMilestone, value: boolean) => {
-        const id = milestone.scheduledAt;
+        const id = milestone.measureSetId;
         if (value && !riskMatrixMeasures.includes(id)) {
             setRiskMatrixMeasures([...riskMatrixMeasures, id]);
             setIsChanged(true);
@@ -231,7 +231,7 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
             measures,
             bruttoMatrix,
             nettoMatrix,
-            tillScheduledAt,
+            untilMeasureSetName,
             showCoverPage,
             showTableOfContentsPage,
             showMethodExplanation,
@@ -253,7 +253,7 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
         measures,
         bruttoMatrix,
         nettoMatrix,
-        tillScheduledAt,
+        untilMeasureSetName,
         showCoverPage,
         showTableOfContentsPage,
         showMethodExplanation,
@@ -322,10 +322,11 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
                             <RiskMatrixSettingsColumn
                                 milestones={milestones}
                                 onChangeMilestone={onChangeActiveMilestone}
-                                fromScheduledAt={fromScheduledAt}
-                                tillScheduledAt={tillScheduledAt}
-                                onChangeFromScheduledAt={onChangeFromScheduledAt}
-                                onChangeTillScheduledAt={onChangeTillScheduledAt}
+                                measureSets={measureSets}
+                                fromMeasureSetId={fromMeasureSetId}
+                                untilMeasureSetId={untilMeasureSetId}
+                                onChangeFromMeasureSetId={onChangeFromMeasureSetId}
+                                onChangeUntilMeasureSetId={onChangeUntilMeasureSetId}
                             />
 
                             <OutputSettingsColumn
