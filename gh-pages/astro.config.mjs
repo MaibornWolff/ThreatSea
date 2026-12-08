@@ -3,10 +3,14 @@ import starlight from "@astrojs/starlight";
 import { defineConfig, passthroughImageService } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
 
+// Set by the publish workflow from actions/configure-pages, so the build follows the Pages URL.
+// Locally the docs are served from the root.
+const site = process.env.DOCS_SITE || undefined;
+const base = process.env.DOCS_BASE || "/";
+
 export default defineConfig({
-    // Published as a GitHub Pages project site at https://maibornwolff.github.io/ThreatSea/
-    site: "https://maibornwolff.github.io",
-    base: "/ThreatSea",
+    site,
+    base,
     trailingSlash: "always",
     // Copy images as-is instead of optimizing them, avoids the native `sharp` dependency
     image: { service: passthroughImageService() },
@@ -16,8 +20,10 @@ export default defineConfig({
             title: "ThreatSea",
             customCss: ["./src/styles/custom.css"],
             social: [{ icon: "github", label: "GitHub", href: "https://github.com/MaibornWolff/ThreatSea" }],
-            // Fail the build on broken internal links; the OIDC guide intentionally links to local dev services
-            plugins: [starlightLinksValidator({ errorOnLocalLinks: false })],
+            // Fail the build on broken internal links; the OIDC guide intentionally links to local dev services.
+            // Links between pages are relative because the base path is only known at build time,
+            // and the validator skips relative links.
+            plugins: [starlightLinksValidator({ errorOnLocalLinks: false, errorOnRelativeLinks: false })],
             sidebar: [
                 { label: "Home", link: "/" },
                 { label: "User Manual", slug: "user-manual" },
