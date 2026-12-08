@@ -1,6 +1,8 @@
 import { Box, FormGroup, Switch, Typography } from "@mui/material";
 import type { ChangeEvent, MouseEvent } from "react";
 import type { Asset } from "#api/types/asset.types.ts";
+import { formatReference } from "#utils/reference.ts";
+import { EditorSidebarReference } from "#view/components/editor-components/editor-sidebar-reference.component.tsx";
 
 export interface EditorSidebarAssetListProps {
     items: Asset[];
@@ -47,22 +49,24 @@ export const EditorSidebarAssetList = ({
                         },
                     }}
                 />
-                <Typography
-                    component="span"
-                    onClick={() => onAssetNameClick(asset)}
-                    onMouseEnter={(e) => onAssetHover(e, asset)}
-                    onMouseLeave={onAssetLeave}
-                    data-testid="asset-search-results"
-                    sx={{
-                        fontSize: "0.75rem",
-                        fontWeight: "bold",
-                        marginLeft: 1,
-                        cursor: "pointer",
-                        "&:hover": { textDecoration: "underline" },
-                    }}
-                >
-                    {asset.name}
-                </Typography>
+                <Box sx={{ display: "flex", alignItems: "baseline", marginLeft: 1 }}>
+                    <EditorSidebarReference reference={formatReference("asset", asset.number)} />
+                    <Typography
+                        component="span"
+                        onClick={() => onAssetNameClick(asset)}
+                        onMouseEnter={(e) => onAssetHover(e, asset)}
+                        onMouseLeave={onAssetLeave}
+                        data-testid="asset-search-results"
+                        sx={{
+                            fontSize: "0.75rem",
+                            fontWeight: "bold",
+                            cursor: "pointer",
+                            "&:hover": { textDecoration: "underline" },
+                        }}
+                    >
+                        {asset.name}
+                    </Typography>
+                </Box>
             </Box>
         ))}
     </FormGroup>

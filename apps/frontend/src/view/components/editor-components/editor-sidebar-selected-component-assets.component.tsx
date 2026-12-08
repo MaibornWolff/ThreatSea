@@ -17,6 +17,8 @@ import type { ChangeEvent } from "react";
 import type { SortDirection } from "#application/actions/list.actions.ts";
 import type { Asset } from "#api/types/asset.types.ts";
 import type { SystemPointOfAttack } from "#api/types/system.types.ts";
+import { formatReference } from "#utils/reference.ts";
+import { EditorSidebarReference } from "#view/components/editor-components/editor-sidebar-reference.component.tsx";
 
 export interface EditorSidebarSelectedComponentAssetsProps {
     items: Asset[];
@@ -164,23 +166,26 @@ export const EditorSidebarSelectedComponentAssets = ({
                                 marginBottom: 1,
                             }}
                         >
-                            <Typography
-                                onClick={() => handleAssetNameClick(asset)}
-                                onMouseEnter={(event) => handleAssetHover(event, asset)}
-                                onMouseLeave={handleAssetLeave}
-                                sx={{
-                                    minWidth: "130px",
-                                    maxWidth: "130px",
-                                    color: theme.vars.palette.text.primary,
-                                    fontSize: "0.75rem",
-                                    fontWeight: "bold",
-                                    cursor: "pointer",
-                                    "&:hover": { textDecoration: "underline" },
-                                }}
-                                data-testid="selected-component-asset-search-results"
-                            >
-                                {asset.name}
-                            </Typography>
+                            <Box sx={{ display: "flex", alignItems: "baseline", minWidth: "160px", maxWidth: "160px" }}>
+                                <EditorSidebarReference reference={formatReference("asset", asset.number)} />
+                                <Typography
+                                    onClick={() => handleAssetNameClick(asset)}
+                                    onMouseEnter={(event) => handleAssetHover(event, asset)}
+                                    onMouseLeave={handleAssetLeave}
+                                    sx={{
+                                        minWidth: 0,
+                                        overflowWrap: "anywhere",
+                                        color: theme.vars.palette.text.primary,
+                                        fontSize: "0.75rem",
+                                        fontWeight: "bold",
+                                        cursor: "pointer",
+                                        "&:hover": { textDecoration: "underline" },
+                                    }}
+                                    data-testid="selected-component-asset-search-results"
+                                >
+                                    {asset.name}
+                                </Typography>
+                            </Box>
                             <Box
                                 sx={{
                                     display: "flex",
