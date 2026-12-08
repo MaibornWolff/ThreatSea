@@ -48,6 +48,7 @@ describe("createAssetsColumns — column sizing (resize defaults)", () => {
     it("renders all expected columns in the documented order", () => {
         const { columns } = buildColumns();
         expect(columns.map((c) => c.field)).toEqual([
+            "reference",
             "name",
             "description",
             "confidentiality",
@@ -155,6 +156,19 @@ describe("createAssetsColumns — filter header behavior", () => {
         renderColumnHeader(columns.find((c) => c.field === "name"));
 
         expect(screen.getByPlaceholderText("filterPlaceholder")).toHaveValue("user-id");
+    });
+});
+
+describe("createAssetsColumns — reference column", () => {
+    it("renders the asset's reference and sorts by its number", () => {
+        const { columns } = buildColumns();
+        const reference = columns.find((column) => column.field === "reference")!;
+        const asset = createAsset({ number: 7 });
+
+        renderWithProviders(<>{reference.renderCell!({ row: asset } as never)}</>);
+
+        expect(screen.getByTestId("assets-page_assets-list-entry_reference")).toHaveTextContent("A-7");
+        expect(reference.valueGetter!(undefined as never, asset, reference, undefined as never)).toBe(7);
     });
 });
 

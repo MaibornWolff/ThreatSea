@@ -53,7 +53,7 @@ const renderColumnHeader = (column: GridColDef | undefined) => {
 describe("createMeasuresColumns — column sizing (resize defaults)", () => {
     it("renders all expected columns in the documented order", () => {
         const { columns } = buildColumns();
-        expect(columns.map((c) => c.field)).toEqual(["name", "description", "scheduledAt", "actions"]);
+        expect(columns.map((c) => c.field)).toEqual(["reference", "name", "description", "scheduledAt", "actions"]);
     });
 
     it("data columns flex equally with sensible minWidths", () => {
@@ -127,6 +127,19 @@ describe("createMeasuresColumns — filter header behavior", () => {
 
         expect(handlers.handleFilterChange).toHaveBeenNthCalledWith(1, "name", "t");
         expect(handlers.handleFilterChange).toHaveBeenNthCalledWith(2, "name", "e");
+    });
+});
+
+describe("createMeasuresColumns — reference column", () => {
+    it("renders the measure's reference and sorts by its number", () => {
+        const { columns } = buildColumns();
+        const reference = columns.find((column) => column.field === "reference")!;
+        const measure = createMeasure({ number: 4 });
+
+        renderWithProviders(<>{reference.renderCell!({ row: measure } as never)}</>);
+
+        expect(screen.getByTestId("measures-page_measures-list-entry_reference")).toHaveTextContent("M-4");
+        expect(reference.valueGetter!(undefined as never, measure, reference, undefined as never)).toBe(4);
     });
 });
 

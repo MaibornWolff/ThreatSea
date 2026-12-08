@@ -5,6 +5,7 @@ import { ALL_ROWS_PAGE_SIZE } from "#application/hooks/use-page-size-options.hoo
 import { PROTECTION_GOALS } from "#api/types/protection-goals.types.ts";
 import { THREAT_STATUSES } from "#api/types/threat-statuses.types.ts";
 import { parseSelectionFilter } from "#utils/column-filters.ts";
+import { matchesReferenceSearch, matchesThreatReferenceSearch } from "#utils/reference.ts";
 import {
     ATTACKER_OPTIONS,
     formatComponentName,
@@ -40,6 +41,8 @@ const threatMatchesFilter = (
     t: TFunction
 ) => {
     switch (field) {
+        case "reference":
+            return matchesThreatReferenceSearch(threat, value);
         case "name":
             return threat.name.toLowerCase().includes(search);
         case "description":
@@ -74,6 +77,8 @@ const genericThreatMatchesFilter = (
     t: TFunction
 ): boolean | undefined => {
     switch (field) {
+        case "reference":
+            return matchesReferenceSearch("genericThreat", genericThreat.number, value);
         case "name":
             return genericThreat.name.toLowerCase().includes(search);
         case "componentName":
@@ -88,6 +93,7 @@ const genericThreatMatchesFilter = (
 };
 
 export type ThreatsSortField =
+    | "reference"
     | "name"
     | "description"
     | "assets"
@@ -109,8 +115,15 @@ export interface ThreatsPagination {
     pageSize: number;
 }
 
-// Columns a generic threat has a value for itself; its threats inherit all of them except the name.
-const genericThreatSortFields: readonly ThreatsSortField[] = ["name", "componentName", "pointOfAttack", "attacker"];
+// Columns a generic threat has a value for itself; its threats inherit all of them except the name and the reference,
+// whose threat number orders the threats within their generic threat.
+const genericThreatSortFields: readonly ThreatsSortField[] = [
+    "reference",
+    "name",
+    "componentName",
+    "pointOfAttack",
+    "attacker",
+];
 
 /** Whether a sort column only has values on threat rows, so the generic threat rows don't show them. */
 export const isThreatOnlySortField = (field: string): boolean =>
@@ -133,8 +146,10 @@ const genericThreatSortValue = (
     genericThreat: GenericThreatWithExtendedThreats,
     field: ThreatsSortField,
     t: TFunction
-): string => {
+): string | number => {
     switch (field) {
+        case "reference":
+            return genericThreat.number;
         case "componentName":
             return formatComponentName(genericThreat, t);
         case "pointOfAttack":
@@ -148,6 +163,8 @@ const genericThreatSortValue = (
 
 const threatSortValue = (threat: ExtendedThreatWithMetrics, field: ThreatsSortField, t: TFunction): string | number => {
     switch (field) {
+        case "reference":
+            return threat.number;
         case "description":
             return threat.description;
         case "assets":
@@ -195,7 +212,7 @@ const sortGroups = (groups: ThreatGroup[], { field, direction }: ThreatsSort, t:
         return sorted.sort(
             (a, b) =>
                 sign *
-                    compareText(
+                    compareValues(
                         genericThreatSortValue(a.genericThreat, field, t),
                         genericThreatSortValue(b.genericThreat, field, t)
                     ) || compareGroupsByName(a, b)

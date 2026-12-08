@@ -18,6 +18,7 @@ const englishT = translationUtil.getFixedT("en", "threatsPage");
 const genericThreat = (id: number, name: string): GenericThreatWithExtendedThreats =>
     ({
         id,
+        number: id,
         name,
         pointOfAttack: "USER_INTERFACE",
         attacker: "UNAUTHORISED_PARTIES",
@@ -31,7 +32,7 @@ const threat = (
     genericThreatId: number,
     overrides: Partial<ExtendedThreatWithMetrics> = {}
 ): ExtendedThreatWithMetrics => ({
-    ...createThreat({ id, genericThreatId }),
+    ...createThreat({ id, genericThreatId, genericThreatNumber: genericThreatId, number: id % 10 }),
     damage: 1,
     risk: 3,
     ...overrides,
@@ -298,6 +299,31 @@ describe("buildThreatsRows", () => {
     });
 });
 
+describe("buildThreatsRows — reference filter", () => {
+    const expandAll = { 1: true, 2: true };
+
+    it.each(["T-2", "t-2", "2"])("lists every threat of the generic threat with the reference %s", (filterValue) => {
+        expect(summarize(build({ columnFilters: { reference: filterValue }, expanded: expandAll }))).toEqual([
+            "generic-2 (1/1)",
+            "threat-21",
+        ]);
+    });
+
+    it.each(["T-1.2", "1.2"])("lists only the threat with the reference %s", (filterValue) => {
+        expect(summarize(build({ columnFilters: { reference: filterValue }, expanded: expandAll }))).toEqual([
+            "generic-1 (1/2)",
+            "threat-12",
+        ]);
+    });
+
+    it("matches whole references only, so T-1 does not find T-11", () => {
+        const generics = [genericThreat(1, "Spoofing of identity"), genericThreat(11, "Elevation")];
+        expect(summarize(build({ generics, threats: {}, columnFilters: { reference: "T-1" } }))).toEqual([
+            "generic-1 (0/0)",
+        ]);
+    });
+});
+
 describe("buildThreatsRows — sorting", () => {
     const expandAll = { 1: true, 2: true };
     // Risk 4/12 under Spoofing, 20 under Tampering; statuses finalized/new and in progress.
@@ -339,6 +365,24 @@ describe("buildThreatsRows — sorting", () => {
         expect(
             summarize(build({ threats: ranked, sort: { field: "risk", direction: "asc" }, expanded: expandAll }))
         ).toEqual(["generic-1 (2/2)", "threat-11", "threat-12", "generic-2 (1/1)", "threat-21"]);
+    });
+
+    it("sorts generic threats and their threats by reference number, not as text", () => {
+        const generics = [genericThreat(10, "Alpha"), genericThreat(9, "Beta")];
+        const threats = {
+            9: [threat(92, 9), threat(91, 9)],
+            10: [threat(101, 10)],
+        };
+        expect(
+            summarize(
+                build({
+                    generics,
+                    threats,
+                    sort: { field: "reference", direction: "asc" },
+                    expanded: { 9: true, 10: true },
+                })
+            )
+        ).toEqual(["generic-9 (2/2)", "threat-91", "threat-92", "generic-10 (1/1)", "threat-101"]);
     });
 
     it("sorts the status in workflow order, not alphabetically", () => {
@@ -409,6 +453,8 @@ describe("isThreatOnlySortField", () => {
         expect(["description", "assets", "probability", "damage", "risk", "status"].every(isThreatOnlySortField)).toBe(
             true
         );
-        expect(["name", "componentName", "pointOfAttack", "attacker"].some(isThreatOnlySortField)).toBe(false);
+        expect(["reference", "name", "componentName", "pointOfAttack", "attacker"].some(isThreatOnlySortField)).toBe(
+            false
+        );
     });
 });

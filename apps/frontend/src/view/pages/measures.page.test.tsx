@@ -64,6 +64,24 @@ beforeEach(() => {
     mockUseConfirm();
 });
 
+describe("MeasuresPage — reference column", () => {
+    it.each(["M-4", "m-4", "4"])("filters the measures by the reference %s", async (filterValue) => {
+        mockUseMeasures({
+            items: [
+                createMeasure({ id: 1, number: 4, name: "Encrypt backups" }),
+                createMeasure({ id: 2, number: 14, name: "Rotate API keys" }),
+            ],
+        });
+        renderPage();
+        expect(screen.getByText("M-14")).toBeInTheDocument();
+
+        await enterFilter(columnFilter(/^ID\b/), filterValue);
+
+        expect(screen.getByText("M-4")).toBeInTheDocument();
+        expect(screen.queryByText("Rotate API keys")).not.toBeInTheDocument();
+    });
+});
+
 describe("MeasuresPage — clear filters", () => {
     it("offers no clear-filters button while no filter is set", () => {
         renderPage();

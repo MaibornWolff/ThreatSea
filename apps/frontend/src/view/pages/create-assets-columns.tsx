@@ -7,6 +7,7 @@ import { checkUserRole, USER_ROLES } from "#api/types/user-roles.types.ts";
 import { IconButton } from "#view/components/icon-button.component.tsx";
 import { ColumnFilterHeader } from "#view/components/column-filter-header.component.tsx";
 import { OverflowText } from "#view/components/overflow-text.component.tsx";
+import { createReferenceColumn } from "./create-reference-column";
 
 export const formatCreationDate = (value: Date | string | null | undefined): string => {
     if (value == null) {
@@ -39,6 +40,15 @@ export const createAssetsColumns = ({
     toggleFilterExpanded,
     handleDeleteAsset,
 }: ColumnConfig): GridColDef[] => [
+    createReferenceColumn<Asset>({
+        type: "asset",
+        t,
+        columnFilters,
+        onFilterChange: handleFilterChange,
+        expandedFilters,
+        onToggleExpanded: toggleFilterExpanded,
+        testId: "assets-page_assets-list-entry_reference",
+    }),
     {
         field: "name",
         headerName: t("name"),

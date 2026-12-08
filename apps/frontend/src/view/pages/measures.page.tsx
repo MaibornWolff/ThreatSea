@@ -24,6 +24,7 @@ import { usePageTitle } from "#application/hooks/use-page-title.hook.ts";
 import { HeaderUtilityControls } from "#view/components/header-utility-controls.component.tsx";
 import { withProject } from "#view/components/with-project.hoc.tsx";
 import { applyColumnFilters } from "#utils/column-filters.ts";
+import { referenceFilterMatcher } from "./create-reference-column";
 import { getWrappingRowHeight, wrappingGridRowStyles } from "#utils/wrapping-grid-rows.ts";
 import MeasureDetailsDialogPage from "./measure-details-dialog.page";
 import { MeasureImpactByThreatDialogPage } from "./measure-impact-by-threat-dialog.page";
@@ -38,6 +39,7 @@ const MeasuresGridRowSlot = (props: GridRowProps) => (
 );
 
 const DEFAULT_COLUMN_VISIBILITY: GridColumnVisibilityModel = {
+    reference: true,
     name: true,
     // Descriptions are long free text; the column is opt-in via Customize view.
     description: false,
@@ -91,6 +93,7 @@ const MeasuresPageBody = ({ project }: MeasuresPageBodyProps) => {
     const handleClose = () => setAnchorEl(null);
 
     const columnLabels: Record<string, string> = {
+        reference: t("reference"),
         name: t("name"),
         description: t("description"),
         scheduledAt: t("scheduledAt"),
@@ -111,9 +114,12 @@ const MeasuresPageBody = ({ project }: MeasuresPageBodyProps) => {
     // filter-model item, which silently breaks combined column filters.
     const filteredMeasures = useMemo(
         () =>
-            applyColumnFilters(measures, columnFilters, {
-                scheduledAt: (measure) => measure.scheduledAt || t("notScheduledYet"),
-            }),
+            applyColumnFilters(
+                measures,
+                columnFilters,
+                { scheduledAt: (measure) => measure.scheduledAt || t("notScheduledYet") },
+                { reference: referenceFilterMatcher("measure") }
+            ),
         [measures, columnFilters, t]
     );
 

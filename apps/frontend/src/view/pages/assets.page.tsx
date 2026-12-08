@@ -29,6 +29,7 @@ import { usePageTitle } from "#application/hooks/use-page-title.hook.ts";
 import { HeaderUtilityControls } from "#view/components/header-utility-controls.component.tsx";
 import { withProject } from "#view/components/with-project.hoc.tsx";
 import { applyColumnFilters } from "#utils/column-filters.ts";
+import { referenceFilterMatcher } from "./create-reference-column";
 import { getWrappingRowHeight, wrappingGridRowStyles } from "#utils/wrapping-grid-rows.ts";
 import AssetDialogPage from "./asset-dialog.page";
 import { createAssetsColumns, formatCreationDate } from "./create-assets-columns";
@@ -43,6 +44,7 @@ interface AssetsPageBodyProps {
 }
 
 const DEFAULT_COLUMN_VISIBILITY: GridColumnVisibilityModel = {
+    reference: true,
     name: true,
     // Descriptions are long free text; the column is opt-in via Customize view.
     description: false,
@@ -90,6 +92,7 @@ const AssetsPageBody = ({ project }: AssetsPageBodyProps) => {
     const handleClose = () => setAnchorEl(null);
 
     const columnLabels: Record<string, string> = {
+        reference: t("reference"),
         name: t("name"),
         description: t("description"),
         confidentiality: t("confidentiality"),
@@ -113,9 +116,12 @@ const AssetsPageBody = ({ project }: AssetsPageBodyProps) => {
     // filter-model item, which silently breaks combined column filters.
     const filteredAssets = useMemo(
         () =>
-            applyColumnFilters(assets, columnFilters, {
-                createdAt: (asset) => formatCreationDate(asset.createdAt),
-            }),
+            applyColumnFilters(
+                assets,
+                columnFilters,
+                { createdAt: (asset) => formatCreationDate(asset.createdAt) },
+                { reference: referenceFilterMatcher("asset") }
+            ),
         [assets, columnFilters]
     );
 

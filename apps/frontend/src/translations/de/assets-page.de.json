@@ -1,4 +1,5 @@
 {
+  "reference": "ID",
   "addAssetsBtn": "Asset hinzufügen",
   "deleteAsset": "Asset löschen",
   "assetsFound": "Assets",

@@ -81,6 +81,24 @@ describe("AssetsPage — column visibility", () => {
     });
 });
 
+describe("AssetsPage — reference column", () => {
+    it.each(["A-7", "a-7", "7"])("filters the assets by the reference %s", async (filterValue) => {
+        mockUseAssets({
+            items: [
+                createAsset({ id: 1, number: 7, name: "Customer database" }),
+                createAsset({ id: 2, number: 17, name: "Payment service" }),
+            ],
+        });
+        renderPage();
+        expect(screen.getByText("A-17")).toBeInTheDocument();
+
+        await enterFilter(columnFilter(/^ID\b/), filterValue);
+
+        expect(screen.getByText("A-7")).toBeInTheDocument();
+        expect(screen.queryByText("Payment service")).not.toBeInTheDocument();
+    });
+});
+
 describe("AssetsPage — clear filters", () => {
     it("offers no clear-filters button while no filter is set", () => {
         renderPage();
