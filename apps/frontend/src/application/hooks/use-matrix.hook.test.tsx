@@ -30,6 +30,7 @@ import type { ExtendedThreat } from "#api/types/threat.types.ts";
 interface SetupArgs {
     threats?: ExtendedThreat[];
     measures?: MeasureWithSet[];
+    measureCountByMeasureSetId?: Map<number, number>;
     measureSets?: MeasureSet[];
     measureImpacts?: MeasureImpact[];
     store?: ReturnType<typeof createStore>;
@@ -38,12 +39,13 @@ interface SetupArgs {
 const renderUseMatrix = ({
     threats = [],
     measures = [],
+    measureCountByMeasureSetId = new Map(),
     measureSets = [],
     measureImpacts = [],
     store = createStore(),
 }: SetupArgs = {}) => {
     mockUseThreats({ items: threats });
-    mockUseMeasures({ items: measures });
+    mockUseMeasures({ items: measures, measureCountByMeasureSetId });
     mockUseMeasureSets({ items: measureSets });
     mockUseMeasureImpacts({ items: measureImpacts });
     mockUseCatalogMeasures();
@@ -213,11 +215,10 @@ describe("useMatrix", () => {
         it("lists every measure set in order with the number of its measures", () => {
             const { result } = renderUseMatrix({
                 measureSets: [earlySet, middleSet],
-                measures: [
-                    createMeasureWithSet({ id: 1, measureSetId: 100, measureSetName: "Early", measureSetPosition: 0 }),
-                    createMeasureWithSet({ id: 2, measureSetId: 100, measureSetName: "Early", measureSetPosition: 0 }),
-                    createMeasureWithSet({ id: 3, measureSetId: 101, measureSetName: "Middle", measureSetPosition: 1 }),
-                ],
+                measureCountByMeasureSetId: new Map([
+                    [100, 2],
+                    [101, 1],
+                ]),
             });
 
             expect(result.current.measureSetToggles).toEqual([
@@ -285,25 +286,6 @@ describe("useMatrix", () => {
             rerender();
 
             expect(result.current.timeline.sliderIndex).toBe(0);
-        });
-
-        it("loads the measure sets of the project", () => {
-            const loadMeasureSets = vi.fn();
-            mockUseThreats();
-            mockUseMeasures();
-            mockUseMeasureImpacts();
-            mockUseCatalogMeasures();
-            mockUseMeasureSets({ loadMeasureSets });
-            const store = createStore();
-            const wrapper = ({ children }: { children: ReactNode }) => (
-                <I18nextProvider i18n={translationUtil}>
-                    <Provider store={store}>{children}</Provider>
-                </I18nextProvider>
-            );
-
-            renderHook(() => useMatrix({ projectId: 1, catalogId: 1, language: "en" }), { wrapper });
-
-            expect(loadMeasureSets).toHaveBeenCalled();
         });
     });
 

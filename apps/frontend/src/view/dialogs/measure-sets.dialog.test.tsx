@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import MeasureSetsDialog from "./measure-sets.dialog";
 import type { MeasureSet } from "#api/types/measure-set.types.ts";
 import { USER_ROLES } from "#api/types/user-roles.types.ts";
-import { createMeasureSet, createMeasureWithSet, createProject } from "#test-utils/builders.ts";
+import { createMeasureSet, createProject } from "#test-utils/builders.ts";
 import { mockUseConfirm, mockUseMeasures, mockUseMeasureSets } from "#test-utils/mock-hooks.ts";
 import { renderWithProviders } from "#test-utils/render-with-providers.tsx";
 
@@ -21,10 +21,11 @@ const measureSets = [defaultSet, quarterOne, quarterTwo];
 interface SetupOptions {
     role?: USER_ROLES;
     sets?: MeasureSet[];
-    measureSetIdsOfMeasures?: number[];
+    /** The number of measures per measure set id, as `[measureSetId, count]` pairs. */
+    measureCounts?: [number, number][];
 }
 
-const renderDialog = ({ role = USER_ROLES.EDITOR, sets = measureSets, measureSetIdsOfMeasures = [] }: SetupOptions) => {
+const renderDialog = ({ role = USER_ROLES.EDITOR, sets = measureSets, measureCounts = [] }: SetupOptions) => {
     const actions = {
         createMeasureSet: vi.fn(),
         renameMeasureSet: vi.fn(),
@@ -41,11 +42,7 @@ const renderDialog = ({ role = USER_ROLES.EDITOR, sets = measureSets, measureSet
         });
     };
     mockHooks(sets);
-    mockUseMeasures({
-        items: measureSetIdsOfMeasures.map((measureSetId, index) =>
-            createMeasureWithSet({ id: index + 1, measureSetId })
-        ),
-    });
+    mockUseMeasures({ measureCountByMeasureSetId: new Map(measureCounts) });
     mockUseConfirm({ openConfirm });
 
     const project = createProject({ id: 1, role });
@@ -105,7 +102,12 @@ describe("MeasureSetsDialog", () => {
         });
 
         it("shows how many measures each set holds", () => {
-            renderDialog({ measureSetIdsOfMeasures: [2, 3, 2] });
+            renderDialog({
+                measureCounts: [
+                    [2, 2],
+                    [3, 1],
+                ],
+            });
 
             expect(
                 screen.getAllByTestId("measure-sets-dialog_entry_measure-count").map((count) => count.textContent)
@@ -312,7 +314,12 @@ describe("MeasureSetsDialog", () => {
         });
 
         it("tells how many measures move to the default set", async () => {
-            const { openConfirm, user } = renderDialog({ measureSetIdsOfMeasures: [2, 2, 3] });
+            const { openConfirm, user } = renderDialog({
+                measureCounts: [
+                    [2, 2],
+                    [3, 1],
+                ],
+            });
 
             await user.click(entryButton(1, "delete"));
 
@@ -325,7 +332,7 @@ describe("MeasureSetsDialog", () => {
         });
 
         it("uses the singular for a single measure", async () => {
-            const { openConfirm, user } = renderDialog({ measureSetIdsOfMeasures: [3] });
+            const { openConfirm, user } = renderDialog({ measureCounts: [[3, 1]] });
 
             await user.click(entryButton(2, "delete"));
 
@@ -341,7 +348,7 @@ describe("MeasureSetsDialog", () => {
             const renamedDefault = { ...defaultSet, name: "Baseline" };
             const { openConfirm, user } = renderDialog({
                 sets: [renamedDefault, quarterOne, quarterTwo],
-                measureSetIdsOfMeasures: [2],
+                measureCounts: [[2, 1]],
             });
 
             await user.click(entryButton(1, "delete"));
@@ -451,7 +458,7 @@ describe("MeasureSetsDialog", () => {
 
     describe("as a viewer", () => {
         it("still lists the sets and their measure counts", () => {
-            renderDialog({ role: USER_ROLES.VIEWER, measureSetIdsOfMeasures: [2] });
+            renderDialog({ role: USER_ROLES.VIEWER, measureCounts: [[2, 1]] });
 
             expect(entries()).toHaveLength(3);
             expect(screen.getAllByTestId("measure-sets-dialog_entry_measure-count")[1]).toHaveTextContent("1 measure");

@@ -14,7 +14,7 @@
   "measure": "Maßnahme",
   "measures": "Maßnahmen",
   "measureSet": "Maßnahmenset",
-  "scheduledTooltip": "Inaktive Maßnahme",
+  "inactiveTooltip": "Inaktive Maßnahme",
   "reset": "Maßnahme zurücksetzen",
   "resetMeasureText": "Wollen Sie wirklich die Maßnahme '{{ measureName }}' zurücksetzen?",
   "addAsset": "Asset hinzufügen",

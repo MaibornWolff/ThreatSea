@@ -1,4 +1,3 @@
-import { MAX_NAME_LENGTH } from "#view/dialogs/validation-constants.ts";
 import { TextField } from "@mui/material";
 import type { TextFieldProps } from "@mui/material/TextField";
 import { useTheme } from "@mui/material/styles";
@@ -9,6 +8,7 @@ import { useAssets } from "#application/hooks/use-assets.hook.ts";
 import { useMeasures } from "#application/hooks/use-measures.hook.ts";
 import { editorSelectors } from "#application/selectors/editor.selectors.ts";
 import { useAppSelector } from "#application/hooks/use-app-redux.hook.ts";
+import { getNameError } from "#utils/validate-name.ts";
 
 type OwnId = number | string | null | undefined;
 
@@ -93,10 +93,9 @@ const BaseNameTextField = <TFieldValues extends FieldValues>({
             type={type as TextFieldProps["type"]}
             {...props}
             {...register(fieldName, {
-                validate: {
-                    required: (value: string) => !!value.trim() || t("errorMessages.nameRequired"),
-                    maxLength: (value: string) => value.length <= MAX_NAME_LENGTH || t("errorMessages.nameTooLong"),
-                    nameUnique: (value: string) => isNameUnique(value) || t("errorMessages.nameNotUnique"),
+                validate: (value: string) => {
+                    const nameError = getNameError(value, (trimmedName) => !isNameUnique(trimmedName));
+                    return nameError === undefined || t(`errorMessages.${nameError}`);
                 },
             })}
             helperText={error?.message ?? ""}

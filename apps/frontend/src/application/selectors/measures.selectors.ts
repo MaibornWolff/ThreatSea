@@ -13,9 +13,23 @@ const selectMeasuresEntities = (state: RootState) => state.measures.entities;
 const selectMeasureSetsEntities = (state: RootState) => state.measureSets.entities;
 const selectProjectId = (_state: RootState, projectId: number) => projectId;
 
-export const measuresSelectors = {
-    selectByProjectId: createSelector([selectMeasuresEntities, selectProjectId], (entities, projectId): Measure[] => {
+const selectByProjectId = createSelector(
+    [selectMeasuresEntities, selectProjectId],
+    (entities, projectId): Measure[] => {
         return Object.values(entities).filter((item) => item.projectId === projectId);
+    }
+);
+
+export const measuresSelectors = {
+    selectByProjectId,
+
+    /** The number of measures of a project per measure set id. Sets without measures have no entry. */
+    selectCountsByMeasureSetId: createSelector([selectByProjectId], (measures): Map<number, number> => {
+        const counts = new Map<number, number>();
+        for (const measure of measures) {
+            counts.set(measure.measureSetId, (counts.get(measure.measureSetId) ?? 0) + 1);
+        }
+        return counts;
     }),
 
     /**
@@ -36,7 +50,10 @@ export const measuresSelectors = {
                         measureSetPosition: measureSet?.position ?? Number.MAX_SAFE_INTEGER,
                     };
                 })
-                .sort((a, b) => a.measureSetPosition - b.measureSetPosition || a.name.localeCompare(b.name))
+                .sort(
+                    (first, second) =>
+                        first.measureSetPosition - second.measureSetPosition || first.name.localeCompare(second.name)
+                )
     ),
 
     selectAll: measuresAdapter.getSelectors((state: RootState) => state.measures).selectAll,

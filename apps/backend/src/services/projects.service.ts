@@ -99,9 +99,9 @@ function transformThreats(
                 assets: matchedAssets,
                 // Report ids are assigned in name order, so the name is the tiebreaker within a set.
                 measures: measures.sort(
-                    (a, b) =>
-                        (a.measureSetPosition ?? 0) - (b.measureSetPosition ?? 0) ||
-                        (a.name ?? "").localeCompare(b.name ?? "")
+                    (first, second) =>
+                        (first.measureSetPosition ?? 0) - (second.measureSetPosition ?? 0) ||
+                        (first.name ?? "").localeCompare(second.name ?? "")
                 ),
             };
         })

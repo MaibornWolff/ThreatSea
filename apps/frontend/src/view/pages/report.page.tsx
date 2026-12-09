@@ -56,6 +56,8 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
         measureSets,
         fromMeasureSetId,
         untilMeasureSetId,
+        fromPosition,
+        untilPosition,
         untilMeasureSetName,
         sortDirection,
         sortBy,
@@ -208,12 +210,12 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
     };
 
     const onChangeActiveMilestone = (milestone: ReportMilestone, value: boolean) => {
-        const id = milestone.measureSetId;
-        if (value && !riskMatrixMeasures.includes(id)) {
-            setRiskMatrixMeasures([...riskMatrixMeasures, id]);
+        const { measureSetId } = milestone;
+        if (value && !riskMatrixMeasures.includes(measureSetId)) {
+            setRiskMatrixMeasures([...riskMatrixMeasures, measureSetId]);
             setIsChanged(true);
-        } else if (!value && riskMatrixMeasures.includes(id)) {
-            setRiskMatrixMeasures([...riskMatrixMeasures.filter((currId) => currId !== id)]);
+        } else if (!value && riskMatrixMeasures.includes(measureSetId)) {
+            setRiskMatrixMeasures([...riskMatrixMeasures.filter((currId) => currId !== measureSetId)]);
             setIsChanged(true);
         }
     };
@@ -325,6 +327,8 @@ const ReportPageBody = ({ project }: ReportPageBodyProps) => {
                                 measureSets={measureSets}
                                 fromMeasureSetId={fromMeasureSetId}
                                 untilMeasureSetId={untilMeasureSetId}
+                                fromPosition={fromPosition}
+                                untilPosition={untilPosition}
                                 onChangeFromMeasureSetId={onChangeFromMeasureSetId}
                                 onChangeUntilMeasureSetId={onChangeUntilMeasureSetId}
                             />

@@ -101,8 +101,8 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
     const { items: threatsRaw, loadThreats } = useThreats({ projectId });
     const { loadCatalogMeasures } = useCatalogMeasures({ catalogId });
     const { items: measureImpacts, loadMeasureImpacts, deleteMeasureImpact } = useMeasureImpacts({ projectId });
-    const { items: measures, loadMeasures, deleteMeasure } = useMeasures({ projectId });
-    const { items: measureSets, loadMeasureSets } = useMeasureSets({ projectId });
+    const { items: measures, measureCountByMeasureSetId, loadMeasures, deleteMeasure } = useMeasures({ projectId });
+    const { items: measureSets } = useMeasureSets({ projectId });
 
     const [selectedCell, setSelectedCell] = useState<SelectedMatrixCell | null>(null);
     const [requestedSliderIndex, setRequestedSliderIndex] = useState<number>(START_INDEX);
@@ -115,7 +115,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
     const sliderIndex = Math.max(START_INDEX, Math.min(requestedSliderIndex, measureSets.length - 1));
     const enabledMeasureSetIds = useMemo(() => {
         const existingIds = new Set(measureSets.map((measureSet) => measureSet.id));
-        return new Set([...requestedMeasureSetIds].filter((id) => existingIds.has(id)));
+        return new Set([...requestedMeasureSetIds].filter((measureSetId) => existingIds.has(measureSetId)));
     }, [measureSets, requestedMeasureSetIds]);
 
     const threats: ThreatWithMetrics[] = useMemo(
@@ -255,18 +255,16 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
         };
     }, [measureSets, sliderIndex, t]);
 
-    const measureSetToggles: MeasureSetToggle[] = useMemo(() => {
-        const measureCounts = new Map<number, number>();
-        for (const measure of measures) {
-            measureCounts.set(measure.measureSetId, (measureCounts.get(measure.measureSetId) ?? 0) + 1);
-        }
-        return measureSets.map((measureSet) => ({
-            id: measureSet.id,
-            name: measureSet.name,
-            measureCount: measureCounts.get(measureSet.id) ?? 0,
-            enabled: enabledMeasureSetIds.has(measureSet.id),
-        }));
-    }, [measureSets, measures, enabledMeasureSetIds]);
+    const measureSetToggles: MeasureSetToggle[] = useMemo(
+        () =>
+            measureSets.map((measureSet) => ({
+                id: measureSet.id,
+                name: measureSet.name,
+                measureCount: measureCountByMeasureSetId.get(measureSet.id) ?? 0,
+                enabled: enabledMeasureSetIds.has(measureSet.id),
+            })),
+        [measureSets, measureCountByMeasureSetId, enabledMeasureSetIds]
+    );
 
     const sortedThreats: ThreatWithMetrics[] = useMemo(
         () =>
@@ -299,10 +297,6 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
     useEffect(() => {
         loadMeasures();
     }, [projectId, loadMeasures]);
-
-    useEffect(() => {
-        loadMeasureSets();
-    }, [projectId, loadMeasureSets]);
 
     /**
      * Moves the timeline slider. The measure sets up to and including the

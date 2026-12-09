@@ -3,7 +3,8 @@
  *
  * A measure set is a named, ordered group of measures. Every project owns exactly one default set
  * that cannot be deleted; deleting any other set moves its measures into the default set.
- * Mutations lock the project row so concurrent edits cannot produce duplicate positions or names.
+ * Mutations of the sets lock the project row, so concurrent renames, reorders and deletions cannot produce
+ * duplicate positions or names. Assigning a measure to a set does not take that lock.
  */
 import { and, asc, eq, max, ne } from "drizzle-orm";
 import { db, TransactionType } from "#db/index.js";
@@ -35,10 +36,14 @@ export async function getMeasureSets(
  * Gets a measure set by its id.
  *
  * @param {number} measureSetId - The id of the measure set.
+ * @param {TransactionType} transaction - Optional drizzle transaction.
  * @returns {Promise<MeasureSet | null>} A promise that resolves to the measure set or null if not found.
  */
-export async function getMeasureSet(measureSetId: number): Promise<MeasureSet | null> {
-    const measureSet = await db.query.measureSets.findFirst({ where: eq(measureSets.id, measureSetId) });
+export async function getMeasureSet(
+    measureSetId: number,
+    transaction: TransactionType | undefined = undefined
+): Promise<MeasureSet | null> {
+    const [measureSet] = await (transaction ?? db).select().from(measureSets).where(eq(measureSets.id, measureSetId));
 
     return measureSet ?? null;
 }
@@ -48,12 +53,17 @@ export async function getMeasureSet(measureSetId: number): Promise<MeasureSet | 
  *
  * @param {number} projectId - The id of the project.
  * @param {number} measureSetId - The id of the measure set.
+ * @param {TransactionType} transaction - Optional drizzle transaction.
  * @returns {Promise<MeasureSet>} A promise that resolves to the measure set.
  * @throws {NotFoundError} If the measure set does not exist.
  * @throws {BadRequestError} If the measure set belongs to another project.
  */
-export async function getMeasureSetOfProject(projectId: number, measureSetId: number): Promise<MeasureSet> {
-    const measureSet = await getMeasureSet(measureSetId);
+export async function getMeasureSetOfProject(
+    projectId: number,
+    measureSetId: number,
+    transaction: TransactionType | undefined = undefined
+): Promise<MeasureSet> {
+    const measureSet = await getMeasureSet(measureSetId, transaction);
 
     if (measureSet === null) {
         throw new NotFoundError("Measure set not found");
@@ -140,7 +150,9 @@ export async function importMeasureSets(
     importedMeasureSets: Pick<MeasureSet, "id" | "name" | "position" | "isDefault">[],
     transaction: TransactionType
 ): Promise<Map<number, number>> {
-    const orderedMeasureSets = [...importedMeasureSets].sort((a, b) => a.position - b.position || a.id - b.id);
+    const orderedMeasureSets = [...importedMeasureSets].sort(
+        (first, second) => first.position - second.position || first.id - second.id
+    );
     const importedDefault = orderedMeasureSets.find((measureSet) => measureSet.isDefault);
     // Without an exported default set the project's own default set keeps position 0.
     const positionOffset = importedDefault ? 0 : 1;
@@ -249,17 +261,20 @@ export async function createMeasureSet(projectId: number, name: string): Promise
  * @param {number} measureSetId - The id of the measure set.
  * @param {string} name - The new name.
  * @returns {Promise<MeasureSet>} A promise that resolves to the updated measure set.
+ * @throws {NotFoundError} If the measure set does not exist.
+ * @throws {BadRequestError} If the measure set belongs to another project.
  * @throws {ConflictError} If another measure set of the project already has this name.
  */
 export async function updateMeasureSet(projectId: number, measureSetId: number, name: string): Promise<MeasureSet> {
     return await db.transaction(async (transaction) => {
         await lockProject(transaction, projectId);
+        await getMeasureSetOfProject(projectId, measureSetId, transaction);
         await assertNameIsUnique(transaction, projectId, name, measureSetId);
 
         const [measureSet] = await transaction
             .update(measureSets)
             .set({ name })
-            .where(eq(measureSets.id, measureSetId))
+            .where(and(eq(measureSets.id, measureSetId), eq(measureSets.projectId, projectId)))
             .returning();
 
         if (!measureSet) {
@@ -305,17 +320,14 @@ export async function reorderMeasureSets(projectId: number, measureSetIds: numbe
  *
  * @param {number} projectId - The id of the project.
  * @param {number} measureSetId - The id of the measure set to delete.
- * @throws {BadRequestError} If the measure set is the default set.
  * @throws {NotFoundError} If the measure set does not exist.
+ * @throws {BadRequestError} If the measure set belongs to another project or is the default set.
  */
 export async function deleteMeasureSet(projectId: number, measureSetId: number): Promise<void> {
     await db.transaction(async (transaction) => {
         await lockProject(transaction, projectId);
 
-        const [measureSet] = await transaction.select().from(measureSets).where(eq(measureSets.id, measureSetId));
-        if (!measureSet) {
-            throw new NotFoundError("Measure set not found");
-        }
+        const measureSet = await getMeasureSetOfProject(projectId, measureSetId, transaction);
         if (measureSet.isDefault) {
             throw new BadRequestError("The default measure set cannot be deleted");
         }
@@ -326,7 +338,9 @@ export async function deleteMeasureSet(projectId: number, measureSetId: number):
             .update(measures)
             .set({ measureSetId: defaultMeasureSet.id })
             .where(eq(measures.measureSetId, measureSetId));
-        await transaction.delete(measureSets).where(eq(measureSets.id, measureSetId));
+        await transaction
+            .delete(measureSets)
+            .where(and(eq(measureSets.id, measureSetId), eq(measureSets.projectId, projectId)));
         await renumberMeasureSets(transaction, projectId);
     });
 }

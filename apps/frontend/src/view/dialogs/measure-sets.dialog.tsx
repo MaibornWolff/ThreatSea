@@ -6,9 +6,9 @@
 import ArrowDownward from "@mui/icons-material/ArrowDownward";
 import ArrowUpward from "@mui/icons-material/ArrowUpward";
 import Delete from "@mui/icons-material/Delete";
-import { Box, Chip, DialogActions, DialogTitle, TextField, Typography } from "@mui/material";
+import { Box, Chip, DialogActions, DialogTitle, Typography } from "@mui/material";
 import type { DialogProps } from "@mui/material/Dialog";
-import { useMemo, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -20,47 +20,29 @@ import { useMeasureSets, type MeasureSetMoveDirection } from "#application/hooks
 import { useMeasures } from "#application/hooks/use-measures.hook.ts";
 import { Button } from "#view/components/button.component.tsx";
 import { Dialog } from "#view/components/dialog.component.tsx";
+import { DialogTextField } from "#view/components/dialog.textfield.component.tsx";
 import { IconButton } from "#view/components/icon-button.component.tsx";
-import { MAX_NAME_LENGTH } from "#view/dialogs/validation-constants.ts";
+import { getNameError } from "#utils/validate-name.ts";
 
 interface MeasureSetsDialogProps extends DialogProps {
     projectId: number;
 }
 
-const textFieldSx = {
-    "& .MuiOutlinedInput-notchedOutline": {
-        borderRadius: 5,
-        borderColor: "primary.main",
-    },
-    "& .MuiOutlinedInput-input": {
-        paddingLeft: 3,
-        fontSize: "0.875rem",
-    },
-    "& .MuiFormHelperText-root": {
-        marginLeft: 2,
-    },
-};
+const helperTextSx = { "& .MuiFormHelperText-root": { marginLeft: 2 } };
 
 /**
- * Validates the name of a measure set.
+ * Validates the name of a measure set with the rules of the `NameTextField`.
+ * The fields of this dialog are edited inline and saved on blur or enter instead of
+ * on submit of a react-hook-form form, so they cannot use the `NameTextField` itself.
  *
- * @param name - The name as typed by the user.
+ * @param name - The name as typed by the user. Surrounding whitespace is stored trimmed.
  * @param otherNames - The names of the other measure sets of the project.
  * @param t - Translation function.
  * @returns The error message or undefined if the name is valid.
  */
 const validateName = (name: string, otherNames: string[], t: TFunction): string | undefined => {
-    const trimmed = name.trim();
-    if (trimmed === "") {
-        return t("errorMessages.nameRequired");
-    }
-    if (trimmed.length > MAX_NAME_LENGTH) {
-        return t("errorMessages.nameTooLong");
-    }
-    if (otherNames.includes(trimmed)) {
-        return t("errorMessages.nameNotUnique");
-    }
-    return undefined;
+    const nameError = getNameError(name.trim(), (trimmedName) => otherNames.includes(trimmedName));
+    return nameError === undefined ? undefined : t(`errorMessages.${nameError}`);
 };
 
 interface MeasureSetRowProps {
@@ -129,7 +111,7 @@ const MeasureSetRow = ({
             data-testid="measure-sets-dialog_entry"
             sx={{ display: "flex", alignItems: "flex-start", gap: 1, paddingY: 0.5 }}
         >
-            <TextField
+            <DialogTextField
                 size="small"
                 fullWidth
                 autoComplete="off"
@@ -140,7 +122,7 @@ const MeasureSetRow = ({
                 onChange={(event: ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)}
                 onBlur={commit}
                 onKeyDown={handleKeyDown}
-                sx={textFieldSx}
+                sx={helperTextSx}
                 slotProps={{
                     htmlInput: {
                         "aria-label": t("name"),
@@ -221,15 +203,7 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
         moveMeasureSet,
         deleteMeasureSet,
     } = useMeasureSets({ projectId });
-    const { items: measures } = useMeasures({ projectId });
-
-    const measureCounts = useMemo(() => {
-        const counts = new Map<number, number>();
-        for (const measure of measures) {
-            counts.set(measure.measureSetId, (counts.get(measure.measureSetId) ?? 0) + 1);
-        }
-        return counts;
-    }, [measures]);
+    const { measureCountByMeasureSetId } = useMeasures({ projectId });
 
     const [newName, setNewName] = useState("");
     const [newNameError, setNewNameError] = useState<string | undefined>(undefined);
@@ -306,7 +280,7 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
                     <MeasureSetRow
                         key={measureSet.id}
                         measureSet={measureSet}
-                        measureCount={measureCounts.get(measureSet.id) ?? 0}
+                        measureCount={measureCountByMeasureSetId.get(measureSet.id) ?? 0}
                         otherNames={measureSets
                             .filter((other) => other.id !== measureSet.id)
                             .map((other) => other.name)}
@@ -326,7 +300,7 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
                     noValidate
                     sx={{ display: "flex", alignItems: "flex-start", gap: 1, marginTop: 2 }}
                 >
-                    <TextField
+                    <DialogTextField
                         size="small"
                         fullWidth
                         autoComplete="off"
@@ -335,11 +309,8 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
                         error={newNameError !== undefined}
                         helperText={newNameError ?? ""}
                         onChange={handleChangeNewName}
-                        sx={textFieldSx}
-                        slotProps={{
-                            inputLabel: { shrink: true, sx: { marginLeft: 1 } },
-                            htmlInput: { "data-testid": "measure-sets-dialog_new-name-input" },
-                        }}
+                        sx={helperTextSx}
+                        slotProps={{ htmlInput: { "data-testid": "measure-sets-dialog_new-name-input" } }}
                     />
                     <Button
                         type="submit"

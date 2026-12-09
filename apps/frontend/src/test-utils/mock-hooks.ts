@@ -201,6 +201,7 @@ export const mockUseThreats = (config?: Partial<UseThreatsResult>): MockInstance
 export const mockUseMeasures = (config?: Partial<UseMeasuresResult>): MockInstance => {
     return vi.spyOn(measuresHook, "useMeasures").mockImplementation(() => ({
         items: [],
+        measureCountByMeasureSetId: new Map(),
         isPending: false,
         loadMeasures: vi.fn(),
         deleteMeasure: vi.fn(),

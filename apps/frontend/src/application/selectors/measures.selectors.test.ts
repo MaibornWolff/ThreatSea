@@ -15,6 +15,47 @@ const withState = (measures: Measure[], measureSets: MeasureSet[]) =>
         ),
     }) as RootState;
 
+describe("measuresSelectors.selectCountsByMeasureSetId", () => {
+    it("counts the measures of the project per measure set", () => {
+        const state = withState(
+            [
+                createMeasure({ id: 1, measureSetId: 1 }),
+                createMeasure({ id: 2, measureSetId: 1 }),
+                createMeasure({ id: 3, measureSetId: 2 }),
+            ],
+            [createMeasureSet({ id: 1 }), createMeasureSet({ id: 2 })]
+        );
+
+        expect(measuresSelectors.selectCountsByMeasureSetId(state, 1)).toEqual(
+            new Map([
+                [1, 2],
+                [2, 1],
+            ])
+        );
+    });
+
+    it("ignores the measures of other projects", () => {
+        const state = withState(
+            [
+                createMeasure({ id: 1, projectId: 1, measureSetId: 1 }),
+                createMeasure({ id: 2, projectId: 2, measureSetId: 1 }),
+            ],
+            [createMeasureSet({ id: 1 })]
+        );
+
+        expect(measuresSelectors.selectCountsByMeasureSetId(state, 1).get(1)).toBe(1);
+    });
+
+    it("has no entry for a measure set without measures", () => {
+        const state = withState(
+            [createMeasure({ id: 1, measureSetId: 1 })],
+            [createMeasureSet({ id: 1 }), createMeasureSet({ id: 2 })]
+        );
+
+        expect(measuresSelectors.selectCountsByMeasureSetId(state, 1).has(2)).toBe(false);
+    });
+});
+
 describe("measuresSelectors.selectWithSetByProjectId", () => {
     it("adds the name and the position of the measure set to each measure", () => {
         const state = withState(

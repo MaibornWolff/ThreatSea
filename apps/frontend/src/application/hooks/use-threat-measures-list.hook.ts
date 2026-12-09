@@ -8,7 +8,6 @@ import type { Measure } from "#api/types/measure.types.ts";
 import type { MeasureImpact } from "#api/types/measure-impact.types.ts";
 import { useMeasures } from "./use-measures.hook";
 import { useMeasureImpacts } from "./use-measureImpacts.hook";
-import { useMeasureSets } from "./use-measure-sets.hook";
 import { useList } from "./use-list.hooks";
 
 export interface ThreatMeasure {
@@ -67,12 +66,6 @@ export const useThreatMeasuresList = ({ projectId, threatId }: UseThreatMeasures
     useEffect(() => {
         loadMeasures(); // <-- just like in your working example
     }, [projectId, loadMeasures]);
-
-    const { loadMeasureSets } = useMeasureSets({ projectId });
-
-    useEffect(() => {
-        loadMeasureSets();
-    }, [projectId, loadMeasureSets]);
 
     const {
         items: measureImpacts,

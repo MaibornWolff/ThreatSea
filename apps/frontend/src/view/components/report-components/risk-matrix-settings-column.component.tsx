@@ -15,6 +15,10 @@ interface RiskMatrixSettingsColumnProps {
     measureSets: MeasureSet[];
     fromMeasureSetId: number | null;
     untilMeasureSetId: number | null;
+    /** The position of the selected from set, `null` without a lower bound. */
+    fromPosition: number | null;
+    /** The position of the selected until set, `null` without an upper bound. */
+    untilPosition: number | null;
     onChangeFromMeasureSetId: (measureSetId: number | null) => void;
     onChangeUntilMeasureSetId: (measureSetId: number | null) => void;
 }
@@ -27,13 +31,12 @@ export const RiskMatrixSettingsColumn = ({
     measureSets,
     fromMeasureSetId,
     untilMeasureSetId,
+    fromPosition,
+    untilPosition,
     onChangeFromMeasureSetId,
     onChangeUntilMeasureSetId,
 }: RiskMatrixSettingsColumnProps) => {
     const { t } = useTranslation("reportPage");
-
-    const fromPosition = measureSets.find((measureSet) => measureSet.id === fromMeasureSetId)?.position ?? null;
-    const untilPosition = measureSets.find((measureSet) => measureSet.id === untilMeasureSetId)?.position ?? null;
 
     return (
         <Box

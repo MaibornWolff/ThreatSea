@@ -182,6 +182,21 @@ describe("useReport", () => {
             expect(result.current.measures?.map((measure) => measure.id)).toEqual([2]);
         });
 
+        it("exposes the positions of the selected sets", async () => {
+            const { result } = renderUseReport(rangeReport());
+            await waitFor(() => expect(result.current.measures).toHaveLength(2));
+            expect(result.current.fromPosition).toBeNull();
+            expect(result.current.untilPosition).toBeNull();
+
+            act(() => {
+                result.current.setFromMeasureSetId(101);
+                result.current.setUntilMeasureSetId(102);
+            });
+
+            expect(result.current.fromPosition).toBe(1);
+            expect(result.current.untilPosition).toBe(2);
+        });
+
         it("ignores a selected set that is not part of the report", async () => {
             const { result } = renderUseReport(rangeReport());
             await waitFor(() => expect(result.current.measures).toHaveLength(2));
@@ -190,6 +205,7 @@ describe("useReport", () => {
 
             expect(result.current.measures).toHaveLength(2);
             expect(result.current.untilMeasureSetName).toBeNull();
+            expect(result.current.untilPosition).toBeNull();
         });
     });
 

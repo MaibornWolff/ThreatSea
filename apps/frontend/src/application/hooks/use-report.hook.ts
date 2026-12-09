@@ -6,6 +6,7 @@ import { useState, useMemo, useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ProjectsAPI } from "#api/projects.api.ts";
 import { calcRiskColour } from "#utils/calcRisk.ts";
+import { compareMeasureSetsByPosition } from "#utils/measure-sets.ts";
 import {
     calcNetRiskMatrix,
     calcRiskBarGraph,
@@ -49,7 +50,7 @@ export const useReport = ({ projectId }: { projectId: number }) => {
     const measures = data?.measures;
 
     const measureSets = useMemo(
-        () => [...(data?.measureSets ?? [])].sort((a, b) => a.position - b.position || a.id - b.id),
+        () => [...(data?.measureSets ?? [])].sort(compareMeasureSetsByPosition),
         [data?.measureSets]
     );
     const fromMeasureSet = measureSets.find((measureSet) => measureSet.id === fromMeasureSetId) ?? null;
@@ -175,29 +176,24 @@ export const useReport = ({ projectId }: { projectId: number }) => {
         if (!matrixDesign) {
             return null;
         }
-        // One cumulative milestone per measure set, in set order. Sets without measures in the
-        // selected range produce no milestone.
-        const map = new Map<number, Milestone>();
-        for (const measure of filteredMeasures) {
-            const existing = map.get(measure.measureSetId);
-            if (existing) {
-                existing.measures?.push(measure);
-                continue;
+        return measureSets.flatMap((measureSet): Milestone[] => {
+            const measuresOfSet = filteredMeasures.filter((measure) => measure.measureSetId === measureSet.id);
+            if (measuresOfSet.length === 0) {
+                return [];
             }
-            const matrix = calcNetRiskMatrix(filteredThreats, matrixDesign, measure.measureSetPosition);
-            map.set(measure.measureSetId, {
-                measureSetId: measure.measureSetId,
-                measureSetName: measure.measureSetName,
-                measureSetPosition: measure.measureSetPosition,
-                matrix,
-                barGraph: calcRiskBarGraph(matrix),
-                measures: [measure],
-            });
-        }
-        return [...map.values()].sort(
-            (a, b) => a.measureSetPosition - b.measureSetPosition || a.measureSetId - b.measureSetId
-        );
-    }, [filteredMeasures, filteredThreats, matrixDesign]);
+            const matrix = calcNetRiskMatrix(filteredThreats, matrixDesign, measureSet.position);
+            return [
+                {
+                    measureSetId: measureSet.id,
+                    measureSetName: measureSet.name,
+                    measureSetPosition: measureSet.position,
+                    matrix,
+                    barGraph: calcRiskBarGraph(matrix),
+                    measures: measuresOfSet,
+                },
+            ];
+        });
+    }, [measureSets, filteredMeasures, filteredThreats, matrixDesign]);
 
     const transformedMilestones: Milestone[] | null = useMemo(() => {
         if (!milestones) {
@@ -237,6 +233,8 @@ export const useReport = ({ projectId }: { projectId: number }) => {
         measureSets,
         fromMeasureSetId,
         untilMeasureSetId,
+        fromPosition,
+        untilPosition,
         untilMeasureSetName: untilMeasureSet?.name ?? null,
         sortDirection,
         sortBy,

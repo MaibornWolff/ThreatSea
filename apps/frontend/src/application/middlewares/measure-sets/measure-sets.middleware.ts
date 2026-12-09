@@ -25,6 +25,11 @@ const handleSuccessfulRequest: AppMiddleware =
             return;
         }
 
+        // The reducer already stores the new order. Reordering needs no alert.
+        if (MeasureSetsActions.reorderMeasureSets.fulfilled.match(action)) {
+            return;
+        }
+
         if (MeasureSetsActions.deleteMeasureSet.fulfilled.match(action)) {
             const { payload: measureSet } = action;
             // The backend moved the measures of the deleted set into the default set.
@@ -43,8 +48,6 @@ const handleSuccessfulRequest: AppMiddleware =
                     text: `Measure set '${measureSet.name}' was deleted successfully`,
                 })
             );
-        } else if (MeasureSetsActions.reorderMeasureSets.fulfilled.match(action)) {
-            // The reducer already stores the new order. Reordering needs no alert.
         } else {
             const { payload: measureSet } = action;
             dispatch(MeasureSetsActions.setMeasureSet(measureSet));

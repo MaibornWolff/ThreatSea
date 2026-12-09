@@ -15,7 +15,7 @@
   "measureSet": "Measure set",
   "reset": "Reset Measure",
   "resetMeasureText": "Do you really want to reset the measure '{{ measureName }}'?",
-  "scheduledTooltip": "Inactive Measure",
+  "inactiveTooltip": "Inactive Measure",
   "addAsset": "Add Asset",
   "assets": "Assets",
   "editAsset": "Edit Asset",

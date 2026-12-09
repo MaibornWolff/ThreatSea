@@ -182,7 +182,7 @@ export const MeasureTimeline = ({
                         // The slider hides its mark labels from assistive technology, but these hold checkboxes.
                         "aria-hidden": false,
                         // Neighboring marks are 1 / (maxValue - minValue) of the slider width apart; a label gets no more room.
-                        style: { maxWidth: `min(calc(100% / ${maxValue - minValue}), ${MARK_LABEL_MAX_WIDTH})` },
+                        sx: { maxWidth: `min(calc(100% / ${maxValue - minValue}), ${MARK_LABEL_MAX_WIDTH})` },
                     },
                 }}
             />

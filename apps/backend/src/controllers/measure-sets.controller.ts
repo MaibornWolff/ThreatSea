@@ -88,8 +88,6 @@ export async function updateMeasureSet(
     const { projectId, measureSetId } = request.params;
 
     try {
-        await MeasureSetsService.getMeasureSetOfProject(projectId, measureSetId);
-
         const measureSet = await MeasureSetsService.updateMeasureSet(projectId, measureSetId, request.body.name);
 
         response.json(measureSet);
@@ -113,8 +111,6 @@ export async function deleteMeasureSet(
     const { projectId, measureSetId } = request.params;
 
     try {
-        await MeasureSetsService.getMeasureSetOfProject(projectId, measureSetId);
-
         await MeasureSetsService.deleteMeasureSet(projectId, measureSetId);
 
         response.sendStatus(204);

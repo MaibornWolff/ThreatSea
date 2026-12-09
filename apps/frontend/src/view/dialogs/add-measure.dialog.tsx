@@ -5,12 +5,11 @@
 
 import { Box, DialogActions, DialogTitle } from "@mui/material";
 import type { DialogProps } from "@mui/material/Dialog";
-import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useDialog } from "#application/hooks/use-dialog.hook.ts";
-import { useMeasureSets } from "#application/hooks/use-measure-sets.hook.ts";
+import { useMeasureSetField } from "#application/hooks/use-measure-set-field.hook.ts";
 import { Button } from "#view/components/button.component.tsx";
 import { Dialog } from "#view/components/dialog.component.tsx";
 import { MeasureSetSelect } from "#view/components/measure-set-select.component.tsx";
@@ -65,19 +64,7 @@ const AddMeasureDialog = ({ project, measure, ...props }: AddMeasureDialogProps)
         },
     });
 
-    const { items: measureSets, defaultMeasureSet, loadMeasureSets } = useMeasureSets({ projectId: project.id });
-
-    useEffect(() => {
-        loadMeasureSets();
-    }, [loadMeasureSets]);
-
-    // A new measure starts in the default set. The sets load asynchronously, so preselect
-    // once the default set is known, and never override a choice the user already made.
-    useEffect(() => {
-        if (defaultMeasureSet !== undefined && getValues("measureSetId") === "") {
-            setValue("measureSetId", defaultMeasureSet.id);
-        }
-    }, [defaultMeasureSet, getValues, setValue]);
+    const { measureSets } = useMeasureSetField({ projectId: project.id, getValues, setValue });
 
     const { t } = useTranslation("catalogMeasureDialogPage");
 

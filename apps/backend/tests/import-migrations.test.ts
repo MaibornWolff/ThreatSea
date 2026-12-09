@@ -159,21 +159,21 @@ describe("upgradeImportBodyToCurrent", () => {
     });
 });
 
-const scheduledMeasure = (over: Record<string, unknown>) => ({
+const scheduledMeasure = (overrides: Record<string, unknown>) => ({
     id: 0,
     name: "Measure",
     description: "measure desc",
     scheduledAt: "2025-03-01T00:00:00.000Z",
     projectId: 5,
-    ...over,
+    ...overrides,
 });
 
-const v4Body = (over: Record<string, unknown> = {}) => ({
+const v4Body = (overrides: Record<string, unknown> = {}) => ({
     datamodelVersion: SCHEDULED_MEASURE_DATAMODEL_VERSION,
     project: { id: 5 },
     catalog: { language: "EN" },
     measures: [],
-    ...over,
+    ...overrides,
 });
 
 describe("upgradeImportBodyToCurrent (v4 scheduled measures -> measure sets, mirrors 0012)", () => {

@@ -18,6 +18,8 @@ const defaultProps: RiskMatrixSettingsColumnProps = {
     measureSets: [earlySet, middleSet, lateSet],
     fromMeasureSetId: null,
     untilMeasureSetId: null,
+    fromPosition: null,
+    untilPosition: null,
     onChangeFromMeasureSetId: vi.fn(),
     onChangeUntilMeasureSetId: vi.fn(),
 };
@@ -146,7 +148,7 @@ describe("RiskMatrixSettingsColumn", () => {
         });
 
         it("prevents an inverted range by disabling from-sets after the until set", async () => {
-            renderColumn({ untilMeasureSetId: 101 });
+            renderColumn({ untilMeasureSetId: 101, untilPosition: 1 });
 
             await userEvent.click(fromSelect());
 
@@ -156,7 +158,7 @@ describe("RiskMatrixSettingsColumn", () => {
         });
 
         it("prevents an inverted range by disabling until-sets before the from set", async () => {
-            renderColumn({ fromMeasureSetId: 101 });
+            renderColumn({ fromMeasureSetId: 101, fromPosition: 1 });
 
             await userEvent.click(untilSelect());
 
@@ -166,7 +168,7 @@ describe("RiskMatrixSettingsColumn", () => {
         });
 
         it("keeps the no-limit option selectable when the other bound is set", async () => {
-            renderColumn({ fromMeasureSetId: 101, untilMeasureSetId: 101 });
+            renderColumn({ fromMeasureSetId: 101, untilMeasureSetId: 101, fromPosition: 1, untilPosition: 1 });
 
             await userEvent.click(untilSelect());
 

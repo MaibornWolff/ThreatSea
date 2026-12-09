@@ -759,7 +759,7 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
                                                                         )}
 
                                                                         {!active && (
-                                                                            <Tooltip title={t("scheduledTooltip")}>
+                                                                            <Tooltip title={t("inactiveTooltip")}>
                                                                                 <CalendarToday
                                                                                     sx={{
                                                                                         fontSize: 18,

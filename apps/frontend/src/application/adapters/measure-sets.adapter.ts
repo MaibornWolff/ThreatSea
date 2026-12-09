@@ -4,11 +4,9 @@
  */
 import { createEntityAdapter } from "@reduxjs/toolkit";
 import type { MeasureSet } from "#api/types/measure-set.types.ts";
+import { compareMeasureSetsByPosition } from "#utils/measure-sets.ts";
 
-/**
- * Keeps the measure sets in their display order. The backend allows equal
- * positions, so the id breaks ties the same way the backend does.
- */
+/** Keeps the measure sets in their display order. */
 export const measureSetsAdapter = createEntityAdapter<MeasureSet>({
-    sortComparer: (a, b) => a.position - b.position || a.id - b.id,
+    sortComparer: compareMeasureSetsByPosition,
 });
