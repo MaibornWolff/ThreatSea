@@ -289,6 +289,112 @@ describe("useMatrix", () => {
         });
     });
 
+    describe("measure set toggles expansion", () => {
+        it("starts collapsed", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            expect(result.current.isMeasureSetTogglesExpanded).toBe(false);
+        });
+
+        it("follows the slider alone from the start", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.setTimelineIndex(1));
+
+            expect(activeFlags(result)).toEqual([true, true, false]);
+        });
+
+        it("shows the toggles when expanded", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+
+            expect(result.current.isMeasureSetTogglesExpanded).toBe(true);
+        });
+
+        it("keeps the slider selection when expanded", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setTimelineIndex(1));
+
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+
+            expect(activeFlags(result)).toEqual([true, true, false]);
+        });
+
+        it("keeps the individual toggle choices while expanded", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+
+            act(() => result.current.setTimelineIndex(0));
+            act(() => result.current.toggleMeasureSet(lateSet.id));
+
+            expect(activeFlags(result)).toEqual([true, false, true]);
+        });
+
+        it("hides the toggles when collapsed again", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+
+            act(() => result.current.setMeasureSetTogglesExpanded(false));
+
+            expect(result.current.isMeasureSetTogglesExpanded).toBe(false);
+        });
+
+        it("lets the enabled measure sets follow the slider alone once collapsed again", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+            act(() => result.current.setTimelineIndex(0));
+            act(() => result.current.toggleMeasureSet(lateSet.id));
+            act(() => result.current.toggleMeasureSet(earlySet.id));
+            expect(activeFlags(result)).toEqual([false, false, true]);
+
+            act(() => result.current.setMeasureSetTogglesExpanded(false));
+
+            expect(activeFlags(result)).toEqual([true, false, false]);
+            expect(result.current.measureSetToggles.map((toggle) => toggle.enabled)).toEqual([true, false, false]);
+            expect(result.current.timeline.sliderIndex).toBe(0);
+        });
+
+        it("enables no measure set when collapsed while the slider rests on Start", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+            act(() => result.current.toggleMeasureSet(middleSet.id));
+
+            act(() => result.current.setMeasureSetTogglesExpanded(false));
+
+            expect(activeFlags(result)).toEqual([false, false, false]);
+            expect(result.current.timeline.sliderIndex).toBe(-1);
+        });
+
+        it("keeps following the slider while collapsed again", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+            act(() => result.current.setMeasureSetTogglesExpanded(false));
+
+            act(() => result.current.setTimelineIndex(1));
+            expect(activeFlags(result)).toEqual([true, true, false]);
+
+            act(() => result.current.setTimelineIndex(-1));
+            expect(activeFlags(result)).toEqual([false, false, false]);
+        });
+
+        it("starts from the slider selection when expanded again", () => {
+            const { result } = renderUseMatrix(linkedSetup());
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+            act(() => result.current.setTimelineIndex(1));
+            act(() => result.current.toggleMeasureSet(lateSet.id));
+            act(() => result.current.setMeasureSetTogglesExpanded(false));
+
+            act(() => result.current.setMeasureSetTogglesExpanded(true));
+
+            expect(result.current.isMeasureSetTogglesExpanded).toBe(true);
+            expect(activeFlags(result)).toEqual([true, true, false]);
+
+            act(() => result.current.toggleMeasureSet(lateSet.id));
+            expect(activeFlags(result)).toEqual([true, true, true]);
+        });
+    });
+
     describe("out-of-scope status", () => {
         // A threat with a damaging asset so its gross net values are non-zero unless out of scope.
         const scopedSetup = (status: THREAT_STATUSES): SetupArgs => ({

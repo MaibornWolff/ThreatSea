@@ -488,6 +488,7 @@ test.describe("Risk page tests", () => {
         test("Should offer a toggle per measure set, none of them on at the start", async ({ page }) => {
             const pg = new RiskPage(page);
             await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
 
             // The label shows the name only; the measure count is part of the accessible name.
             await expect(pg.measureSetToggles).toHaveText([DEFAULT_MEASURE_SET, EXISTING_MEASURE_SET]);
@@ -506,6 +507,7 @@ test.describe("Risk page tests", () => {
             await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
             const pg = new RiskPage(page);
             await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
 
             const toggleCount = 3;
             await expect(pg.measureSetToggles).toHaveCount(toggleCount);
@@ -525,6 +527,7 @@ test.describe("Risk page tests", () => {
             await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
             const pg = new RiskPage(page);
             await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
 
             // A click on the last toggle sits far from the thumb at "Start"; the slider must stay.
             await pg.measureSetToggle("Quarter 2").click();
@@ -537,6 +540,7 @@ test.describe("Risk page tests", () => {
             await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
             const pg = new RiskPage(page);
             await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
 
             await pg.moveTimelineForward(2);
             await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).toBeChecked();
@@ -561,6 +565,7 @@ test.describe("Risk page tests", () => {
             await applyExistingMeasureToServerRack(request);
             const pg = new RiskPage(page);
             await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
             await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
 
             await pg.measureSetToggle(EXISTING_MEASURE_SET).check();
@@ -578,6 +583,7 @@ test.describe("Risk page tests", () => {
             await createMeasureSet(request, ownerToken, projectId, "Quarter 2");
             const pg = new RiskPage(page);
             await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
 
             await pg.measureSetToggle("Quarter 2").check();
             await pg.moveTimelineForward();
@@ -598,12 +604,60 @@ test.describe("Risk page tests", () => {
             await applyExistingMeasureToServerRack(request);
             const pg = new RiskPage(page);
             await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
 
             await pg.moveTimelineForward(2);
             await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("2");
 
             await pg.measureSetToggle(EXISTING_MEASURE_SET).uncheck();
             await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
+        });
+
+        test("Should hide the toggles at first but keep the names of the measure sets", async ({ page }) => {
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            await expect(pg.measureSetToggles).toHaveCount(0);
+            await expect(pg.measureSetNames).toHaveText([DEFAULT_MEASURE_SET, EXISTING_MEASURE_SET]);
+            await expect(pg.timelineMarks).toHaveCount(3);
+        });
+
+        test("Should show and hide the toggles with the arrow right of the timeline", async ({ page }) => {
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            await pg.expandMeasureSetToggles();
+            await expect(pg.measureSetToggles).toHaveText([DEFAULT_MEASURE_SET, EXISTING_MEASURE_SET]);
+            await expect(pg.measureSetNames).toHaveCount(0);
+
+            const lastMark = (await pg.timelineMarks.last().boundingBox())!;
+            const arrow = (await pg.measureSetTogglesExpandButton.boundingBox())!;
+            expect(arrow.x).toBeGreaterThanOrEqual(lastMark.x + lastMark.width);
+
+            await pg.measureSetTogglesExpandButton.click();
+            await expect(pg.measureSetToggles).toHaveCount(0);
+            await expect(pg.measureSetNames).toHaveText([DEFAULT_MEASURE_SET, EXISTING_MEASURE_SET]);
+        });
+
+        test("Should let the matrix follow the slider alone once the toggles are hidden", async ({ page, request }) => {
+            await applyExistingMeasureToServerRack(request);
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
+
+            await pg.measureSetToggle(EXISTING_MEASURE_SET).check();
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("2");
+
+            // Hiding the toggles drops the single choice: the slider still rests on "Start".
+            await pg.measureSetTogglesExpandButton.click();
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("4");
+
+            await pg.moveTimelineForward(2);
+            await expect(pg.riskCellFor(SERVER_RACK_THREAT)).toHaveText("2");
+
+            await pg.expandMeasureSetToggles();
+            await expect(pg.measureSetToggle(DEFAULT_MEASURE_SET)).toBeChecked();
+            await expect(pg.measureSetToggle(EXISTING_MEASURE_SET)).toBeChecked();
         });
     });
 });

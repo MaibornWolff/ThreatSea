@@ -20,18 +20,21 @@ const measureSets: MeasureSetToggle[] = [
     { id: 2, name: "Quarter 2", measureCount: 4, enabled: false },
 ];
 
-const renderTimeline = (timeline: TimelineData, toggles: MeasureSetToggle[] = measureSets) => {
+const renderTimeline = (timeline: TimelineData, toggles: MeasureSetToggle[] = measureSets, isExpanded = true) => {
     const onChange = vi.fn();
     const onToggleMeasureSet = vi.fn();
+    const onChangeExpanded = vi.fn();
     const view = renderWithProviders(
         <MeasureTimeline
             timeline={timeline}
             measureSets={toggles}
+            isExpanded={isExpanded}
             onChange={onChange}
             onToggleMeasureSet={onToggleMeasureSet}
+            onChangeExpanded={onChangeExpanded}
         />
     );
-    return { ...view, onChange, onToggleMeasureSet };
+    return { ...view, onChange, onToggleMeasureSet, onChangeExpanded };
 };
 
 /** jsdom has no layout; give every element a 100px wide box starting at 0 so a press maps to a mark. */
@@ -227,6 +230,134 @@ describe("MeasureTimeline", () => {
             fireEvent.pointerDown(screen.getByText("Quarter 2"), { button: 0, clientX: 100 });
 
             expect(onChange).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("expansion arrow", () => {
+        it("offers to hide the checkboxes while they are shown", () => {
+            renderTimeline(timelineAt(-1), measureSets, true);
+
+            expect(screen.getByRole("button", { name: "Hide measure set checkboxes" })).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Show measure set checkboxes" })).not.toBeInTheDocument();
+        });
+
+        it("offers to show the checkboxes while they are hidden", () => {
+            renderTimeline(timelineAt(-1), measureSets, false);
+
+            expect(screen.getByRole("button", { name: "Show measure set checkboxes" })).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Hide measure set checkboxes" })).not.toBeInTheDocument();
+        });
+
+        it("reports false when it is clicked while the checkboxes are shown", async () => {
+            const user = userEvent.setup();
+            const { onChangeExpanded } = renderTimeline(timelineAt(-1), measureSets, true);
+
+            await user.click(screen.getByRole("button", { name: "Hide measure set checkboxes" }));
+
+            expect(onChangeExpanded).toHaveBeenCalledExactlyOnceWith(false);
+        });
+
+        it("reports true when it is clicked while the checkboxes are hidden", async () => {
+            const user = userEvent.setup();
+            const { onChangeExpanded } = renderTimeline(timelineAt(-1), measureSets, false);
+
+            await user.click(screen.getByRole("button", { name: "Show measure set checkboxes" }));
+
+            expect(onChangeExpanded).toHaveBeenCalledExactlyOnceWith(true);
+        });
+
+        it("sits to the right of the slider", () => {
+            renderTimeline(timelineAt(-1));
+
+            const slider = screen.getByRole("slider");
+            const arrow = screen.getByRole("button", { name: "Hide measure set checkboxes" });
+            expect(slider.compareDocumentPosition(arrow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        });
+
+        it("is not there when the project has no measure sets", () => {
+            renderTimeline({ marks: [], minValue: -1, maxValue: 0, sliderIndex: -1 }, []);
+
+            expect(screen.queryByRole("button")).not.toBeInTheDocument();
+        });
+    });
+
+    describe("hidden measure set checkboxes", () => {
+        it("renders no checkbox", () => {
+            renderTimeline(timelineAt(-1), measureSets, false);
+
+            expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+            expect(screen.queryAllByTestId("risk-page_measure-set-toggle")).toHaveLength(0);
+        });
+
+        it("still shows the name of every set below its mark", () => {
+            renderTimeline(timelineAt(-1), measureSets, false);
+
+            const names = screen.getAllByTestId("risk-page_measure-set-name");
+            expect(names.map((name) => name.textContent)).toEqual(["Quarter 1", "Quarter 2"]);
+        });
+
+        it("places each name below the mark of its set", () => {
+            renderTimeline(timelineAt(-1), measureSets, false);
+
+            // Marks -1, 0 and 1 sit at 0%, 50% and 100% of the slider.
+            const labelOf = (name: string) => screen.getByText(name).closest<HTMLElement>(".MuiSlider-markLabel");
+
+            expect(labelOf("Quarter 1")?.style.left).toBe("50%");
+            expect(labelOf("Quarter 2")?.style.left).toBe("100%");
+        });
+
+        it("keeps every mark on the slider, but labels only the ones of the sets", () => {
+            const { container } = renderTimeline(timelineAt(-1), measureSets, false);
+
+            expect(container.querySelectorAll(".MuiSlider-mark")).toHaveLength(3);
+            expect(container.querySelectorAll(".MuiSlider-markLabel")).toHaveLength(2);
+        });
+
+        it("shows the name and measure count in a tooltip", async () => {
+            const user = userEvent.setup();
+            renderTimeline(timelineAt(-1), measureSets, false);
+
+            await user.hover(screen.getByText("Quarter 2"));
+
+            expect(await screen.findByRole("tooltip")).toHaveTextContent("Quarter 2 (4 measures)");
+        });
+
+        it("still shows the current mark above the thumb", () => {
+            renderTimeline(timelineAt(1), measureSets, false);
+
+            const thumb = screen.getByRole("slider").parentElement as HTMLElement;
+            expect(within(thumb).getByText("Quarter 2")).toBeInTheDocument();
+        });
+
+        it("shows the checkboxes with the names again once expanded", () => {
+            const { rerender } = renderTimeline(timelineAt(-1), measureSets, false);
+            expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+
+            rerender(
+                <MeasureTimeline
+                    timeline={timelineAt(-1)}
+                    measureSets={measureSets}
+                    isExpanded
+                    onChange={vi.fn()}
+                    onToggleMeasureSet={vi.fn()}
+                    onChangeExpanded={vi.fn()}
+                />
+            );
+
+            expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+            expect(screen.getAllByTestId("risk-page_measure-set-toggle").map((toggle) => toggle.textContent)).toEqual([
+                "Quarter 1",
+                "Quarter 2",
+            ]);
+            expect(screen.queryAllByTestId("risk-page_measure-set-name")).toHaveLength(0);
+        });
+
+        it("still reports the mark the slider was moved to", () => {
+            const { onChange } = renderTimeline(timelineAt(-1), measureSets, false);
+
+            fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
+
+            expect(onChange).toHaveBeenCalledExactlyOnceWith(expect.anything(), 1);
         });
     });
 });

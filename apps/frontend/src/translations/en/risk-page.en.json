@@ -6,6 +6,8 @@
   "timelineStart": "Start",
   "measureSetToggles": {
     "option_one": "{{name}} ({{count}} measure)",
-    "option_other": "{{name}} ({{count}} measures)"
+    "option_other": "{{name}} ({{count}} measures)",
+    "expand": "Show measure set checkboxes",
+    "collapse": "Hide measure set checkboxes"
   }
 }

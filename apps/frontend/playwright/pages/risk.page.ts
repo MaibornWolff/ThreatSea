@@ -24,6 +24,8 @@ export class RiskPage extends BasePage {
     readonly timelineThumb: Locator;
     readonly timelineMarks: Locator;
     readonly measureSetToggles: Locator;
+    readonly measureSetNames: Locator;
+    readonly measureSetTogglesExpandButton: Locator;
 
     // "Apply Measure" dialog
     readonly measureSelect: Locator;
@@ -70,6 +72,9 @@ export class RiskPage extends BasePage {
         this.timelineMarks = page.getByTestId("risk-page_measure-timeline-slider").locator(".MuiSlider-mark");
         // The checkboxes hang below the marks as the labels of the sets' marks, so they are inside the slider.
         this.measureSetToggles = page.getByTestId("risk-page_measure-set-toggle");
+        // While the checkboxes are hidden, the sets keep their names below the marks.
+        this.measureSetNames = page.getByTestId("risk-page_measure-set-name");
+        this.measureSetTogglesExpandButton = page.getByTestId("risk-page_measure-set-toggles-expand-button");
 
         // MUI puts the interactive combobox (and its aria-disabled state) on an inner element,
         // not on the root the data-testid sits on.
@@ -204,6 +209,12 @@ export class RiskPage extends BasePage {
      */
     async moveTimelineToStart(): Promise<void> {
         await this.moveTimelineBackward(await this.timelineMarks.count());
+    }
+
+    /** Shows the measure set checkboxes below the timeline; they are hidden when the page opens. */
+    async expandMeasureSetToggles(): Promise<void> {
+        await this.measureSetTogglesExpandButton.click();
+        await this.measureSetToggles.first().waitFor();
     }
 
     /** The checkbox that turns the measures of the given measure set on or off in the risk matrix. */

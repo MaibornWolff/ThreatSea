@@ -6,6 +6,8 @@
   "timelineStart": "Start",
   "measureSetToggles": {
     "option_one": "{{name}} ({{count}} Maßnahme)",
-    "option_other": "{{name}} ({{count}} Maßnahmen)"
+    "option_other": "{{name}} ({{count}} Maßnahmen)",
+    "expand": "Checkboxen der Maßnahmensets anzeigen",
+    "collapse": "Checkboxen der Maßnahmensets ausblenden"
   }
 }

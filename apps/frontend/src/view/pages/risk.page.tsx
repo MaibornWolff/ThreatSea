@@ -83,7 +83,9 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
         setSelectedCell,
         setTimelineIndex,
         toggleMeasureSet,
+        setMeasureSetTogglesExpanded,
         measureSetToggles,
+        isMeasureSetTogglesExpanded,
         loadThreats: loadThreats,
         deleteMeasureImpact,
     } = useMatrix({
@@ -249,8 +251,10 @@ const RiskPageBody = ({ project }: RiskPageBodyProps) => {
             <MeasureTimeline
                 timeline={timeline}
                 measureSets={measureSetToggles}
+                isExpanded={isMeasureSetTogglesExpanded}
                 onChange={handleChangeTimeline}
                 onToggleMeasureSet={toggleMeasureSet}
+                onChangeExpanded={setMeasureSetTogglesExpanded}
                 sx={{
                     marginTop: 6,
                     boxSizing: "border-box",

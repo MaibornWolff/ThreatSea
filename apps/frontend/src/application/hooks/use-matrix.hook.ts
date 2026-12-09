@@ -107,6 +107,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
     const [selectedCell, setSelectedCell] = useState<SelectedMatrixCell | null>(null);
     const [requestedSliderIndex, setRequestedSliderIndex] = useState<number>(START_INDEX);
     const [requestedMeasureSetIds, setRequestedMeasureSetIds] = useState<ReadonlySet<number>>(new Set());
+    const [isMeasureSetTogglesExpanded, setIsMeasureSetTogglesExpanded] = useState<boolean>(false);
     const [threatSearchValue, setThreatSearchValue] = useState<string>("");
     const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
     const [sortBy, setSortBy] = useState<"name" | "newProbability" | "newRisk" | "componentName">("name");
@@ -320,6 +321,17 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
         setRequestedMeasureSetIds(next);
     };
 
+    /**
+     * Shows or hides the measure set toggles. Hiding them drops the individual toggle
+     * choices, so the enabled measure sets follow the slider alone.
+     */
+    const setMeasureSetTogglesExpanded = (isExpanded: boolean) => {
+        setIsMeasureSetTogglesExpanded(isExpanded);
+        if (!isExpanded) {
+            setTimelineIndex(sliderIndex);
+        }
+    };
+
     const setLineOfTolerance = (lineOfToleranceGreen: number, lineOfToleranceRed: number) => {
         dispatch(ProjectsActions.setLineOfToleranceDraft({ projectId, lineOfToleranceGreen, lineOfToleranceRed }));
     };
@@ -332,6 +344,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
         setSelectedCell,
         setTimelineIndex,
         toggleMeasureSet,
+        setMeasureSetTogglesExpanded,
         setSortDirection,
         setSortBy,
         setThreatSearchValue,
@@ -351,5 +364,6 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
         threats: sortedThreats,
         timeline,
         measureSetToggles,
+        isMeasureSetTogglesExpanded,
     };
 };
