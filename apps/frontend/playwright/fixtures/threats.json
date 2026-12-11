@@ -1213,6 +1213,7 @@
       {
         "id": 71,
         "name": "Default",
+        "description": "",
         "position": 0,
         "isDefault": true,
         "createdAt": "2023-10-12T08:04:35.000Z",
@@ -1222,6 +1223,7 @@
       {
         "id": 72,
         "name": "Quarter 1",
+        "description": "",
         "position": 1,
         "isDefault": false,
         "createdAt": "2023-10-12T08:04:35.000Z",

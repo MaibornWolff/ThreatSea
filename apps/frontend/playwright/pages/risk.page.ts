@@ -26,6 +26,8 @@ export class RiskPage extends BasePage {
     readonly measureSetToggles: Locator;
     readonly measureSetNames: Locator;
     readonly measureSetTogglesExpandButton: Locator;
+    readonly measureSetTooltips: Locator;
+    readonly measureSetDescriptions: Locator;
 
     // "Apply Measure" dialog
     readonly measureSelect: Locator;
@@ -75,6 +77,10 @@ export class RiskPage extends BasePage {
         // While the checkboxes are hidden, the sets keep their names below the marks.
         this.measureSetNames = page.getByTestId("risk-page_measure-set-name");
         this.measureSetTogglesExpandButton = page.getByTestId("risk-page_measure-set-toggles-expand-button");
+        // Hovering a set below the timeline opens a tooltip with its name and measure count, and its
+        // description as a second line when it has one.
+        this.measureSetTooltips = page.getByRole("tooltip");
+        this.measureSetDescriptions = page.getByTestId("risk-page_measure-set-description");
 
         // MUI puts the interactive combobox (and its aria-disabled state) on an inner element,
         // not on the root the data-testid sits on.
@@ -215,6 +221,14 @@ export class RiskPage extends BasePage {
     async expandMeasureSetToggles(): Promise<void> {
         await this.measureSetTogglesExpandButton.click();
         await this.measureSetToggles.first().waitFor();
+    }
+
+    /**
+     * Hovers a measure set below the timeline. It is its name while the checkboxes are hidden and its
+     * checkbox with the name while they are shown; only one of the two exists at a time.
+     */
+    async hoverMeasureSet(measureSetName: string): Promise<void> {
+        await this.measureSetNames.or(this.measureSetToggles).filter({ hasText: measureSetName }).hover();
     }
 
     /** The checkbox that turns the measures of the given measure set on or off in the risk matrix. */

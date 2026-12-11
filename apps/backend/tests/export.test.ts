@@ -89,10 +89,27 @@ describe("export", () => {
         expect(res.body.measureSets).toHaveLength(1);
         expect(res.body.measureSets[0]).toMatchObject({
             name: "Default",
+            description: "",
             position: 0,
             isDefault: true,
             projectId,
         });
+    });
+
+    it("should export the description of a measure set", async () => {
+        const phase = await request(app)
+            .post(`/api/projects/${projectId}/system/measureSets`)
+            .send({ name: "Phase 1", description: "Roll-out to all teams" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(phase.statusCode).toEqual(200);
+
+        const res = await request(app)
+            .get("/api/export/" + projectId)
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.measureSets[1]).toMatchObject({ name: "Phase 1", description: "Roll-out to all teams" });
     });
 
     it("should export every measure together with its measure set", async () => {

@@ -77,6 +77,26 @@ const TimeSlider = styled(Slider)(({ theme }) => ({
     },
 }));
 
+interface MeasureSetTooltipTitleProps {
+    measureSet: MeasureSetToggle;
+    /** The name and the measure count of the set, as one text. */
+    optionText: string;
+}
+
+/** The hover text of a measure set: its name and measure count, followed by its description if it has one. */
+const MeasureSetTooltipTitle = ({ measureSet, optionText }: MeasureSetTooltipTitleProps) => (
+    <>
+        <Box component="span" sx={{ display: "block" }}>
+            {optionText}
+        </Box>
+        {measureSet.description !== "" && (
+            <Box component="span" sx={{ display: "block" }} data-testid="risk-page_measure-set-description">
+                {measureSet.description}
+            </Box>
+        )}
+    </>
+);
+
 interface MeasureSetNameLabelProps {
     measureSet: MeasureSetToggle;
 }
@@ -85,14 +105,14 @@ interface MeasureSetNameLabelProps {
  * The name of a measure set without its checkbox, shown while the checkboxes are hidden. The
  * slider renders it as the label of the set's mark, so it is centered below the mark. The name
  * is cut off when it gets too long for the room below the mark; the tooltip carries the full
- * text, including the measure count.
+ * text, including the measure count and the description.
  */
 const MeasureSetNameLabel = ({ measureSet }: MeasureSetNameLabelProps) => {
     const { t } = useTranslation("riskPage");
-    const description = t("measureSetToggles.option", { name: measureSet.name, count: measureSet.measureCount });
+    const optionText = t("measureSetToggles.option", { name: measureSet.name, count: measureSet.measureCount });
 
     return (
-        <Tooltip title={description}>
+        <Tooltip title={<MeasureSetTooltipTitle measureSet={measureSet} optionText={optionText} />}>
             <Typography
                 component="span"
                 variant="body2"
@@ -114,15 +134,15 @@ interface MeasureSetCheckboxLabelProps {
 /**
  * The checkbox of a measure set with its name below. The slider renders it as the label of the
  * set's mark, so it is centered below the mark. The name is cut off when it gets too long for
- * the room below the mark; the tooltip and the accessible name carry the full text, including
- * the measure count.
+ * the room below the mark; the tooltip carries the full text, including the measure count and
+ * the description, and the accessible name carries the name and the measure count.
  */
 const MeasureSetCheckboxLabel = ({ measureSet, onToggle }: MeasureSetCheckboxLabelProps) => {
     const { t } = useTranslation("riskPage");
-    const description = t("measureSetToggles.option", { name: measureSet.name, count: measureSet.measureCount });
+    const optionText = t("measureSetToggles.option", { name: measureSet.name, count: measureSet.measureCount });
 
     return (
-        <Tooltip title={description}>
+        <Tooltip title={<MeasureSetTooltipTitle measureSet={measureSet} optionText={optionText} />}>
             <FormControlLabel
                 data-testid="risk-page_measure-set-toggle"
                 labelPlacement="bottom"
@@ -134,7 +154,7 @@ const MeasureSetCheckboxLabel = ({ measureSet, onToggle }: MeasureSetCheckboxLab
                         size="small"
                         checked={measureSet.enabled}
                         onChange={() => onToggle(measureSet.id)}
-                        slotProps={{ input: { "aria-label": description } }}
+                        slotProps={{ input: { "aria-label": optionText } }}
                     />
                 }
                 label={measureSet.name}

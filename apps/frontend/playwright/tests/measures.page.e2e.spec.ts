@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { createCatalog, deleteCatalog, getCatalogs } from "../utils/catalog.api.ts";
 import { createProject, deleteProjects, getProjects } from "../utils/project.api.ts";
 import { createMeasure, createMeasures, getMeasures } from "../utils/measure.api.ts";
-import { createMeasureSets, getMeasureSets } from "../utils/measure-set.api.ts";
+import { createMeasureSet, createMeasureSets, getMeasureSets } from "../utils/measure-set.api.ts";
 import { buildTestId } from "../builder/test-data.builder.ts";
 import { MeasuresPage } from "../pages/measures.page.ts";
 import { CONFIDENTIALITY_LEVELS } from "#utils/confidentiality.ts";
@@ -364,6 +364,121 @@ test.describe("Measure sets tests", () => {
         expect(names).toEqual(MEASURE_SET_ORDER);
     });
 
+    test("Should add a measure set with a description", async ({ page, request }) => {
+        const pg = new MeasuresPage(page);
+        const token = await pg.getCsrfToken();
+        await pg.manageMeasureSetsButton.click();
+
+        await pg.measureSetNewNameInput.fill("Quarter 3");
+        await pg.measureSetNewDescriptionInput.fill("Roll-out to all teams");
+        await pg.measureSetAddButton.click();
+
+        await expect(pg.measureSetEntries).toHaveCount(MEASURE_SET_ORDER.length + 1);
+        await expect(pg.measureSetNewNameInput).toHaveValue("");
+        await expect(pg.measureSetNewDescriptionInput).toHaveValue("");
+        await expect.poll(() => pg.measureSetDescriptions()).toEqual(["", "", "", "Roll-out to all teams"]);
+        await expect
+            .poll(async () => (await getMeasureSets(request, token, projectId)).map((set) => set.description))
+            .toEqual(["", "", "", "Roll-out to all teams"]);
+    });
+
+    test("Should edit the description of a measure set, the default set included", async ({ page, request }) => {
+        const pg = new MeasuresPage(page);
+        const token = await pg.getCsrfToken();
+        await pg.manageMeasureSetsButton.click();
+        await expect.poll(() => pg.measureSetDescriptions()).toEqual(["", "", ""]);
+
+        await pg.measureSetDescriptionInputs.nth(1).fill("Pilot team only");
+        await pg.measureSetDescriptionInputs.nth(1).press("Enter");
+        await pg.measureSetDescriptionInputs.nth(0).fill("Not yet planned");
+        await pg.measureSetDescriptionInputs.nth(0).press("Enter");
+
+        await expect
+            .poll(async () => (await getMeasureSets(request, token, projectId)).map((set) => set.description))
+            .toEqual(["Not yet planned", "Pilot team only", ""]);
+        // The names stay as they are, and a reload shows the saved descriptions.
+        expect(await pg.measureSetNames()).toEqual(MEASURE_SET_ORDER);
+        await page.reload();
+        await expect.poll(() => pg.measureSetDescriptions()).toEqual(["Not yet planned", "Pilot team only", ""]);
+
+        await pg.measureSetDescriptionInputs.nth(1).fill("");
+        await pg.measureSetDescriptionInputs.nth(1).press("Enter");
+
+        await expect
+            .poll(async () => (await getMeasureSets(request, token, projectId)).map((set) => set.description))
+            .toEqual(["Not yet planned", "", ""]);
+    });
+
+    test("Should keep the description of a measure set when it is renamed", async ({ page, request }) => {
+        const pg = new MeasuresPage(page);
+        const token = await pg.getCsrfToken();
+        await createMeasureSet(request, token, projectId, "Quarter 3", "Third quarter");
+        await page.reload();
+        await pg.manageMeasureSetsButton.click();
+        await expect.poll(() => pg.measureSetNames()).toEqual([...MEASURE_SET_ORDER, "Quarter 3"]);
+
+        await pg.measureSetNameInputs.nth(3).fill("Sprint C");
+        await pg.measureSetNameInputs.nth(3).press("Enter");
+
+        await expect
+            .poll(async () => (await getMeasureSets(request, token, projectId)).map((set) => set.name))
+            .toEqual([...MEASURE_SET_ORDER, "Sprint C"]);
+        const renamed = (await getMeasureSets(request, token, projectId)).at(-1);
+        expect(renamed?.description).toBe("Third quarter");
+    });
+
+    test("Should not add a measure set with a name of more than 20 characters", async ({ page }) => {
+        const pg = new MeasuresPage(page);
+        await pg.manageMeasureSetsButton.click();
+
+        await pg.measureSetNewNameInput.fill("x".repeat(21));
+        await pg.measureSetAddButton.click();
+        await expect(page.getByText("Name must be at most 20 characters long")).toBeVisible();
+        await expect(pg.measureSetEntries).toHaveCount(MEASURE_SET_ORDER.length);
+
+        // The limit itself is still a valid name.
+        await pg.measureSetNewNameInput.fill("x".repeat(20));
+        await expect(page.getByText("Name must be at most 20 characters long")).toBeHidden();
+        await pg.measureSetAddButton.click();
+        await expect(pg.measureSetEntries).toHaveCount(MEASURE_SET_ORDER.length + 1);
+    });
+
+    test("Should not rename a measure set to a name of more than 20 characters", async ({ page, request }) => {
+        const pg = new MeasuresPage(page);
+        const token = await pg.getCsrfToken();
+        await pg.manageMeasureSetsButton.click();
+
+        await pg.measureSetNameInputs.nth(1).fill("x".repeat(21));
+        await pg.measureSetNameInputs.nth(1).press("Enter");
+
+        await expect(page.getByText("Name must be at most 20 characters long")).toBeVisible();
+        const names = (await getMeasureSets(request, token, projectId)).map((set) => set.name);
+        expect(names).toEqual(MEASURE_SET_ORDER);
+    });
+
+    test("Should not close the dialog while a rejected name is still typed", async ({ page }) => {
+        const pg = new MeasuresPage(page);
+        await pg.manageMeasureSetsButton.click();
+        await expect(pg.measureSetCloseButton).toBeEnabled();
+
+        // Leaving the field does not drop what was typed, the dialog does not close over it either.
+        await pg.measureSetNameInputs.nth(1).fill("x".repeat(21));
+        await pg.measureSetDescriptionInputs.nth(1).click();
+        await expect(page.getByText("Name must be at most 20 characters long")).toBeVisible();
+        await expect(pg.measureSetCloseButton).toBeDisabled();
+        // A click beside the dialog is a click on the container that holds it, in front of the backdrop.
+        await page.locator(".MuiDialog-container").click({ position: { x: 5, y: 5 } });
+        await expect(page).toHaveURL(`/projects/${projectId}/measures/sets`);
+        await expect(pg.measureSetNameInputs.nth(1)).toHaveValue("x".repeat(21));
+
+        // Reverting the edit is the way out, besides fixing the name.
+        await pg.measureSetNameInputs.nth(1).press("Escape");
+        await expect(pg.measureSetNameInputs.nth(1)).toHaveValue("Quarter 1");
+        await expect(pg.measureSetCloseButton).toBeEnabled();
+        await pg.measureSetCloseButton.click();
+        await expect(page).toHaveURL(`/projects/${projectId}/measures`);
+    });
+
     test("Should reorder the measure sets", async ({ page, request }) => {
         const pg = new MeasuresPage(page);
         const token = await pg.getCsrfToken();
@@ -425,6 +540,9 @@ test.describe("Measure sets tests", () => {
         ).toBeVisible();
         await pg.confirmButton.click();
 
+        // Wait for the deleted entry to leave the dialog first: reading the names while it is still
+        // there makes the last read hang once the entry is gone.
+        await expect(pg.measureSetEntries).toHaveCount(2);
         await expect.poll(() => pg.measureSetNames()).toEqual([DEFAULT_MEASURE_SET, "Quarter 2"]);
         await pg.measureSetCloseButton.click();
 

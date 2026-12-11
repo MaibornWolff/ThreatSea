@@ -11,14 +11,15 @@ export async function getMeasureSets(
     return fetchApi(request, token, "GET", `/projects/${projectId}/system/measureSets`);
 }
 
-/** Appends a measure set to the end of the project's order. */
+/** Appends a measure set to the end of the project's order. The description is optional. */
 export async function createMeasureSet(
     request: APIRequestContext,
     token: string,
     projectId: number,
-    name: string
+    name: string,
+    description?: string
 ): Promise<MeasureSet> {
-    return fetchApi(request, token, "POST", `/projects/${projectId}/system/measureSets`, { name });
+    return fetchApi(request, token, "POST", `/projects/${projectId}/system/measureSets`, { name, description });
 }
 
 /** Appends the measure sets one after the other, so they end up in the given order. */

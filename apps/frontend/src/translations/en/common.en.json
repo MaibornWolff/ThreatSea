@@ -123,7 +123,7 @@
     "measureSetRequired": "Measure set required",
     "memberRequired": "Member required",
     "nameRequired": "Name required",
-    "nameTooLong": "Name must be at most 256 characters long",
+    "nameTooLong": "Name must be at most {{maxLength}} characters long",
     "textTooLong": "Text must be at most 65535 characters long",
     "pointOfAttackRequired": "Point of Attack required",
     "probabilityRequired": "Probability required",

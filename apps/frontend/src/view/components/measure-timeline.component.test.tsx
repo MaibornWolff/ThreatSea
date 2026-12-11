@@ -16,8 +16,8 @@ const timelineAt = (sliderIndex: number): TimelineData => ({
 });
 
 const measureSets: MeasureSetToggle[] = [
-    { id: 1, name: "Quarter 1", measureCount: 1, enabled: true },
-    { id: 2, name: "Quarter 2", measureCount: 4, enabled: false },
+    { id: 1, name: "Quarter 1", description: "", measureCount: 1, enabled: true },
+    { id: 2, name: "Quarter 2", description: "Roll-out to all teams", measureCount: 4, enabled: false },
 ];
 
 const renderTimeline = (timeline: TimelineData, toggles: MeasureSetToggle[] = measureSets, isExpanded = true) => {
@@ -199,6 +199,29 @@ describe("MeasureTimeline", () => {
             expect(await screen.findByRole("tooltip")).toHaveTextContent("Quarter 2 (4 measures)");
         });
 
+        it("shows the description of the set in the tooltip", async () => {
+            const user = userEvent.setup();
+            renderTimeline(timelineAt(-1));
+
+            await user.hover(screen.getByText("Quarter 2"));
+
+            const tooltip = await screen.findByRole("tooltip");
+            expect(within(tooltip).getByTestId("risk-page_measure-set-description")).toHaveTextContent(
+                "Roll-out to all teams"
+            );
+        });
+
+        it("shows no description line in the tooltip of a set without a description", async () => {
+            const user = userEvent.setup();
+            renderTimeline(timelineAt(-1));
+
+            await user.hover(screen.getByText("Quarter 1"));
+
+            const tooltip = await screen.findByRole("tooltip");
+            expect(tooltip).toHaveTextContent("Quarter 1 (1 measure)");
+            expect(within(tooltip).queryByTestId("risk-page_measure-set-description")).not.toBeInTheDocument();
+        });
+
         it("moves the slider when it is pressed on the slider itself", () => {
             giveElementsAWidthOf100();
             const { onChange, container } = renderTimeline(timelineAt(-1));
@@ -320,6 +343,29 @@ describe("MeasureTimeline", () => {
             await user.hover(screen.getByText("Quarter 2"));
 
             expect(await screen.findByRole("tooltip")).toHaveTextContent("Quarter 2 (4 measures)");
+        });
+
+        it("shows the description of the set in the tooltip", async () => {
+            const user = userEvent.setup();
+            renderTimeline(timelineAt(-1), measureSets, false);
+
+            await user.hover(screen.getByText("Quarter 2"));
+
+            const tooltip = await screen.findByRole("tooltip");
+            expect(within(tooltip).getByTestId("risk-page_measure-set-description")).toHaveTextContent(
+                "Roll-out to all teams"
+            );
+        });
+
+        it("shows no description line in the tooltip of a set without a description", async () => {
+            const user = userEvent.setup();
+            renderTimeline(timelineAt(-1), measureSets, false);
+
+            await user.hover(screen.getByText("Quarter 1"));
+
+            const tooltip = await screen.findByRole("tooltip");
+            expect(tooltip).toHaveTextContent("Quarter 1 (1 measure)");
+            expect(within(tooltip).queryByTestId("risk-page_measure-set-description")).not.toBeInTheDocument();
         });
 
         it("still shows the current mark above the thumb", () => {

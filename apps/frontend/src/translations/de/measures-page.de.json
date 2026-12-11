@@ -10,7 +10,7 @@
   "manageMeasureSets": "Maßnahmensets verwalten",
   "measureSets": {
     "title": "Maßnahmensets",
-    "description": "Maßnahmensets fassen Maßnahmen zusammen. Ihre Reihenfolge bestimmt den Zeitstrahl auf der Risikoseite und die Meilensteine im Report.",
+    "description": "Maßnahmensets fassen Maßnahmen zusammen. Ihre Reihenfolge bestimmt den Zeitstrahl auf der Risikoseite und die Meilensteine im Report. Die optionale Beschreibung wird angezeigt, wenn Sie auf der Risikoseite mit der Maus über ein Set im Zeitstrahl fahren.",
     "defaultBadge": "Standard",
     "measureCount_one": "{{count}} Maßnahme",
     "measureCount_other": "{{count}} Maßnahmen",
@@ -22,6 +22,8 @@
     "deleteMessageWithMeasures_one": "Wollen Sie wirklich das Maßnahmenset '{{name}}' löschen? Die {{count}} Maßnahme wird in das Standard-Maßnahmenset '{{defaultName}}' verschoben.",
     "deleteMessageWithMeasures_other": "Wollen Sie wirklich das Maßnahmenset '{{name}}' löschen? Die {{count}} Maßnahmen werden in das Standard-Maßnahmenset '{{defaultName}}' verschoben.",
     "newName": "Neues Maßnahmenset",
+    "descriptionLabel": "Beschreibung",
+    "newDescription": "Beschreibung (optional)",
     "closeBtn": "Schließen"
   }
 }

@@ -141,13 +141,14 @@ export async function createDefaultMeasureSet(
  * import transaction, where the new project is not visible to anyone else yet, so no project lock is taken.
  *
  * @param {number} projectId - The id of the freshly created project.
- * @param importedMeasureSets - The exported measure sets.
+ * @param importedMeasureSets - The exported measure sets. A missing description is imported as an empty one.
  * @param {TransactionType} transaction - The import transaction.
  * @returns {Promise<Map<number, number>>} A promise that resolves to a map of exported set id to new set id.
  */
 export async function importMeasureSets(
     projectId: number,
-    importedMeasureSets: Pick<MeasureSet, "id" | "name" | "position" | "isDefault">[],
+    importedMeasureSets: (Pick<MeasureSet, "id" | "name" | "position" | "isDefault"> &
+        Partial<Pick<MeasureSet, "description">>)[],
     transaction: TransactionType
 ): Promise<Map<number, number>> {
     const orderedMeasureSets = [...importedMeasureSets].sort(
@@ -162,7 +163,11 @@ export async function importMeasureSets(
         const defaultMeasureSet = await getDefaultMeasureSet(projectId, transaction);
         await transaction
             .update(measureSets)
-            .set({ name: importedDefault.name, position: orderedMeasureSets.indexOf(importedDefault) })
+            .set({
+                name: importedDefault.name,
+                description: importedDefault.description ?? "",
+                position: orderedMeasureSets.indexOf(importedDefault),
+            })
             .where(eq(measureSets.id, defaultMeasureSet.id));
         measureSetIdsDict.set(importedDefault.id, defaultMeasureSet.id);
     }
@@ -174,7 +179,13 @@ export async function importMeasureSets(
 
         const [measureSet] = await transaction
             .insert(measureSets)
-            .values({ name: importedMeasureSet.name, position: index + positionOffset, isDefault: false, projectId })
+            .values({
+                name: importedMeasureSet.name,
+                description: importedMeasureSet.description ?? "",
+                position: index + positionOffset,
+                isDefault: false,
+                projectId,
+            })
             .returning();
 
         if (!measureSet) {
@@ -227,10 +238,14 @@ async function renumberMeasureSets(transaction: TransactionType, projectId: numb
  *
  * @param {number} projectId - The id of the project.
  * @param {string} name - The name of the measure set.
+ * @param {string} description - The optional description of the measure set. Defaults to an empty string.
  * @returns {Promise<MeasureSet>} A promise that resolves to the created measure set.
  * @throws {ConflictError} If a measure set with this name already exists in the project.
  */
-export async function createMeasureSet(projectId: number, name: string): Promise<MeasureSet> {
+export async function createMeasureSet(
+    projectId: number,
+    { name, description = "" }: { name: string; description?: string | undefined }
+): Promise<MeasureSet> {
     return await db.transaction(async (transaction) => {
         await lockProject(transaction, projectId);
         await assertNameIsUnique(transaction, projectId, name);
@@ -243,7 +258,7 @@ export async function createMeasureSet(projectId: number, name: string): Promise
 
         const [measureSet] = await transaction
             .insert(measureSets)
-            .values({ name, position: nextPosition, isDefault: false, projectId })
+            .values({ name, description, position: nextPosition, isDefault: false, projectId })
             .returning();
 
         if (!measureSet) {
@@ -255,17 +270,22 @@ export async function createMeasureSet(projectId: number, name: string): Promise
 }
 
 /**
- * Renames a measure set. The default set can be renamed as well.
+ * Updates the name and description of a measure set. The default set can be updated as well.
  *
  * @param {number} projectId - The id of the project.
  * @param {number} measureSetId - The id of the measure set.
  * @param {string} name - The new name.
+ * @param {string} description - The new description. An omitted description keeps the stored one.
  * @returns {Promise<MeasureSet>} A promise that resolves to the updated measure set.
  * @throws {NotFoundError} If the measure set does not exist.
  * @throws {BadRequestError} If the measure set belongs to another project.
  * @throws {ConflictError} If another measure set of the project already has this name.
  */
-export async function updateMeasureSet(projectId: number, measureSetId: number, name: string): Promise<MeasureSet> {
+export async function updateMeasureSet(
+    projectId: number,
+    measureSetId: number,
+    { name, description }: { name: string; description?: string | undefined }
+): Promise<MeasureSet> {
     return await db.transaction(async (transaction) => {
         await lockProject(transaction, projectId);
         await getMeasureSetOfProject(projectId, measureSetId, transaction);
@@ -273,7 +293,7 @@ export async function updateMeasureSet(projectId: number, measureSetId: number, 
 
         const [measureSet] = await transaction
             .update(measureSets)
-            .set({ name })
+            .set({ name, description })
             .where(and(eq(measureSets.id, measureSetId), eq(measureSets.projectId, projectId)))
             .returning();
 

@@ -158,20 +158,27 @@ describe("useMeasureSets", () => {
     });
 
     describe("createMeasureSet", () => {
-        it("sends the name for the project and adds the created set at the end", async () => {
-            api.createMeasureSet.mockResolvedValue(createMeasureSet({ id: 4, name: "Quarter 3", position: 3 }));
+        it("sends the name and description for the project and adds the created set at the end", async () => {
+            api.createMeasureSet.mockResolvedValue(
+                createMeasureSet({ id: 4, name: "Quarter 3", description: "Roll-out", position: 3 })
+            );
             const { result } = renderHook(() => useMeasureSets({ projectId: 1 }), {
                 wrapper: makeWrapper(storeWith(threeSets())),
             });
 
             act(() => {
-                result.current.createMeasureSet("Quarter 3");
+                result.current.createMeasureSet({ name: "Quarter 3", description: "Roll-out" });
             });
 
             await waitFor(() =>
                 expect(names(result.current.items)).toEqual(["Default", "Quarter 1", "Quarter 2", "Quarter 3"])
             );
-            expect(api.createMeasureSet).toHaveBeenCalledWith({ projectId: 1, name: "Quarter 3" });
+            expect(api.createMeasureSet).toHaveBeenCalledWith({
+                projectId: 1,
+                name: "Quarter 3",
+                description: "Roll-out",
+            });
+            expect(result.current.items[3]?.description).toBe("Roll-out");
         });
 
         it("leaves the sets untouched when the request fails", async () => {
@@ -180,7 +187,7 @@ describe("useMeasureSets", () => {
             const { result } = renderHook(() => useMeasureSets({ projectId: 1 }), { wrapper: makeWrapper(store) });
 
             act(() => {
-                result.current.createMeasureSet("Quarter 1");
+                result.current.createMeasureSet({ name: "Quarter 1", description: "" });
             });
 
             await waitFor(() => expect(store.getState().alert.type).toBe("error"));
@@ -188,23 +195,29 @@ describe("useMeasureSets", () => {
         });
     });
 
-    describe("renameMeasureSet", () => {
-        it("sends the new name for the given set and shows it", async () => {
+    describe("updateMeasureSet", () => {
+        it("sends the new name and description for the given set and shows them", async () => {
             const sets = threeSets();
-            api.updateMeasureSet.mockResolvedValue({ ...sets[1]!, name: "Q1 2026" });
+            api.updateMeasureSet.mockResolvedValue({ ...sets[1]!, name: "Q1 2026", description: "First quarter" });
             const { result } = renderHook(() => useMeasureSets({ projectId: 1 }), {
                 wrapper: makeWrapper(storeWith(sets)),
             });
 
             act(() => {
-                result.current.renameMeasureSet(sets[1]!, "Q1 2026");
+                result.current.updateMeasureSet(sets[1]!, { name: "Q1 2026", description: "First quarter" });
             });
 
             await waitFor(() => expect(names(result.current.items)).toEqual(["Default", "Q1 2026", "Quarter 2"]));
-            expect(api.updateMeasureSet).toHaveBeenCalledWith({ id: 2, projectId: 1, name: "Q1 2026" });
+            expect(api.updateMeasureSet).toHaveBeenCalledWith({
+                id: 2,
+                projectId: 1,
+                name: "Q1 2026",
+                description: "First quarter",
+            });
+            expect(result.current.items[1]?.description).toBe("First quarter");
         });
 
-        it("can rename the default set", async () => {
+        it("can update the default set", async () => {
             const sets = threeSets();
             api.updateMeasureSet.mockResolvedValue({ ...sets[0]!, name: "Backlog" });
             const { result } = renderHook(() => useMeasureSets({ projectId: 1 }), {
@@ -212,7 +225,7 @@ describe("useMeasureSets", () => {
             });
 
             act(() => {
-                result.current.renameMeasureSet(sets[0]!, "Backlog");
+                result.current.updateMeasureSet(sets[0]!, { name: "Backlog", description: "" });
             });
 
             await waitFor(() => expect(result.current.defaultMeasureSet?.name).toBe("Backlog"));

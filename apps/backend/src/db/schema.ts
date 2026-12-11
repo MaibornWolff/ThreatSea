@@ -240,12 +240,13 @@ export const measureImpacts = pgTable(
 // bulk reorder never collides mid-update; reads order by (position, id).
 export type MeasureSet = typeof measureSets.$inferSelect;
 export type CreateMeasureSet = Omit<typeof measureSets.$inferInsert, DefaultFields>;
-export type UpdateMeasureSet = Pick<CreateMeasureSet, "name">;
+export type UpdateMeasureSet = Pick<CreateMeasureSet, "name" | "description">;
 export const measureSets = pgTable(
     "measure_sets",
     {
         id: integer().notNull().primaryKey().generatedByDefaultAsIdentity(),
-        name: varchar({ length: 255 }).notNull(),
+        name: varchar({ length: 20 }).notNull(),
+        description: varchar({ length: 255 }).notNull().default(""),
         position: integer().notNull(),
         isDefault: boolean().notNull().default(false),
         createdAt: timestamp({ mode: "string", withTimezone: true })

@@ -5,6 +5,10 @@ import request from "supertest";
 import { and, eq } from "drizzle-orm";
 import { db } from "#db/index.js";
 import { catalogs, measureSets, projects, usersCatalogs, usersProjects } from "#db/schema.js";
+import {
+    MAX_MEASURE_SET_DESCRIPTION_LENGTH,
+    MAX_MEASURE_SET_NAME_LENGTH,
+} from "#middlewares/input-validations/validator-messages.js";
 import { app } from "#server.js";
 import { getDefaultMeasureSet, getMeasureSets } from "#services/measure-sets.service.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
@@ -41,15 +45,32 @@ const createCatalog = async (language: LANGUAGES): Promise<number> => {
 
 const measureSetsUrl = (forProjectId: number = projectId) => `/api/projects/${forProjectId}/system/measureSets`;
 
-const createMeasureSet = async (name: string, forProjectId: number = projectId) => {
+const createMeasureSet = async (name: string, forProjectId: number = projectId, description?: string) => {
     const response = await request(app)
         .post(measureSetsUrl(forProjectId))
-        .send({ name })
+        .send({ name, description })
         .set("X-CSRF-TOKEN", csrfToken)
         .set("Cookie", cookies);
     expect(response.statusCode).toEqual(200);
-    return response.body as { id: number; name: string; position: number; isDefault: boolean; projectId: number };
+    return response.body as {
+        id: number;
+        name: string;
+        description: string;
+        position: number;
+        isDefault: boolean;
+        projectId: number;
+    };
 };
+
+const postMeasureSet = (body: object) =>
+    request(app).post(measureSetsUrl()).send(body).set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
+
+const putMeasureSet = (measureSetId: number, body: object) =>
+    request(app)
+        .put(`${measureSetsUrl()}/${measureSetId}`)
+        .send(body)
+        .set("X-CSRF-TOKEN", csrfToken)
+        .set("Cookie", cookies);
 
 const createMeasure = async (name: string, measureSetId?: number, forProjectId: number = projectId) => {
     const response = await request(app)
@@ -67,7 +88,7 @@ const listMeasureSets = async (forProjectId: number = projectId) => {
         .set("X-CSRF-TOKEN", csrfToken)
         .set("Cookie", cookies);
     expect(response.statusCode).toEqual(200);
-    return response.body as { id: number; name: string; position: number; isDefault: boolean }[];
+    return response.body as { id: number; name: string; description: string; position: number; isDefault: boolean }[];
 };
 
 const reorder = (measureSetIds: unknown, forProjectId: number = projectId) =>
@@ -145,7 +166,7 @@ describe("default measure set", () => {
 describe("list and create measure sets", () => {
     it("should list the sets of a project only", async () => {
         const otherProjectId = await createProject();
-        await createMeasureSet("Only in the other project", otherProjectId);
+        await createMeasureSet("Other project only", otherProjectId);
 
         const sets = await listMeasureSets();
 
@@ -203,20 +224,99 @@ describe("list and create measure sets", () => {
     });
 
     it("should not create a set without a usable name", async () => {
-        for (const body of [{}, { name: "" }, { name: "   " }, { name: "x".repeat(256) }]) {
-            const response = await request(app)
-                .post(measureSetsUrl())
-                .send(body)
-                .set("X-CSRF-TOKEN", csrfToken)
-                .set("Cookie", cookies);
+        for (const body of [{}, { name: "" }, { name: "   " }, { name: "x".repeat(MAX_MEASURE_SET_NAME_LENGTH + 1) }]) {
+            const response = await postMeasureSet(body);
 
             expect(response.statusCode).toEqual(400);
             expect(response.body.validationErrors).toBeDefined();
         }
     });
+
+    it("should accept a name of exactly the maximum length", async () => {
+        const name = "x".repeat(MAX_MEASURE_SET_NAME_LENGTH);
+
+        const measureSet = await createMeasureSet(name);
+
+        expect(measureSet.name).toBe(name);
+    });
+
+    it("should measure the maximum name length after trimming", async () => {
+        const name = "x".repeat(MAX_MEASURE_SET_NAME_LENGTH);
+
+        const measureSet = await createMeasureSet(`  ${name}  `);
+
+        expect(measureSet.name).toBe(name);
+    });
+
+    it("should not persist a set whose name is too long", async () => {
+        await postMeasureSet({ name: "x".repeat(MAX_MEASURE_SET_NAME_LENGTH + 1) });
+
+        expect(await listMeasureSets()).toHaveLength(1);
+    });
 });
 
-describe("rename a measure set", () => {
+describe("measure set description", () => {
+    it("should be empty for the default set of a new project", async () => {
+        const sets = await listMeasureSets();
+
+        expect(sets[0]).toMatchObject({ isDefault: true, description: "" });
+    });
+
+    it("should default to empty when it is omitted on create", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+
+        expect(measureSet.description).toBe("");
+        expect((await listMeasureSets())[1]).toMatchObject({ name: "Phase 1", description: "" });
+    });
+
+    it("should be stored when it is given on create", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "Roll-out to all teams");
+
+        expect(measureSet.description).toBe("Roll-out to all teams");
+        expect((await listMeasureSets())[1]).toMatchObject({ name: "Phase 1", description: "Roll-out to all teams" });
+    });
+
+    it("should be trimmed", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "  Roll-out  ");
+
+        expect(measureSet.description).toBe("Roll-out");
+    });
+
+    it("should accept an empty description", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "");
+
+        expect(measureSet.description).toBe("");
+    });
+
+    it("should accept a description of exactly the maximum length", async () => {
+        const description = "x".repeat(MAX_MEASURE_SET_DESCRIPTION_LENGTH);
+
+        const measureSet = await createMeasureSet("Phase 1", projectId, description);
+
+        expect(measureSet.description).toBe(description);
+    });
+
+    it("should not create a set with a description that is too long", async () => {
+        const response = await postMeasureSet({
+            name: "Phase 1",
+            description: "x".repeat(MAX_MEASURE_SET_DESCRIPTION_LENGTH + 1),
+        });
+
+        expect(response.statusCode).toEqual(400);
+        expect(response.body.validationErrors).toBeDefined();
+        expect(await listMeasureSets()).toHaveLength(1);
+    });
+
+    it("should not create a set with a null description", async () => {
+        const response = await postMeasureSet({ name: "Phase 1", description: null });
+
+        expect(response.statusCode).toEqual(400);
+        expect(response.body.validationErrors).toBeDefined();
+        expect(await listMeasureSets()).toHaveLength(1);
+    });
+});
+
+describe("update a measure set", () => {
     it("should rename a set", async () => {
         const measureSet = await createMeasureSet("Phase 1");
 
@@ -278,6 +378,105 @@ describe("rename a measure set", () => {
             .set("Cookie", cookies);
 
         expect(response.statusCode).toEqual(400);
+    });
+
+    it("should keep the description when only the name is sent", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "Roll-out to all teams");
+
+        const response = await putMeasureSet(measureSet.id, { name: "Phase one" });
+
+        expect(response.statusCode).toEqual(200);
+        expect(response.body).toMatchObject({ name: "Phase one", description: "Roll-out to all teams" });
+        expect((await listMeasureSets())[1]).toMatchObject({ name: "Phase one", description: "Roll-out to all teams" });
+    });
+
+    it("should keep the name when only the description is changed", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "Roll-out to all teams");
+
+        const response = await putMeasureSet(measureSet.id, { name: "Phase 1", description: "Pilot team only" });
+
+        expect(response.statusCode).toEqual(200);
+        expect(response.body).toMatchObject({ name: "Phase 1", description: "Pilot team only" });
+        expect((await listMeasureSets())[1]).toMatchObject({ name: "Phase 1", description: "Pilot team only" });
+    });
+
+    it("should change the name and the description together", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "Roll-out to all teams");
+
+        const response = await putMeasureSet(measureSet.id, { name: "Phase one", description: "Pilot team only" });
+
+        expect(response.statusCode).toEqual(200);
+        expect(response.body).toMatchObject({ name: "Phase one", description: "Pilot team only" });
+    });
+
+    it("should clear the description with an empty one", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "Roll-out to all teams");
+
+        const response = await putMeasureSet(measureSet.id, { name: "Phase 1", description: "" });
+
+        expect(response.statusCode).toEqual(200);
+        expect(response.body.description).toBe("");
+        expect((await listMeasureSets())[1]?.description).toBe("");
+    });
+
+    it("should trim the description", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const response = await putMeasureSet(measureSet.id, { name: "Phase 1", description: "  Pilot  " });
+
+        expect(response.body.description).toBe("Pilot");
+    });
+
+    it("should describe the default set and keep it the default", async () => {
+        const defaultMeasureSet = await getDefaultMeasureSet(projectId);
+
+        const response = await putMeasureSet(defaultMeasureSet.id, { name: "Default", description: "Not yet planned" });
+
+        expect(response.statusCode).toEqual(200);
+        expect(response.body).toMatchObject({ isDefault: true, description: "Not yet planned" });
+    });
+
+    it("should accept the maximum name and description length", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+        const name = "x".repeat(MAX_MEASURE_SET_NAME_LENGTH);
+        const description = "y".repeat(MAX_MEASURE_SET_DESCRIPTION_LENGTH);
+
+        const response = await putMeasureSet(measureSet.id, { name, description });
+
+        expect(response.statusCode).toEqual(200);
+        expect(response.body).toMatchObject({ name, description });
+    });
+
+    it("should not rename a set to a name that is too long", async () => {
+        const measureSet = await createMeasureSet("Phase 1");
+
+        const response = await putMeasureSet(measureSet.id, { name: "x".repeat(MAX_MEASURE_SET_NAME_LENGTH + 1) });
+
+        expect(response.statusCode).toEqual(400);
+        expect(response.body.validationErrors).toBeDefined();
+        expect((await listMeasureSets())[1]?.name).toBe("Phase 1");
+    });
+
+    it("should not change a set to a description that is too long", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "Roll-out to all teams");
+
+        const response = await putMeasureSet(measureSet.id, {
+            name: "Phase 1",
+            description: "x".repeat(MAX_MEASURE_SET_DESCRIPTION_LENGTH + 1),
+        });
+
+        expect(response.statusCode).toEqual(400);
+        expect(response.body.validationErrors).toBeDefined();
+        expect((await listMeasureSets())[1]?.description).toBe("Roll-out to all teams");
+    });
+
+    it("should not change a set to a null description", async () => {
+        const measureSet = await createMeasureSet("Phase 1", projectId, "Roll-out to all teams");
+
+        const response = await putMeasureSet(measureSet.id, { name: "Phase 1", description: null });
+
+        expect(response.statusCode).toEqual(400);
+        expect((await listMeasureSets())[1]?.description).toBe("Roll-out to all teams");
     });
 
     it("should not rename a nonexistent set", async () => {

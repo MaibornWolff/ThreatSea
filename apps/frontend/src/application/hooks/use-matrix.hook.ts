@@ -66,6 +66,7 @@ export interface TimelineData {
 export interface MeasureSetToggle {
     id: number;
     name: string;
+    description: string;
     measureCount: number;
     enabled: boolean;
 }
@@ -261,6 +262,7 @@ export const useMatrix = ({ projectId, catalogId }: UseMatrixArgs) => {
             measureSets.map((measureSet) => ({
                 id: measureSet.id,
                 name: measureSet.name,
+                description: measureSet.description,
                 measureCount: measureCountByMeasureSetId.get(measureSet.id) ?? 0,
                 enabled: enabledMeasureSetIds.has(measureSet.id),
             })),

@@ -6,6 +6,8 @@ import { useAppDispatch, useAppSelector } from "./use-app-redux.hook.ts";
 
 export type MeasureSetMoveDirection = "up" | "down";
 
+export type MeasureSetDetails = Pick<MeasureSet, "name" | "description">;
+
 export const useMeasureSets = ({ projectId }: { projectId: number }) => {
     const dispatch = useAppDispatch();
 
@@ -20,12 +22,12 @@ export const useMeasureSets = ({ projectId }: { projectId: number }) => {
         dispatch(MeasureSetsActions.getMeasureSets({ projectId }));
     }, [projectId, dispatch]);
 
-    const createMeasureSet = (name: string) => {
-        dispatch(MeasureSetsActions.createMeasureSet({ projectId, name }));
+    const createMeasureSet = ({ name, description }: MeasureSetDetails) => {
+        dispatch(MeasureSetsActions.createMeasureSet({ projectId, name, description }));
     };
 
-    const renameMeasureSet = (measureSet: MeasureSet, name: string) => {
-        dispatch(MeasureSetsActions.updateMeasureSet({ id: measureSet.id, projectId, name }));
+    const updateMeasureSet = (measureSet: MeasureSet, { name, description }: MeasureSetDetails) => {
+        dispatch(MeasureSetsActions.updateMeasureSet({ id: measureSet.id, projectId, name, description }));
     };
 
     const reorderMeasureSets = (measureSetIds: number[]) => {
@@ -55,7 +57,7 @@ export const useMeasureSets = ({ projectId }: { projectId: number }) => {
         isPending,
         loadMeasureSets,
         createMeasureSet,
-        renameMeasureSet,
+        updateMeasureSet,
         reorderMeasureSets,
         moveMeasureSet,
         deleteMeasureSet,

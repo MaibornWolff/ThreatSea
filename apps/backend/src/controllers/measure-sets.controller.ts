@@ -41,7 +41,8 @@ export async function createMeasureSet(
     next: NextFunction
 ): Promise<void> {
     try {
-        const measureSet = await MeasureSetsService.createMeasureSet(request.params.projectId, request.body.name);
+        const { name, description } = request.body;
+        const measureSet = await MeasureSetsService.createMeasureSet(request.params.projectId, { name, description });
 
         response.json(measureSet);
     } catch (error) {
@@ -74,7 +75,7 @@ export async function reorderMeasureSets(
 }
 
 /**
- * Renames a measure set.
+ * Updates the name and description of a measure set.
  *
  * @param {request} request - The http request.
  * @param {Response} response - The http response.
@@ -86,9 +87,10 @@ export async function updateMeasureSet(
     next: NextFunction
 ): Promise<void> {
     const { projectId, measureSetId } = request.params;
+    const { name, description } = request.body;
 
     try {
-        const measureSet = await MeasureSetsService.updateMeasureSet(projectId, measureSetId, request.body.name);
+        const measureSet = await MeasureSetsService.updateMeasureSet(projectId, measureSetId, { name, description });
 
         response.json(measureSet);
     } catch (error) {

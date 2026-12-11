@@ -22,7 +22,9 @@ export class MeasuresPage extends BasePage {
     // "Manage measure sets" dialog
     readonly measureSetEntries: Locator;
     readonly measureSetNameInputs: Locator;
+    readonly measureSetDescriptionInputs: Locator;
     readonly measureSetNewNameInput: Locator;
+    readonly measureSetNewDescriptionInput: Locator;
     readonly measureSetAddButton: Locator;
     readonly measureSetCloseButton: Locator;
 
@@ -65,7 +67,9 @@ export class MeasuresPage extends BasePage {
 
         this.measureSetEntries = page.locator('[data-testid="measure-sets-dialog_entry"]');
         this.measureSetNameInputs = page.locator('[data-testid="measure-sets-dialog_entry_name-input"]');
+        this.measureSetDescriptionInputs = page.locator('[data-testid="measure-sets-dialog_entry_description-input"]');
         this.measureSetNewNameInput = page.locator('[data-testid="measure-sets-dialog_new-name-input"]');
+        this.measureSetNewDescriptionInput = page.locator('[data-testid="measure-sets-dialog_new-description-input"]');
         this.measureSetAddButton = page.locator('[data-testid="measure-sets-dialog_add-button"]');
         this.measureSetCloseButton = page.locator('[data-testid="measure-sets-dialog_close-button"]');
 
@@ -101,6 +105,12 @@ export class MeasuresPage extends BasePage {
     /** The names of the measure sets in the "Manage measure sets" dialog, in display order. */
     async measureSetNames(): Promise<string[]> {
         const inputs = await this.measureSetNameInputs.all();
+        return Promise.all(inputs.map((input) => input.inputValue()));
+    }
+
+    /** The descriptions of the measure sets in the "Manage measure sets" dialog, in display order. */
+    async measureSetDescriptions(): Promise<string[]> {
+        const inputs = await this.measureSetDescriptionInputs.all();
         return Promise.all(inputs.map((input) => input.inputValue()));
     }
 

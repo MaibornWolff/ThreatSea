@@ -46,6 +46,7 @@ interface MeasureRow {
 interface MeasureSetRow {
     id: number;
     name: string;
+    description: string;
     position: number;
     isDefault: boolean;
 }
@@ -233,6 +234,9 @@ const orderedSetNames = (exported: ExportBody) =>
         .sort((a, b) => a.position - b.position || a.id - b.id)
         .map((measureSet) => measureSet.name);
 
+const descriptionBySetName = (exported: ExportBody) =>
+    Object.fromEntries(exported.measureSets.map((measureSet) => [measureSet.name, measureSet.description]));
+
 // Name of the set each measure sits in, keyed by measure name, so the assignment is comparable
 // across two imports despite remapped ids.
 const setNameByMeasureName = (exported: ExportBody) => {
@@ -264,8 +268,14 @@ describe("import/export round-trip of measure sets", () => {
         expect(orderedSetNames(source)).toEqual(["Default", "2025-03-20"]);
         const defaultSet = source.measureSets.find((measureSet) => measureSet.isDefault)!;
         const dateSet = source.measureSets.find((measureSet) => !measureSet.isDefault)!;
-        await apiRequest("put", `${systemUrl}/measureSets/${defaultSet.id}`, { name: "Backlog" });
-        const phase1 = await apiRequest("post", `${systemUrl}/measureSets`, { name: "Phase 1" });
+        await apiRequest("put", `${systemUrl}/measureSets/${defaultSet.id}`, {
+            name: "Backlog",
+            description: "Not yet planned",
+        });
+        const phase1 = await apiRequest("post", `${systemUrl}/measureSets`, {
+            name: "Phase 1",
+            description: "Roll-out to all teams",
+        });
         const phase2 = await apiRequest("post", `${systemUrl}/measureSets`, { name: "Phase 2" });
         await apiRequest("put", `${systemUrl}/measureSets/order`, {
             measureSetIds: [phase2.id, phase1.id, dateSet.id, defaultSet.id],
@@ -293,9 +303,15 @@ describe("import/export round-trip of measure sets", () => {
             "In phase 1": "Phase 1",
             "In phase 2": "Phase 2",
         });
+        expect(descriptionBySetName(exported)).toEqual({
+            Backlog: "Not yet planned",
+            "Phase 1": "Roll-out to all teams",
+            "Phase 2": "",
+            "2025-03-20": "",
+        });
     });
 
-    it("export -> import -> export preserves set names, order, default flag and assignments", async () => {
+    it("export -> import -> export preserves set names, descriptions, order, default flag and assignments", async () => {
         const first = await exportByName(SOURCE_NAME);
 
         const reimport = structuredClone(first);
@@ -305,6 +321,11 @@ describe("import/export round-trip of measure sets", () => {
         const second = await exportByName(COPY_NAME);
 
         expect(orderedSetNames(second)).toEqual(orderedSetNames(first));
+        expect(descriptionBySetName(second)).toEqual(descriptionBySetName(first));
+        expect(descriptionBySetName(second)).toMatchObject({
+            Backlog: "Not yet planned",
+            "Phase 1": "Roll-out to all teams",
+        });
         expect(setNameByMeasureName(second)).toEqual(setNameByMeasureName(first));
 
         // Exactly one default set, and it is the renamed one - the import reuses the project's own
@@ -317,6 +338,28 @@ describe("import/export round-trip of measure sets", () => {
         // The copy owns its sets: nothing points back into the source project.
         const sourceSetIds = new Set(first.measureSets.map((measureSet) => measureSet.id));
         expect(second.measureSets.some((measureSet) => sourceSetIds.has(measureSet.id))).toBe(false);
+    });
+
+    it("imports measure sets that carry no description as sets with an empty one", async () => {
+        const NAME = "measure-sets-no-description";
+        const body = structuredClone(await exportByName(SOURCE_NAME));
+        body.project.name = NAME;
+        // An export written before sets had a description. The default set is folded into the
+        // project's own default set, the others are inserted - both paths must fall back to "".
+        for (const measureSet of body.measureSets) {
+            delete (measureSet as Partial<MeasureSetRow>).description;
+        }
+
+        await importProject(body);
+
+        const exported = await exportByName(NAME);
+        expect(orderedSetNames(exported)).toEqual(["Phase 2", "Phase 1", "2025-03-20", "Backlog"]);
+        expect(descriptionBySetName(exported)).toEqual({
+            Backlog: "",
+            "Phase 1": "",
+            "Phase 2": "",
+            "2025-03-20": "",
+        });
     });
 
     it("puts measures without a usable measure set into the default set", async () => {
@@ -365,6 +408,7 @@ describe("import upgrades legacy exports", () => {
         const exported = await exportByName(NAME);
         expect(orderedSetNames(exported)).toEqual(["Default", "2025-01-05", "2025-03-20"]);
         expect(exported.measureSets.find((measureSet) => measureSet.isDefault)!.name).toBe("Default");
+        expect(descriptionBySetName(exported)).toEqual({ Default: "", "2025-01-05": "", "2025-03-20": "" });
         expect(setNameByMeasureName(exported)).toEqual({
             "Test measure": "2025-03-20",
             "Earlier measure": "2025-01-05",

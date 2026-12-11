@@ -622,6 +622,51 @@ test.describe("Risk page tests", () => {
             await expect(pg.timelineMarks).toHaveCount(3);
         });
 
+        test("Should show the description of a measure set when hovering its name", async ({ page, request }) => {
+            await createMeasureSet(request, ownerToken, projectId, "Quarter 2", "Roll-out to all teams");
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+            await expect(pg.measureSetToggles).toHaveCount(0);
+            // The description is for the hover only; the name below the mark stays short.
+            await expect(pg.measureSetNames).toHaveText([DEFAULT_MEASURE_SET, EXISTING_MEASURE_SET, "Quarter 2"]);
+            await expect(pg.measureSetDescriptions).toHaveCount(0);
+
+            await pg.hoverMeasureSet("Quarter 2");
+
+            await expect(pg.measureSetTooltips.filter({ hasText: "Quarter 2 (0 measures)" })).toBeVisible();
+            await expect(pg.measureSetDescriptions).toHaveText("Roll-out to all teams");
+        });
+
+        test("Should show the description of a measure set when hovering its checkbox", async ({ page, request }) => {
+            await createMeasureSet(request, ownerToken, projectId, "Quarter 2", "Roll-out to all teams");
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+            await pg.expandMeasureSetToggles();
+
+            await pg.hoverMeasureSet("Quarter 2");
+
+            await expect(pg.measureSetTooltips.filter({ hasText: "Quarter 2 (0 measures)" })).toBeVisible();
+            await expect(pg.measureSetDescriptions).toHaveText("Roll-out to all teams");
+            // The checkbox keeps its name and measure count as the accessible name.
+            await expect(pg.measureSetToggle("Quarter 2")).toHaveAccessibleName("Quarter 2 (0 measures)");
+        });
+
+        test("Should show only the description of the hovered measure set", async ({ page, request }) => {
+            await createMeasureSet(request, ownerToken, projectId, "Quarter 2", "Roll-out to all teams");
+            const pg = new RiskPage(page);
+            await pg.goto(projectId);
+
+            await pg.hoverMeasureSet("Quarter 2");
+            await expect(pg.measureSetDescriptions).toHaveText("Roll-out to all teams");
+
+            // "Quarter 1" has no description, so its tooltip is the name and the measure count alone.
+            await pg.hoverMeasureSet(EXISTING_MEASURE_SET);
+            await expect(
+                pg.measureSetTooltips.filter({ hasText: `${EXISTING_MEASURE_SET} (1 measure)` })
+            ).toBeVisible();
+            await expect(pg.measureSetDescriptions).toHaveCount(0);
+        });
+
         test("Should show and hide the toggles with the arrow right of the timeline", async ({ page }) => {
             const pg = new RiskPage(page);
             await pg.goto(projectId);

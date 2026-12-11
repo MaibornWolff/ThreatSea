@@ -24,6 +24,19 @@ describe("getNameError", () => {
         expect(getNameError("a".repeat(MAX_NAME_LENGTH + 1), notTaken)).toBe("nameTooLong");
     });
 
+    it("accepts a name of exactly a custom maximum length", () => {
+        expect(getNameError("a".repeat(20), notTaken, 20)).toBeUndefined();
+    });
+
+    it("rejects a name longer than a custom maximum length", () => {
+        expect(getNameError("a".repeat(21), notTaken, 20)).toBe("nameTooLong");
+    });
+
+    it("ignores the default maximum length when a custom one is given", () => {
+        expect(getNameError("a".repeat(MAX_NAME_LENGTH), notTaken, 20)).toBe("nameTooLong");
+        expect(getNameError("a".repeat(MAX_NAME_LENGTH), notTaken, MAX_NAME_LENGTH + 1)).toBeUndefined();
+    });
+
     it("asks whether the trimmed name is taken", () => {
         const isTaken = vi.fn(() => true);
 

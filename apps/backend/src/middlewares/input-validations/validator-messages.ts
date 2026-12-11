@@ -16,6 +16,9 @@ const LINE_OF_TOLERANCE_VALUES = (() => {
 
 export const MAX_NAME_LENGTH = 255;
 export const MAX_DESCRIPTION_LENGTH = 65535;
+// A measure set name is rendered under a mark of the risk timeline, so it has to stay short.
+export const MAX_MEASURE_SET_NAME_LENGTH = 20;
+export const MAX_MEASURE_SET_DESCRIPTION_LENGTH = 255;
 // Allows ~100 kB binary after base64 inflation (~33%) plus the `data:image/...;base64,` prefix.
 export const MAX_SYMBOL_LENGTH = 150_000;
 // Uploaded icon (component type): a base64 PNG, JPEG, WebP or SVG data URL only.

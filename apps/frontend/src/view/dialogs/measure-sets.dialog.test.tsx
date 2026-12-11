@@ -14,7 +14,7 @@ vi.mock("react-router", async (importOriginal) => {
 });
 
 const defaultSet = createMeasureSet({ id: 1, name: "Default", position: 0, isDefault: true });
-const quarterOne = createMeasureSet({ id: 2, name: "Quarter 1", position: 1 });
+const quarterOne = createMeasureSet({ id: 2, name: "Quarter 1", description: "First quarter", position: 1 });
 const quarterTwo = createMeasureSet({ id: 3, name: "Quarter 2", position: 2 });
 const measureSets = [defaultSet, quarterOne, quarterTwo];
 
@@ -28,7 +28,7 @@ interface SetupOptions {
 const renderDialog = ({ role = USER_ROLES.EDITOR, sets = measureSets, measureCounts = [] }: SetupOptions) => {
     const actions = {
         createMeasureSet: vi.fn(),
-        renameMeasureSet: vi.fn(),
+        updateMeasureSet: vi.fn(),
         moveMeasureSet: vi.fn(),
         deleteMeasureSet: vi.fn(),
     };
@@ -75,9 +75,12 @@ const renderDialog = ({ role = USER_ROLES.EDITOR, sets = measureSets, measureCou
 
 const entries = () => screen.getAllByTestId("measure-sets-dialog_entry");
 const nameInput = (index: number) => within(entries()[index]!).getByRole<HTMLInputElement>("textbox", { name: "Name" });
+const descriptionInput = (index: number) =>
+    within(entries()[index]!).getByRole<HTMLInputElement>("textbox", { name: "Description" });
 const entryButton = (index: number, button: "move-up" | "move-down" | "delete") =>
     within(entries()[index]!).getByTestId(`measure-sets-dialog_entry_${button}-button`);
 const newNameInput = () => screen.getByRole("textbox", { name: "New measure set" });
+const newDescriptionInput = () => screen.getByRole("textbox", { name: "Description (optional)" });
 
 describe("MeasureSetsDialog", () => {
     beforeEach(() => {
@@ -99,6 +102,12 @@ describe("MeasureSetsDialog", () => {
                 "Quarter 1",
                 "Quarter 2",
             ]);
+        });
+
+        it("shows the description of each set", () => {
+            renderDialog({});
+
+            expect(entries().map((_entry, index) => descriptionInput(index).value)).toEqual(["", "First quarter", ""]);
         });
 
         it("shows how many measures each set holds", () => {
@@ -172,97 +181,124 @@ describe("MeasureSetsDialog", () => {
     });
 
     describe("renaming", () => {
-        it("renames the set when enter is pressed", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+        // The description is saved together with the name, so it must stay what the user last saw.
+        it("renames the set when enter is pressed and keeps its description", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(1));
             await user.type(nameInput(1), "Q1 2026{Enter}");
 
-            expect(renameMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, "Q1 2026");
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, {
+                name: "Q1 2026",
+                description: "First quarter",
+            });
         });
 
         it("renames the set when the field loses focus", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(1));
             await user.type(nameInput(1), "Q1 2026");
             await user.tab();
 
-            expect(renameMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, "Q1 2026");
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, {
+                name: "Q1 2026",
+                description: "First quarter",
+            });
         });
 
         it("renames the default set, too", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(0));
             await user.type(nameInput(0), "Baseline{Enter}");
 
-            expect(renameMeasureSet).toHaveBeenCalledExactlyOnceWith(defaultSet, "Baseline");
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(defaultSet, {
+                name: "Baseline",
+                description: "",
+            });
         });
 
         it("trims the name", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(1));
             await user.type(nameInput(1), "  Q1 2026  {Enter}");
 
-            expect(renameMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, "Q1 2026");
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, {
+                name: "Q1 2026",
+                description: "First quarter",
+            });
         });
 
         it("does not rename when the name is unchanged", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.click(nameInput(1));
             await user.type(nameInput(1), "{Enter}");
             await user.tab();
 
-            expect(renameMeasureSet).not.toHaveBeenCalled();
+            expect(updateMeasureSet).not.toHaveBeenCalled();
         });
 
         it("does not treat the own name as taken", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(1));
             await user.type(nameInput(1), "Quarter 1{Enter}");
 
-            expect(renameMeasureSet).not.toHaveBeenCalled();
+            expect(updateMeasureSet).not.toHaveBeenCalled();
             expect(screen.queryByText("Name is already taken")).not.toBeInTheDocument();
             expect(nameInput(1)).toHaveValue("Quarter 1");
         });
 
         it("rejects an empty name", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(1));
             await user.type(nameInput(1), "   {Enter}");
 
             expect(screen.getByText("Name required")).toBeInTheDocument();
-            expect(renameMeasureSet).not.toHaveBeenCalled();
+            expect(updateMeasureSet).not.toHaveBeenCalled();
         });
 
         it("rejects the name of another set", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(1));
             await user.type(nameInput(1), "Quarter 2{Enter}");
 
             expect(screen.getByText("Name is already taken")).toBeInTheDocument();
-            expect(renameMeasureSet).not.toHaveBeenCalled();
+            expect(updateMeasureSet).not.toHaveBeenCalled();
         });
 
-        it("rejects a name that is too long", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+        it("accepts a name of 20 characters", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.clear(nameInput(1));
-            await user.paste("x".repeat(256));
+            await user.paste("x".repeat(20));
             await user.type(nameInput(1), "{Enter}");
 
-            expect(screen.getByText("Name must be at most 256 characters long")).toBeInTheDocument();
-            expect(renameMeasureSet).not.toHaveBeenCalled();
+            expect(screen.queryByText(/at most/)).not.toBeInTheDocument();
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, {
+                name: "x".repeat(20),
+                description: "First quarter",
+            });
+        });
+
+        it("rejects a name of more than 20 characters", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.clear(nameInput(1));
+            await user.paste("x".repeat(21));
+            await user.type(nameInput(1), "{Enter}");
+
+            expect(screen.getByText("Name must be at most 20 characters long")).toBeInTheDocument();
+            expect(updateMeasureSet).not.toHaveBeenCalled();
         });
 
         it("reverts the edit when escape is pressed", async () => {
-            const { renameMeasureSet, user } = renderDialog({});
+            const { updateMeasureSet, user } = renderDialog({});
 
             await user.type(nameInput(1), " draft");
             expect(nameInput(1)).toHaveValue("Quarter 1 draft");
@@ -270,7 +306,7 @@ describe("MeasureSetsDialog", () => {
             await user.tab();
 
             expect(nameInput(1)).toHaveValue("Quarter 1");
-            expect(renameMeasureSet).not.toHaveBeenCalled();
+            expect(updateMeasureSet).not.toHaveBeenCalled();
         });
 
         it("keeps the dialog open when escape only reverts an edit", async () => {
@@ -293,6 +329,115 @@ describe("MeasureSetsDialog", () => {
             updateSets([defaultSet, { ...quarterOne, name: "Q1 (saved)" }, quarterTwo]);
 
             expect(nameInput(1)).toHaveValue("Q1 (saved)");
+        });
+    });
+
+    describe("editing the description", () => {
+        it("saves the description when enter is pressed and keeps the name", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.type(descriptionInput(2), "Roll-out to all teams{Enter}");
+
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterTwo, {
+                name: "Quarter 2",
+                description: "Roll-out to all teams",
+            });
+        });
+
+        it("saves the description when the field loses focus", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.clear(descriptionInput(1));
+            await user.type(descriptionInput(1), "Q1 goals");
+            await user.tab();
+
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, {
+                name: "Quarter 1",
+                description: "Q1 goals",
+            });
+        });
+
+        it("trims the description", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.type(descriptionInput(2), "  Roll-out  {Enter}");
+
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterTwo, {
+                name: "Quarter 2",
+                description: "Roll-out",
+            });
+        });
+
+        it("can remove the description", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.clear(descriptionInput(1));
+            await user.type(descriptionInput(1), "{Enter}");
+
+            expect(updateMeasureSet).toHaveBeenCalledExactlyOnceWith(quarterOne, {
+                name: "Quarter 1",
+                description: "",
+            });
+        });
+
+        it("does not save when the description is unchanged", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.click(descriptionInput(1));
+            await user.type(descriptionInput(1), "{Enter}");
+            await user.tab();
+
+            expect(updateMeasureSet).not.toHaveBeenCalled();
+        });
+
+        it("limits the description to 255 characters", () => {
+            renderDialog({});
+
+            expect(descriptionInput(1)).toHaveAttribute("maxlength", "255");
+        });
+
+        it("does not save a description while the name of the set is invalid", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.clear(nameInput(1));
+            await user.type(nameInput(1), "Quarter 2");
+            await user.type(descriptionInput(1), " and more{Enter}");
+
+            expect(screen.getByText("Name is already taken")).toBeInTheDocument();
+            expect(updateMeasureSet).not.toHaveBeenCalled();
+        });
+
+        it("reverts the edit when escape is pressed", async () => {
+            const { updateMeasureSet, user } = renderDialog({});
+
+            await user.type(descriptionInput(1), " draft");
+            expect(descriptionInput(1)).toHaveValue("First quarter draft");
+            await user.type(descriptionInput(1), "{Escape}");
+            await user.tab();
+
+            expect(descriptionInput(1)).toHaveValue("First quarter");
+            expect(updateMeasureSet).not.toHaveBeenCalled();
+        });
+
+        it("keeps the dialog open when escape only reverts an edit", async () => {
+            const { user } = renderDialog({});
+
+            await user.type(descriptionInput(1), " draft");
+            await user.type(descriptionInput(1), "{Escape}");
+
+            expect(screen.getByText("Measure sets")).toBeInTheDocument();
+            expect(navigate).not.toHaveBeenCalled();
+        });
+
+        it("shows the saved description once the stored description changes", async () => {
+            const { updateSets, user } = renderDialog({});
+
+            await user.type(descriptionInput(2), "Draft{Enter}");
+            expect(descriptionInput(2)).toHaveValue("Draft");
+
+            updateSets([defaultSet, quarterOne, { ...quarterTwo, description: "Draft (saved)" }]);
+
+            expect(descriptionInput(2)).toHaveValue("Draft (saved)");
         });
     });
 
@@ -388,24 +533,73 @@ describe("MeasureSetsDialog", () => {
             await user.type(newNameInput(), "Quarter 3");
             await user.click(screen.getByTestId("measure-sets-dialog_add-button"));
 
-            expect(create).toHaveBeenCalledExactlyOnceWith("Quarter 3");
+            expect(create).toHaveBeenCalledExactlyOnceWith({ name: "Quarter 3", description: "" });
             expect(newNameInput()).toHaveValue("");
         });
 
-        it("adds the set when enter is pressed in the field", async () => {
+        it("adds a set with the entered name and description and clears both fields", async () => {
+            const { createMeasureSet: create, user } = renderDialog({});
+
+            await user.type(newNameInput(), "Quarter 3");
+            await user.type(newDescriptionInput(), "Third quarter");
+            await user.click(screen.getByTestId("measure-sets-dialog_add-button"));
+
+            expect(create).toHaveBeenCalledExactlyOnceWith({ name: "Quarter 3", description: "Third quarter" });
+            expect(newNameInput()).toHaveValue("");
+            expect(newDescriptionInput()).toHaveValue("");
+        });
+
+        it("adds the set when enter is pressed in the name field", async () => {
             const { createMeasureSet: create, user } = renderDialog({});
 
             await user.type(newNameInput(), "Quarter 3{Enter}");
 
-            expect(create).toHaveBeenCalledExactlyOnceWith("Quarter 3");
+            expect(create).toHaveBeenCalledExactlyOnceWith({ name: "Quarter 3", description: "" });
         });
 
-        it("trims the name", async () => {
+        it("adds the set when enter is pressed in the description field", async () => {
             const { createMeasureSet: create, user } = renderDialog({});
 
-            await user.type(newNameInput(), "  Quarter 3  {Enter}");
+            await user.type(newNameInput(), "Quarter 3");
+            await user.type(newDescriptionInput(), "Third quarter{Enter}");
 
-            expect(create).toHaveBeenCalledExactlyOnceWith("Quarter 3");
+            expect(create).toHaveBeenCalledExactlyOnceWith({ name: "Quarter 3", description: "Third quarter" });
+        });
+
+        it("trims the name and the description", async () => {
+            const { createMeasureSet: create, user } = renderDialog({});
+
+            await user.type(newNameInput(), "  Quarter 3  ");
+            await user.type(newDescriptionInput(), "  Third quarter  {Enter}");
+
+            expect(create).toHaveBeenCalledExactlyOnceWith({ name: "Quarter 3", description: "Third quarter" });
+        });
+
+        it("limits the description to 255 characters", () => {
+            renderDialog({});
+
+            expect(newDescriptionInput()).toHaveAttribute("maxlength", "255");
+        });
+
+        it("rejects a name of more than 20 characters", async () => {
+            const { createMeasureSet: create, user } = renderDialog({});
+
+            await user.type(newNameInput(), "x".repeat(21));
+            await user.click(screen.getByTestId("measure-sets-dialog_add-button"));
+
+            expect(screen.getByText("Name must be at most 20 characters long")).toBeInTheDocument();
+            expect(create).not.toHaveBeenCalled();
+        });
+
+        it("keeps the entered description when the name is rejected", async () => {
+            const { createMeasureSet: create, user } = renderDialog({});
+
+            await user.type(newNameInput(), "Quarter 1");
+            await user.type(newDescriptionInput(), "Third quarter{Enter}");
+
+            expect(screen.getByText("Name is already taken")).toBeInTheDocument();
+            expect(create).not.toHaveBeenCalled();
+            expect(newDescriptionInput()).toHaveValue("Third quarter");
         });
 
         it("rejects an empty name", async () => {
@@ -432,7 +626,7 @@ describe("MeasureSetsDialog", () => {
 
             await user.type(newNameInput(), "quarter 1{Enter}");
 
-            expect(create).toHaveBeenCalledExactlyOnceWith("quarter 1");
+            expect(create).toHaveBeenCalledExactlyOnceWith({ name: "quarter 1", description: "" });
         });
 
         it("clears the error as soon as the name is edited", async () => {
@@ -454,6 +648,98 @@ describe("MeasureSetsDialog", () => {
 
             expect(navigate).toHaveBeenCalledExactlyOnceWith("/projects/1/measures");
         });
+
+        describe("while the name of a set is rejected", () => {
+            const closeButton = () => screen.getByTestId("measure-sets-dialog_close-button");
+            const clickBackdrop = async (user: ReturnType<typeof userEvent.setup>) => {
+                const backdrop = document.querySelector(".MuiBackdrop-root");
+                expect(backdrop).not.toBeNull();
+                await user.click(backdrop as Element);
+            };
+
+            it("stays open when the name is too long", async () => {
+                const { user } = renderDialog({});
+                await user.clear(nameInput(1));
+                await user.paste("x".repeat(21));
+
+                expect(closeButton()).toBeDisabled();
+                await clickBackdrop(user);
+
+                expect(navigate).not.toHaveBeenCalled();
+                expect(screen.getByText("Name must be at most 20 characters long")).toBeInTheDocument();
+                expect(nameInput(1)).toHaveValue("x".repeat(21));
+            });
+
+            it("stays open when the name is empty", async () => {
+                const { user } = renderDialog({});
+                await user.clear(nameInput(1));
+
+                expect(closeButton()).toBeDisabled();
+            });
+
+            it("stays open when the name is taken by another set", async () => {
+                const { user } = renderDialog({});
+                await user.clear(nameInput(1));
+                await user.type(nameInput(1), "Quarter 2");
+
+                expect(closeButton()).toBeDisabled();
+            });
+
+            it("stays open after the field lost focus", async () => {
+                const { updateMeasureSet, user } = renderDialog({});
+                await user.clear(nameInput(1));
+                await user.paste("x".repeat(21));
+                await user.tab();
+
+                expect(closeButton()).toBeDisabled();
+                expect(nameInput(1)).toHaveValue("x".repeat(21));
+                expect(updateMeasureSet).not.toHaveBeenCalled();
+            });
+
+            it("can be closed again once the edit is reverted with escape", async () => {
+                const { user } = renderDialog({});
+                await user.clear(nameInput(1));
+                await user.type(nameInput(1), "{Escape}");
+
+                expect(nameInput(1)).toHaveValue("Quarter 1");
+                expect(closeButton()).toBeEnabled();
+                await user.click(closeButton());
+
+                expect(navigate).toHaveBeenCalledExactlyOnceWith("/projects/1/measures");
+            });
+
+            it("can be closed again once the name is corrected", async () => {
+                const { user } = renderDialog({});
+                await user.clear(nameInput(1));
+                expect(closeButton()).toBeDisabled();
+
+                await user.type(nameInput(1), "Q1{Enter}");
+
+                expect(closeButton()).toBeEnabled();
+            });
+
+            it("can be closed again once the set is gone", async () => {
+                const { updateSets, user } = renderDialog({});
+                await user.clear(nameInput(1));
+                expect(closeButton()).toBeDisabled();
+
+                updateSets([defaultSet, quarterTwo]);
+
+                expect(closeButton()).toBeEnabled();
+            });
+
+            it("stays open until the names of all sets are accepted", async () => {
+                const { user } = renderDialog({});
+                await user.clear(nameInput(1));
+                await user.clear(nameInput(2));
+
+                await user.type(nameInput(1), "Q1");
+                expect(closeButton()).toBeDisabled();
+
+                await user.type(nameInput(2), "Q2");
+                expect(closeButton()).toBeEnabled();
+            });
+        });
     });
 
     describe("as a viewer", () => {
@@ -472,6 +758,15 @@ describe("MeasureSetsDialog", () => {
             );
         });
 
+        it("cannot edit the descriptions, but still reads them", () => {
+            renderDialog({ role: USER_ROLES.VIEWER });
+
+            expect(entries().map((_entry, index) => descriptionInput(index))).toSatisfy((inputs: HTMLInputElement[]) =>
+                inputs.every((input) => input.disabled)
+            );
+            expect(descriptionInput(1)).toHaveValue("First quarter");
+        });
+
         it("offers neither moving nor deleting", () => {
             renderDialog({ role: USER_ROLES.VIEWER });
 
@@ -484,6 +779,7 @@ describe("MeasureSetsDialog", () => {
             renderDialog({ role: USER_ROLES.VIEWER });
 
             expect(screen.queryByRole("textbox", { name: "New measure set" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("textbox", { name: "Description (optional)" })).not.toBeInTheDocument();
             expect(screen.queryByTestId("measure-sets-dialog_add-button")).not.toBeInTheDocument();
         });
 

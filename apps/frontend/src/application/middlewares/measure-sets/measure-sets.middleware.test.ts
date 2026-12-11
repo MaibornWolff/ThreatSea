@@ -28,7 +28,7 @@ describe("measure-sets.middleware", () => {
             vi.spyOn(MeasureSetsAPI, "createMeasureSet").mockResolvedValue(quarterTwo);
             const store = storeWith([defaultSet, quarterOne]);
 
-            store.dispatch(MeasureSetsActions.createMeasureSet({ projectId: 1, name: "Quarter 2" }));
+            store.dispatch(MeasureSetsActions.createMeasureSet({ projectId: 1, name: "Quarter 2", description: "" }));
 
             await vi.waitFor(() => expect(store.getState().alert.visible).toBe(true));
             expect(store.getState().alert).toMatchObject({
@@ -42,7 +42,9 @@ describe("measure-sets.middleware", () => {
             vi.spyOn(MeasureSetsAPI, "updateMeasureSet").mockResolvedValue({ ...quarterOne, name: "Q1 2026" });
             const store = storeWith([defaultSet, quarterOne]);
 
-            store.dispatch(MeasureSetsActions.updateMeasureSet({ id: 2, projectId: 1, name: "Q1 2026" }));
+            store.dispatch(
+                MeasureSetsActions.updateMeasureSet({ id: 2, projectId: 1, name: "Q1 2026", description: "" })
+            );
 
             await vi.waitFor(() => expect(store.getState().alert.visible).toBe(true));
             expect(store.getState().alert).toMatchObject({
@@ -56,7 +58,7 @@ describe("measure-sets.middleware", () => {
             vi.spyOn(MeasureSetsAPI, "createMeasureSet").mockRejectedValue(new Error("duplicate"));
             const store = storeWith([defaultSet]);
 
-            store.dispatch(MeasureSetsActions.createMeasureSet({ projectId: 1, name: "Default" }));
+            store.dispatch(MeasureSetsActions.createMeasureSet({ projectId: 1, name: "Default", description: "" }));
 
             await vi.waitFor(() => expect(store.getState().alert.visible).toBe(true));
             expect(store.getState().alert).toMatchObject({
@@ -70,7 +72,9 @@ describe("measure-sets.middleware", () => {
             vi.spyOn(MeasureSetsAPI, "updateMeasureSet").mockRejectedValue(new Error("duplicate"));
             const store = storeWith([defaultSet, quarterOne]);
 
-            store.dispatch(MeasureSetsActions.updateMeasureSet({ id: 2, projectId: 1, name: "Default" }));
+            store.dispatch(
+                MeasureSetsActions.updateMeasureSet({ id: 2, projectId: 1, name: "Default", description: "" })
+            );
 
             await vi.waitFor(() => expect(store.getState().alert.visible).toBe(true));
             expect(store.getState().alert).toMatchObject({

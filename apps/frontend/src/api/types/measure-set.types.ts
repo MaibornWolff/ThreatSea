@@ -1,6 +1,7 @@
 export interface MeasureSet {
     id: number;
     name: string;
+    description: string;
     position: number;
     isDefault: boolean;
     projectId: number;
@@ -10,12 +11,14 @@ export interface MeasureSet {
 
 export interface CreateMeasureSetRequest {
     name: string;
+    description: string;
     projectId: number;
 }
 
 export interface UpdateMeasureSetRequest {
     id: number;
     name: string;
+    description: string;
     projectId: number;
 }
 

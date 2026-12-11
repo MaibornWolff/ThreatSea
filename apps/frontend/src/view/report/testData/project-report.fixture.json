@@ -180,6 +180,7 @@
         {
             "id": 1,
             "name": "Phase 1",
+            "description": "",
             "position": 0,
             "isDefault": false,
             "projectId": 1,
@@ -189,6 +190,7 @@
         {
             "id": 2,
             "name": "Phase 2",
+            "description": "",
             "position": 1,
             "isDefault": true,
             "projectId": 1,

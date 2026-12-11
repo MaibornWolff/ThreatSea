@@ -58,7 +58,7 @@ const renderUseMatrix = ({
     return renderHook(() => useMatrix({ projectId: 1, catalogId: 1, language: "en" }), { wrapper });
 };
 
-const earlySet = createMeasureSet({ id: 100, name: "Early", position: 0 });
+const earlySet = createMeasureSet({ id: 100, name: "Early", description: "Quick wins", position: 0 });
 const middleSet = createMeasureSet({ id: 101, name: "Middle", position: 1 });
 const lateSet = createMeasureSet({ id: 102, name: "Late", position: 2 });
 
@@ -212,7 +212,7 @@ describe("useMatrix", () => {
     });
 
     describe("measure set toggles", () => {
-        it("lists every measure set in order with the number of its measures", () => {
+        it("lists every measure set in order with its description and the number of its measures", () => {
             const { result } = renderUseMatrix({
                 measureSets: [earlySet, middleSet],
                 measureCountByMeasureSetId: new Map([
@@ -222,8 +222,8 @@ describe("useMatrix", () => {
             });
 
             expect(result.current.measureSetToggles).toEqual([
-                { id: 100, name: "Early", measureCount: 2, enabled: false },
-                { id: 101, name: "Middle", measureCount: 1, enabled: false },
+                { id: 100, name: "Early", description: "Quick wins", measureCount: 2, enabled: false },
+                { id: 101, name: "Middle", description: "", measureCount: 1, enabled: false },
             ]);
         });
 

@@ -216,7 +216,7 @@ export const mockUseMeasureSets = (config?: Partial<UseMeasureSetsResult>): Mock
         isPending: false,
         loadMeasureSets: vi.fn(),
         createMeasureSet: vi.fn(),
-        renameMeasureSet: vi.fn(),
+        updateMeasureSet: vi.fn(),
         reorderMeasureSets: vi.fn(),
         moveMeasureSet: vi.fn(),
         deleteMeasureSet: vi.fn(),

@@ -271,6 +271,7 @@ export function createAnnotation<T extends AnnotationType>(
 export const createMeasureSet = (overrides: Partial<MeasureSet> = {}): MeasureSet => ({
     id: 1,
     name: "Test Measure Set",
+    description: "",
     position: 0,
     isDefault: false,
     projectId: 1,

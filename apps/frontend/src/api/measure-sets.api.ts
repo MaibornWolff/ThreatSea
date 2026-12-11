@@ -42,7 +42,7 @@ export class MeasureSetsAPI {
     }
 
     /**
-     * Renames a measure set.
+     * Updates the name and description of a measure set.
      * @param {UpdateMeasureSetRequest} data - Data of the measure set.
      * @returns The updated measure set.
      */

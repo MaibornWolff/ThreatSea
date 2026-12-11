@@ -8,7 +8,7 @@ import ArrowUpward from "@mui/icons-material/ArrowUpward";
 import Delete from "@mui/icons-material/Delete";
 import { Box, Chip, DialogActions, DialogTitle, Typography } from "@mui/material";
 import type { DialogProps } from "@mui/material/Dialog";
-import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -16,12 +16,17 @@ import type { MeasureSet } from "#api/types/measure-set.types.ts";
 import { checkUserRole, USER_ROLES } from "#api/types/user-roles.types.ts";
 import { useAppSelector } from "#application/hooks/use-app-redux.hook.ts";
 import { useConfirm } from "#application/hooks/use-confirm.hook.ts";
-import { useMeasureSets, type MeasureSetMoveDirection } from "#application/hooks/use-measure-sets.hook.ts";
+import {
+    useMeasureSets,
+    type MeasureSetDetails,
+    type MeasureSetMoveDirection,
+} from "#application/hooks/use-measure-sets.hook.ts";
 import { useMeasures } from "#application/hooks/use-measures.hook.ts";
 import { Button } from "#view/components/button.component.tsx";
 import { Dialog } from "#view/components/dialog.component.tsx";
 import { DialogTextField } from "#view/components/dialog.textfield.component.tsx";
 import { IconButton } from "#view/components/icon-button.component.tsx";
+import { MAX_MEASURE_SET_DESCRIPTION_LENGTH, MAX_MEASURE_SET_NAME_LENGTH } from "#view/dialogs/validation-constants.ts";
 import { getNameError } from "#utils/validate-name.ts";
 
 interface MeasureSetsDialogProps extends DialogProps {
@@ -29,6 +34,17 @@ interface MeasureSetsDialogProps extends DialogProps {
 }
 
 const helperTextSx = { "& .MuiFormHelperText-root": { marginLeft: 2 } };
+const nameFieldSx = { ...helperTextSx, width: "11rem", flexShrink: 0 };
+const descriptionFieldSx = { ...helperTextSx, flex: 1, minWidth: 0 };
+// The count has a width of its own whatever its number, so the description fields of all sets
+// are equally long. Only the default set has a badge and its field is shorter by that.
+const measureCountSx = {
+    fontSize: "0.75rem",
+    width: "7.5rem",
+    flexShrink: 0,
+    textAlign: "right",
+    whiteSpace: "nowrap",
+};
 
 /**
  * Validates the name of a measure set with the rules of the `NameTextField`.
@@ -41,8 +57,14 @@ const helperTextSx = { "& .MuiFormHelperText-root": { marginLeft: 2 } };
  * @returns The error message or undefined if the name is valid.
  */
 const validateName = (name: string, otherNames: string[], t: TFunction): string | undefined => {
-    const nameError = getNameError(name.trim(), (trimmedName) => otherNames.includes(trimmedName));
-    return nameError === undefined ? undefined : t(`errorMessages.${nameError}`);
+    const nameError = getNameError(
+        name.trim(),
+        (trimmedName) => otherNames.includes(trimmedName),
+        MAX_MEASURE_SET_NAME_LENGTH
+    );
+    return nameError === undefined
+        ? undefined
+        : t(`errorMessages.${nameError}`, { maxLength: MAX_MEASURE_SET_NAME_LENGTH });
 };
 
 interface MeasureSetRowProps {
@@ -52,7 +74,9 @@ interface MeasureSetRowProps {
     isFirst: boolean;
     isLast: boolean;
     canEdit: boolean;
-    onRename: (measureSet: MeasureSet, name: string) => void;
+    onUpdate: (measureSet: MeasureSet, details: MeasureSetDetails) => void;
+    /** Reports whether the name being typed is invalid, so the dialog does not close over it. */
+    onNameInvalidChange: (measureSetId: number, isInvalid: boolean) => void;
     onMove: (measureSet: MeasureSet, direction: MeasureSetMoveDirection) => void;
     onDelete: (measureSet: MeasureSet, measureCount: number) => void;
 }
@@ -64,45 +88,62 @@ const MeasureSetRow = ({
     isFirst,
     isLast,
     canEdit,
-    onRename,
+    onUpdate,
+    onNameInvalidChange,
     onMove,
     onDelete,
 }: MeasureSetRowProps) => {
     const { t } = useTranslation("measuresPage");
 
-    // `null` while the user is not editing. The field then shows the stored name.
-    const [draft, setDraft] = useState<string | null>(null);
-    // The edit ends as soon as the stored name changes, e.g. after the rename was saved.
+    // `null` while the user is not editing. The field then shows the stored value.
+    const [nameDraft, setNameDraft] = useState<string | null>(null);
+    const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
+    // An edit ends as soon as its stored value changes, e.g. after the update was saved.
     const [syncedName, setSyncedName] = useState(measureSet.name);
     if (syncedName !== measureSet.name) {
         setSyncedName(measureSet.name);
-        setDraft(null);
+        setNameDraft(null);
+    }
+    const [syncedDescription, setSyncedDescription] = useState(measureSet.description);
+    if (syncedDescription !== measureSet.description) {
+        setSyncedDescription(measureSet.description);
+        setDescriptionDraft(null);
     }
 
-    const error = draft === null ? undefined : validateName(draft, otherNames, t);
+    const nameError = nameDraft === null ? undefined : validateName(nameDraft, otherNames, t);
 
+    const isNameInvalid = nameError !== undefined;
+    useEffect(() => {
+        onNameInvalidChange(measureSet.id, isNameInvalid);
+        return () => onNameInvalidChange(measureSet.id, false);
+    }, [measureSet.id, isNameInvalid, onNameInvalidChange]);
+
+    // Saves the whole row, so a field that is not being edited keeps the value the user last saw.
     const commit = () => {
-        if (draft === null) {
+        if (nameDraft === null && descriptionDraft === null) {
             return;
         }
-        if (draft.trim() === measureSet.name) {
-            setDraft(null);
+        const name = (nameDraft ?? measureSet.name).trim();
+        const description = (descriptionDraft ?? measureSet.description).trim();
+        if (name === measureSet.name && description === measureSet.description) {
+            setNameDraft(null);
+            setDescriptionDraft(null);
             return;
         }
-        if (error !== undefined) {
+        if (nameError !== undefined) {
             return;
         }
-        onRename(measureSet, draft.trim());
+        onUpdate(measureSet, { name, description });
     };
 
-    const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const createKeyDownHandler = (isEditing: boolean, revert: () => void) => (event: KeyboardEvent<HTMLElement>) => {
         if (event.key === "Enter") {
             event.preventDefault();
             commit();
-        } else if (event.key === "Escape" && draft !== null) {
+        } else if (event.key === "Escape" && isEditing) {
             // Only reverts the edit; the dialog itself stays open.
             event.stopPropagation();
-            setDraft(null);
+            revert();
         }
     };
 
@@ -113,20 +154,36 @@ const MeasureSetRow = ({
         >
             <DialogTextField
                 size="small"
-                fullWidth
                 autoComplete="off"
                 disabled={!canEdit}
-                value={draft ?? measureSet.name}
-                error={error !== undefined}
-                helperText={error ?? ""}
-                onChange={(event: ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)}
+                value={nameDraft ?? measureSet.name}
+                error={nameError !== undefined}
+                helperText={nameError ?? ""}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => setNameDraft(event.target.value)}
                 onBlur={commit}
-                onKeyDown={handleKeyDown}
-                sx={helperTextSx}
+                onKeyDown={createKeyDownHandler(nameDraft !== null, () => setNameDraft(null))}
+                sx={nameFieldSx}
                 slotProps={{
                     htmlInput: {
                         "aria-label": t("name"),
                         "data-testid": "measure-sets-dialog_entry_name-input",
+                    },
+                }}
+            />
+            <DialogTextField
+                size="small"
+                autoComplete="off"
+                disabled={!canEdit}
+                value={descriptionDraft ?? measureSet.description}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => setDescriptionDraft(event.target.value)}
+                onBlur={commit}
+                onKeyDown={createKeyDownHandler(descriptionDraft !== null, () => setDescriptionDraft(null))}
+                sx={descriptionFieldSx}
+                slotProps={{
+                    htmlInput: {
+                        "aria-label": t("measureSets.descriptionLabel"),
+                        "data-testid": "measure-sets-dialog_entry_description-input",
+                        maxLength: MAX_MEASURE_SET_DESCRIPTION_LENGTH,
                     },
                 }}
             />
@@ -139,10 +196,7 @@ const MeasureSetRow = ({
                         data-testid="measure-sets-dialog_entry_default-badge"
                     />
                 )}
-                <Typography
-                    data-testid="measure-sets-dialog_entry_measure-count"
-                    sx={{ fontSize: "0.75rem", minWidth: 80, textAlign: "right" }}
-                >
+                <Typography data-testid="measure-sets-dialog_entry_measure-count" sx={measureCountSx}>
                     {t("measureSets.measureCount", { count: measureCount })}
                 </Typography>
                 {canEdit && (
@@ -182,7 +236,7 @@ const MeasureSetRow = ({
 };
 
 /**
- * Creates a dialog to add, rename, reorder and delete the measure sets of a project.
+ * Creates a dialog to add, edit, reorder and delete the measure sets of a project.
  *
  * @param {number} projectId - The id of the current project.
  * @param {object} props - Dialog properties.
@@ -199,7 +253,7 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
         items: measureSets,
         defaultMeasureSet,
         createMeasureSet,
-        renameMeasureSet,
+        updateMeasureSet,
         moveMeasureSet,
         deleteMeasureSet,
     } = useMeasureSets({ projectId });
@@ -207,8 +261,31 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
 
     const [newName, setNewName] = useState("");
     const [newNameError, setNewNameError] = useState<string | undefined>(undefined);
+    const [newDescription, setNewDescription] = useState("");
+
+    // The sets whose typed name is rejected. Closing the dialog would silently drop what was typed,
+    // so it stays open until each of them is corrected or reverted.
+    const [invalidNameIds, setInvalidNameIds] = useState<ReadonlySet<number>>(new Set());
+    const hasInvalidName = invalidNameIds.size > 0;
+    const handleNameInvalidChange = useCallback((measureSetId: number, isInvalid: boolean) => {
+        setInvalidNameIds((current) => {
+            if (current.has(measureSetId) === isInvalid) {
+                return current;
+            }
+            const next = new Set(current);
+            if (isInvalid) {
+                next.add(measureSetId);
+            } else {
+                next.delete(measureSetId);
+            }
+            return next;
+        });
+    }, []);
 
     const closeDialog = () => {
+        if (hasInvalidName) {
+            return;
+        }
         navigate(`/projects/${projectId}/measures`);
     };
 
@@ -223,9 +300,10 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
             setNewNameError(error);
             return;
         }
-        createMeasureSet(newName.trim());
+        createMeasureSet({ name: newName.trim(), description: newDescription.trim() });
         setNewName("");
         setNewNameError(undefined);
+        setNewDescription("");
     };
 
     const handleChangeNewName = (event: ChangeEvent<HTMLInputElement>) => {
@@ -259,7 +337,7 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
                     closeDialog();
                 }
             }}
-            maxWidth="sm"
+            maxWidth="md"
             fullWidth
             {...props}
             open={true}
@@ -287,7 +365,8 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
                         isFirst={index === 0}
                         isLast={index === measureSets.length - 1}
                         canEdit={canEdit}
-                        onRename={renameMeasureSet}
+                        onUpdate={updateMeasureSet}
+                        onNameInvalidChange={handleNameInvalidChange}
                         onMove={moveMeasureSet}
                         onDelete={handleDelete}
                     />
@@ -302,15 +381,28 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
                 >
                     <DialogTextField
                         size="small"
-                        fullWidth
                         autoComplete="off"
                         label={t("measureSets.newName")}
                         value={newName}
                         error={newNameError !== undefined}
                         helperText={newNameError ?? ""}
                         onChange={handleChangeNewName}
-                        sx={helperTextSx}
+                        sx={nameFieldSx}
                         slotProps={{ htmlInput: { "data-testid": "measure-sets-dialog_new-name-input" } }}
+                    />
+                    <DialogTextField
+                        size="small"
+                        autoComplete="off"
+                        label={t("measureSets.newDescription")}
+                        value={newDescription}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) => setNewDescription(event.target.value)}
+                        sx={descriptionFieldSx}
+                        slotProps={{
+                            htmlInput: {
+                                "data-testid": "measure-sets-dialog_new-description-input",
+                                maxLength: MAX_MEASURE_SET_DESCRIPTION_LENGTH,
+                            },
+                        }}
                     />
                     <Button
                         type="submit"
@@ -325,6 +417,7 @@ const MeasureSetsDialog = ({ projectId, ...props }: MeasureSetsDialogProps) => {
                 <Button
                     variant="contained"
                     sx={{ marginRight: 0 }}
+                    disabled={hasInvalidName}
                     onClick={closeDialog}
                     data-testid="measure-sets-dialog_close-button"
                 >

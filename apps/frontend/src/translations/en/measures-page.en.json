@@ -9,7 +9,7 @@
   "manageMeasureSets": "Manage measure sets",
   "measureSets": {
     "title": "Measure sets",
-    "description": "Measure sets group measures. Their order defines the timeline on the risk page and the milestones of the report.",
+    "description": "Measure sets group measures. Their order defines the timeline on the risk page and the milestones of the report. The optional description is shown when hovering a set on the risk page timeline.",
     "defaultBadge": "Default",
     "measureCount_one": "{{count}} measure",
     "measureCount_other": "{{count}} measures",
@@ -21,6 +21,8 @@
     "deleteMessageWithMeasures_one": "Do you really want to delete the measure set '{{name}}'? Its {{count}} measure will be moved to the default measure set '{{defaultName}}'.",
     "deleteMessageWithMeasures_other": "Do you really want to delete the measure set '{{name}}'? Its {{count}} measures will be moved to the default measure set '{{defaultName}}'.",
     "newName": "New measure set",
+    "descriptionLabel": "Description",
+    "newDescription": "Description (optional)",
     "closeBtn": "Close"
   }
 }

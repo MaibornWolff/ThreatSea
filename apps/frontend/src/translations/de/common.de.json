@@ -125,7 +125,7 @@
     "measureSetRequired": "Maßnahmenset erforderlich",
     "memberRequired": "Mitglied erforderlich",
     "nameRequired": "Name erforderlich",
-    "nameTooLong": "Name darf max. 256 Zeichen lang sein",
+    "nameTooLong": "Name darf max. {{maxLength}} Zeichen lang sein",
     "textTooLong": "Text darf max. 65535 Zeichen lang sein",
     "pointOfAttackRequired": "Angriffspunkt erforderlich",
     "probabilityRequired": "Eintrittswahrscheinlichkeit erforderlich",

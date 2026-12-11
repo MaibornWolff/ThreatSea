@@ -5,18 +5,23 @@ export type NameError = "nameRequired" | "nameTooLong" | "nameNotUnique";
 
 /**
  * Checks a name against the rules that every named entity shares: it must not be blank,
- * must not exceed `MAX_NAME_LENGTH` and must not be taken by another entity.
+ * must not exceed `maxLength` and must not be taken by another entity.
  *
  * @param name - The name as it will be stored.
  * @param isTaken - Whether another entity already uses the given trimmed name.
+ * @param maxLength - The longest allowed name. Defaults to `MAX_NAME_LENGTH`.
  * @returns The first violated rule or undefined if the name is valid.
  */
-export const getNameError = (name: string, isTaken: (trimmedName: string) => boolean): NameError | undefined => {
+export const getNameError = (
+    name: string,
+    isTaken: (trimmedName: string) => boolean,
+    maxLength: number = MAX_NAME_LENGTH
+): NameError | undefined => {
     const trimmedName = name.trim();
     if (trimmedName === "") {
         return "nameRequired";
     }
-    if (name.length > MAX_NAME_LENGTH) {
+    if (name.length > maxLength) {
         return "nameTooLong";
     }
     if (isTaken(trimmedName)) {
