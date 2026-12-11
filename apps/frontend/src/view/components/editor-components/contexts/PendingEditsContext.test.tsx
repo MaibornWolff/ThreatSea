@@ -45,6 +45,7 @@ describe("PendingEditsContext", () => {
         });
 
         afterEach(() => {
+            vi.runOnlyPendingTimers();
             vi.useRealTimers();
         });
 

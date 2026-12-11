@@ -14,6 +14,7 @@ describe("UserActions.getAuthStatus", () => {
     });
 
     afterEach(() => {
+        vi.runOnlyPendingTimers();
         vi.useRealTimers();
         vi.restoreAllMocks();
     });
