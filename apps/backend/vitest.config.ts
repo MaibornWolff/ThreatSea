@@ -9,7 +9,6 @@ export default defineConfig({
         include: ["./tests/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
         globals: true,
         environment: "node",
-        clearMocks: true,
         coverage: {
             include: ["src"],
             provider: "v8",
