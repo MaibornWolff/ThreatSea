@@ -228,7 +228,6 @@
         "assertType": "writable",
         "expect": "writable",
         "assert": "writable",
-        "chai": "writable",
         "vitest": "writable",
         "vi": "writable",
         "beforeAll": "writable",
