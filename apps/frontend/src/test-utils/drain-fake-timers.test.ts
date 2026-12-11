@@ -10,8 +10,11 @@
  * animation frames never fire, and the failures depend on file order.
  *
  * Calling `vi.runOnlyPendingTimers()` right before `vi.useRealTimers()` lets
- * the interval fire and clear itself. `vi.clearAllTimers()` does not help —
- * it drops the interval just the same. See the Testing section of AGENTS.md.
+ * the interval fire and clear itself. Nothing may run between the drain and
+ * the restore: a DOM change while an element has focus (e.g. `cleanup()`
+ * unmounting it) re-arms the interval on the fake clock. `vi.clearAllTimers()`
+ * does not help — it drops the interval just the same. See the Testing
+ * section of AGENTS.md.
  */
 
 // Raw sources of every test file, resolved by Vite at transform time — no
