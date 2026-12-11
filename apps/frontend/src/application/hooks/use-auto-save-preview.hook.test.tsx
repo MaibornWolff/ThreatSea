@@ -46,7 +46,6 @@ describe("useAutoSavePreview", () => {
 
     afterEach(() => {
         vi.unstubAllGlobals();
-        vi.useRealTimers();
     });
 
     it("registers a click handler on mount and clears it on unmount", () => {
@@ -123,47 +122,56 @@ describe("useAutoSavePreview", () => {
         expect(saveCurrentSystem).not.toHaveBeenCalled();
     });
 
-    it("schedules a save 1 second after blockAutoSave becomes true", () => {
-        vi.useFakeTimers();
-        const saveCurrentSystem = vi.fn();
-        const autoSaveBlocked = vi.fn();
-
-        const { rerender } = renderUseAutoSavePreview(
-            buildArgs({ saveCurrentSystem, autoSaveBlocked, blockAutoSave: false })
-        );
-
-        rerender(buildArgs({ saveCurrentSystem, autoSaveBlocked, blockAutoSave: true }));
-
-        expect(autoSaveBlocked).toHaveBeenCalledOnce();
-        expect(saveCurrentSystem).not.toHaveBeenCalled();
-
-        act(() => {
-            vi.advanceTimersByTime(1000);
+    describe("timed saves and captures", () => {
+        beforeEach(() => {
+            vi.useFakeTimers();
         });
 
-        expect(saveCurrentSystem).toHaveBeenCalled();
-    });
-
-    it("captures a screenshot when makeScreenshot toggles after the first mount", () => {
-        vi.useFakeTimers();
-        const layer = buildLayerMock();
-        const componentLayerRef = { current: layer as unknown as KonvaLayer };
-
-        const { rerender } = renderUseAutoSavePreview(buildArgs({ componentLayerRef, makeScreenshot: false }));
-
-        // First mount must not trigger a capture (icons aren't loaded yet).
-        act(() => {
-            vi.advanceTimersByTime(200);
-        });
-        expect(layer.toDataURL).not.toHaveBeenCalled();
-
-        rerender(buildArgs({ componentLayerRef, makeScreenshot: true }));
-
-        act(() => {
-            vi.advanceTimersByTime(150);
+        afterEach(() => {
+            vi.runOnlyPendingTimers();
+            vi.useRealTimers();
         });
 
-        expect(layer.toDataURL).toHaveBeenCalledOnce();
+        it("schedules a save 1 second after blockAutoSave becomes true", () => {
+            const saveCurrentSystem = vi.fn();
+            const autoSaveBlocked = vi.fn();
+
+            const { rerender } = renderUseAutoSavePreview(
+                buildArgs({ saveCurrentSystem, autoSaveBlocked, blockAutoSave: false })
+            );
+
+            rerender(buildArgs({ saveCurrentSystem, autoSaveBlocked, blockAutoSave: true }));
+
+            expect(autoSaveBlocked).toHaveBeenCalledOnce();
+            expect(saveCurrentSystem).not.toHaveBeenCalled();
+
+            act(() => {
+                vi.advanceTimersByTime(1000);
+            });
+
+            expect(saveCurrentSystem).toHaveBeenCalled();
+        });
+
+        it("captures a screenshot when makeScreenshot toggles after the first mount", () => {
+            const layer = buildLayerMock();
+            const componentLayerRef = { current: layer as unknown as KonvaLayer };
+
+            const { rerender } = renderUseAutoSavePreview(buildArgs({ componentLayerRef, makeScreenshot: false }));
+
+            // First mount must not trigger a capture (icons aren't loaded yet).
+            act(() => {
+                vi.advanceTimersByTime(200);
+            });
+            expect(layer.toDataURL).not.toHaveBeenCalled();
+
+            rerender(buildArgs({ componentLayerRef, makeScreenshot: true }));
+
+            act(() => {
+                vi.advanceTimersByTime(150);
+            });
+
+            expect(layer.toDataURL).toHaveBeenCalledOnce();
+        });
     });
 
     it("downloadSystemView captures a fresh image and downloads it", async () => {

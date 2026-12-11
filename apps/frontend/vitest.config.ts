@@ -18,7 +18,6 @@ export default defineConfig({
                 url: "http://localhost",
             },
         },
-        clearMocks: true,
         // Spies created with vi.spyOn() mutate the shared hook modules. With
         // isolate: false every test file runs against the same module registry,
         // so without restoring them a spy survives until some other file happens

@@ -189,6 +189,7 @@ describe("EditorSidebarSelectedComponent — new click handlers", () => {
         });
 
         afterEach(() => {
+            vi.runOnlyPendingTimers();
             vi.useRealTimers();
         });
 
