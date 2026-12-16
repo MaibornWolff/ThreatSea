@@ -2,6 +2,7 @@
  * Module that defines access and manipulation for
  * the catalog measures.
  */
+import { insertInChunks } from "#utils/insert-in-chunks.js";
 import { eq } from "drizzle-orm";
 import { db, TransactionType } from "#db/index.js";
 import { CatalogMeasure, catalogMeasures, CreateCatalogMeasure, UpdateCatalogMeasure } from "#db/schema.js";
@@ -108,7 +109,10 @@ export async function importCatalogMeasures(
     createCatalogMeasuresData: CreateCatalogMeasure[],
     transaction: TransactionType | undefined = undefined
 ): Promise<CatalogMeasure[]> {
-    return await (transaction ?? db).insert(catalogMeasures).values(createCatalogMeasuresData).returning();
+    const executor = transaction ?? db;
+    return await insertInChunks(createCatalogMeasuresData, (chunk) =>
+        executor.insert(catalogMeasures).values(chunk).returning()
+    );
 }
 
 /**

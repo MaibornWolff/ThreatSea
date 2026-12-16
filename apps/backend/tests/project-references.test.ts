@@ -2,10 +2,21 @@ import request from "supertest";
 import { desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "#db/index.js";
-import { catalogs, catalogThreats, genericThreats, projects, threats, usersCatalogs } from "#db/schema.js";
+import {
+    assets,
+    catalogs,
+    catalogThreats,
+    genericThreats,
+    projects,
+    systems,
+    threats,
+    usersCatalogs,
+} from "#db/schema.js";
 import { app } from "#server.js";
 import {
     allocateNumbersForRows,
+    assignComponentNumbers,
+    continueReferenceCountersAfterImport,
     allocateReferenceNumbers,
     allocateThreatNumbers,
 } from "#services/project-references.service.js";
@@ -19,6 +30,7 @@ import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
 import { ATTACKERS } from "#types/attackers.types.js";
 import { CONFIDENTIALITY_LEVELS } from "#types/confidentiality-levels.types.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
+import { MAX_DATABASE_ID } from "#middlewares/input-validations/validator-messages.js";
 
 const VALID_ASSET = {
     name: "Asset",
@@ -371,7 +383,21 @@ describe("project-local reference numbers", () => {
     it("throws not found when allocating threat numbers for an unknown generic threat", async () => {
         await expect(
             db.transaction((transaction) => allocateThreatNumbers(2_000_000_000, 1, transaction))
-        ).rejects.toThrow("Generic threat not found");
+        ).rejects.toMatchObject({ statusCode: 404, message: "Generic threat not found" });
+    });
+
+    it("answers a conflict for a new threat when its generic threat has no threat references left", async () => {
+        const genericThreatId = await createGenericThreat();
+        await db
+            .update(genericThreats)
+            .set({ nextThreatNumber: MAX_DATABASE_ID })
+            .where(eq(genericThreats.id, genericThreatId));
+
+        const response = await authenticated(request(app).post(threatUrl(genericThreatId))).send({});
+
+        expect(response.statusCode).toBe(409);
+        expect(response.body.message).toBe("This project has no threat references left");
+        expect(await db.select().from(threats).where(eq(threats.genericThreatId, genericThreatId))).toEqual([]);
     });
 
     it("rejects creating assets of different projects in one call", async () => {
@@ -461,7 +487,7 @@ describe("project-local reference numbers", () => {
     it("throws not found for an unknown project", async () => {
         await expect(
             db.transaction((transaction) => allocateReferenceNumbers(2_000_000_000, "asset", 1, transaction))
-        ).rejects.toThrow("Project not found");
+        ).rejects.toMatchObject({ statusCode: 404, message: "Project not found" });
     });
 });
 
@@ -492,3 +518,108 @@ describe("allocateNumbersForRows", () => {
         ).rejects.toThrow("All rows must belong to the same project");
     });
 });
+
+describe("continueReferenceCountersAfterImport", () => {
+    it("continues every counter after the highest imported number", async () => {
+        const otherProjectId = await createProject();
+        const importedAsset = { ...VALID_ASSET, projectId };
+        await db.insert(assets).values([
+            { ...importedAsset, number: 1 },
+            { ...importedAsset, number: 3 },
+        ]);
+        const catalogThreat = await db
+            .insert(catalogThreats)
+            .values({
+                name: "Catalog threat",
+                description: "d",
+                pointOfAttack: POINTS_OF_ATTACK.COMMUNICATION_INTERFACES,
+                attacker: ATTACKERS.ADMINISTRATORS,
+                probability: 2,
+                confidentiality: true,
+                integrity: true,
+                availability: true,
+                catalogId,
+            })
+            .returning();
+        const [importedGenericThreat] = await db
+            .insert(genericThreats)
+            .values({
+                pointOfAttackId: nanoid(),
+                name: "Imported",
+                description: "d",
+                pointOfAttack: POINTS_OF_ATTACK.COMMUNICATION_INTERFACES,
+                attacker: ATTACKERS.ADMINISTRATORS,
+                number: 5,
+                catalogThreatId: catalogThreat[0]!.id,
+                projectId,
+            })
+            .returning();
+        const threatData = await buildThreatDataFor(importedGenericThreat!.id, "Imported threat");
+        await db.insert(threats).values([
+            { ...threatData, number: 1 },
+            { ...threatData, number: 4 },
+        ]);
+        const component = (componentId: string, number: number) => ({ id: componentId, number }) as never;
+        await db
+            .update(systems)
+            .set({
+                data: {
+                    connections: [],
+                    components: [component("a", 2), component("b", 7)],
+                    pointsOfAttack: [],
+                    connectionPoints: [],
+                    lastAutoSaveDate: "2025-01-01",
+                },
+            })
+            .where(eq(systems.projectId, projectId));
+
+        await db.transaction((transaction) => continueReferenceCountersAfterImport(projectId, transaction));
+
+        expect((await createAsset("New")).body.number).toBe(4);
+        const newGenericThreatId = await createGenericThreat();
+        const [newGenericThreat] = await db
+            .select()
+            .from(genericThreats)
+            .where(eq(genericThreats.id, newGenericThreatId));
+        expect(newGenericThreat!.number).toBe(6);
+        const threatResponse = await authenticated(
+            request(app).post(`/api/projects/${projectId}/system/threats/${importedGenericThreat!.id}`)
+        ).send({});
+        expect(threatResponse.body.number).toBe(5);
+        const [numbered] = await db.transaction((transaction) =>
+            assignComponentNumbers([], [{ id: "c" } as never], projectId, transaction)
+        );
+        expect(numbered!.number).toBe(8);
+        const [other] = await db.select().from(projects).where(eq(projects.id, otherProjectId));
+        expect([other!.nextAssetNumber, other!.nextGenericThreatNumber, other!.nextComponentNumber]).toEqual([1, 1, 1]);
+    });
+
+    it("starts every counter at 1 for a project without rows or a system", async () => {
+        await db.transaction((transaction) => continueReferenceCountersAfterImport(projectId, transaction));
+
+        const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+        expect([
+            project!.nextAssetNumber,
+            project!.nextGenericThreatNumber,
+            project!.nextMeasureNumber,
+            project!.nextComponentNumber,
+        ]).toEqual([1, 1, 1, 1]);
+    });
+});
+
+async function buildThreatDataFor(genericThreatId: number, name: string) {
+    const [genericThreat] = await db.select().from(genericThreats).where(eq(genericThreats.id, genericThreatId));
+    return {
+        pointOfAttackId: genericThreat!.pointOfAttackId,
+        name,
+        description: "d",
+        pointOfAttack: genericThreat!.pointOfAttack,
+        attacker: genericThreat!.attacker,
+        probability: 2,
+        confidentiality: true,
+        integrity: true,
+        availability: true,
+        genericThreatId,
+        projectId,
+    };
+}

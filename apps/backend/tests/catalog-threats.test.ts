@@ -130,6 +130,15 @@ describe("get or create catalog threats", () => {
         expect(Array.isArray(res.body)).toBe(true);
     });
 
+    it("should answer 400 for a catalog id beyond the database integer range", async () => {
+        const response = await request(app)
+            .get("/api/catalogs/2147483648/threats")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(response.statusCode).toEqual(400);
+        expect(response.body.validationErrors).toEqual(["Parameter catalogId must be an integer up to 2147483647"]);
+    });
+
     it("should create a new catalog threat", async () => {
         const res = await request(app)
             .post("/api/catalogs/" + catalogId + "/threats")

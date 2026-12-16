@@ -1,12 +1,13 @@
 import { LANGUAGES } from "#types/languages.type.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 import { Type } from "class-transformer";
-import { IsBoolean, IsDefined, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Length } from "class-validator";
+import { IsBoolean, IsDefined, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Length, Max } from "class-validator";
 import {
     FIELD_MUST_BE_BOOLEAN_MESSAGE,
     FIELD_MUST_BE_ONE_OF_MESSAGE,
     FIELD_MUST_BE_STRING_MESSAGE,
     FIELD_MUST_EXIST_MESSAGE,
+    MAX_DATABASE_ID,
     MAX_NAME_LENGTH,
     PARAM_MUST_BE_INT_MESSAGE,
     PARAM_MUST_EXIST_MESSAGE,
@@ -19,6 +20,7 @@ export class CatalogIdParam {
     @IsDefined({ message: PARAM_MUST_EXIST_MESSAGE("catalogId") })
     @Type(() => Number)
     @IsInt({ message: PARAM_MUST_BE_INT_MESSAGE("catalogId") })
+    @Max(MAX_DATABASE_ID, { message: PARAM_MUST_BE_INT_MESSAGE("catalogId", ` up to ${MAX_DATABASE_ID}`) })
     catalogId!: number;
 }
 

@@ -1,45 +1,29 @@
 import { ValidationError } from "class-validator";
 
-/**
- * Generates a number array containing all allowed values
- * for the tolerance slider of the risk matrix
- */
-const LINE_OF_TOLERANCE_VALUES = (() => {
-    const valuesSet = new Set<number>();
-    for (let i = 1; i < 6; i++) {
-        for (let j = i; j < 6; j++) {
-            valuesSet.add(i * j);
-        }
-    }
-    return [...valuesSet];
-})();
+export {
+    MAX_NAME_LENGTH,
+    MAX_DESCRIPTION_LENGTH,
+    MAX_SYMBOL_LENGTH,
+    IMAGE_DATA_URL_PATTERN,
+    SYSTEM_COMPONENT_SYMBOL_PATTERN,
+    CIA_VALUE_MIN,
+    CIA_VALUE_MAX,
+    PROBABILITY_VALUE_MIN,
+    PROBABILITY_VALUE_MAX,
+    DAMAGE_VALUE_MIN,
+    DAMAGE_VALUE_MAX,
+    LINE_OF_TOLERANCE_GREEN_VALUES,
+    LINE_OF_TOLERANCE_RED_VALUES,
+} from "@repo/project-format";
 
-export const MAX_NAME_LENGTH = 255;
-export const MAX_DESCRIPTION_LENGTH = 65535;
-// Uploads are capped at 100 kB, but icons stored before 1.3 are larger; the longest in Prod has 186,038 characters.
-export const MAX_SYMBOL_LENGTH = 200_000;
-// Uploaded icon (component type): a base64 PNG, JPEG, WebP or SVG data URL only.
-export const IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
-
-// Placed component: a rooted local asset path (bundled standard icons) or one of the data URLs
-// above. Anchored + case-insensitive so an embedded image can only ever carry a registered image
-// MIME type — blocks non-image data URLs (incl. whitespace-padded schemes) and remote/
-// `javascript:` URLs. SVG may contain scripts, so symbols must only ever be rendered via <img>.
-export const SYSTEM_COMPONENT_SYMBOL_PATTERN =
-    /^(?:\/[\w.-][\w./-]*\.(?:png|jpe?g|webp|svg)|data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+)$/i;
 // System preview: the canvas snapshot the editor generates. PNG or JPEG data URLs only (no SVG, no
 // remote URLs), because the value ends up in a CSS url() on the project card and in the PDF report,
 // whose renderer supports only these two formats. Only the format name may vary in case: the renderer
 // requires the "data:image/" and ";base64," parts in lowercase.
 export const SYSTEM_IMAGE_PATTERN = /^data:image\/(?:[Pp][Nn][Gg]|[Jj][Pp][Ee][Gg]);base64,[A-Za-z0-9+/=]+$/;
-export const CIA_VALUE_MIN = 1;
-export const CIA_VALUE_MAX = 5;
-export const PROBABILITY_VALUE_MIN = 1;
-export const PROBABILITY_VALUE_MAX = 5;
-export const DAMAGE_VALUE_MIN = 1;
-export const DAMAGE_VALUE_MAX = 5;
-export const LINE_OF_TOLERANCE_GREEN_VALUES = [...LINE_OF_TOLERANCE_VALUES, 0];
-export const LINE_OF_TOLERANCE_RED_VALUES = [...LINE_OF_TOLERANCE_VALUES, 26];
+
+// Row ids are PostgreSQL integers; a larger id can match no row and would fail in the database.
+export const MAX_DATABASE_ID = 2_147_483_647;
 
 export const PARAM_MUST_EXIST_MESSAGE = (param: string, condition?: string) => {
     return `Parameter ${param} must exist${condition ? `${condition}` : ""}`;
@@ -91,6 +75,10 @@ export const FIELD_MUST_BE_VALID_PREVIEW_IMAGE = (field: string) => {
 
 export const FIELD_MUST_BE_ONE_OF_MESSAGE = (field: string, values: unknown[]) => {
     return `Field ${field} must be one of these values: ${values.join(", ")}`;
+};
+
+export const ARRAY_ITEMS_MUST_BE_UNIQUE_MESSAGE = (field: string) => {
+    return `Field ${field} must not contain duplicates`;
 };
 
 export const STRING_MUST_NOT_BE_EMPTY_MESSAGE = (field: string) => {

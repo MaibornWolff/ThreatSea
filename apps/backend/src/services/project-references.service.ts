@@ -2,11 +2,13 @@
  * Module that hands out project-local reference numbers (A-7, T-12, ...).
  * Numbers start at 1 per project and type and are never reused.
  */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 import { TransactionType } from "#db/index.js";
-import { genericThreats, projects } from "#db/schema.js";
+import { assets, genericThreats, measures, projects, systems, threats } from "#db/schema.js";
 import { BadRequestError } from "#errors/bad-request.error.js";
+import { ConflictError } from "#errors/conflict.error.js";
 import { NotFoundError } from "#errors/not-found.error.js";
+import { MAX_DATABASE_ID } from "#middlewares/input-validations/validator-messages.js";
 import { Component } from "#types/system.types.js";
 import { REFERENCE_COUNTER_FIELD_BY_TYPE, type ReferenceCounter } from "#types/reference-counters.types.js";
 
@@ -22,6 +24,34 @@ function consecutiveNumbersBefore(nextNumber: number, count: number): number[] {
     return Array.from({ length: count }, (_, offset) => firstNumber + offset);
 }
 
+const REFERENCE_KIND_BY_COUNTER: Record<ReferenceCounter, string> = {
+    asset: "asset",
+    genericThreat: "generic threat",
+    measure: "measure",
+    component: "component",
+};
+
+/**
+ * Explains why a counter update changed no row: the owner is missing, or its counter has no numbers left.
+ *
+ * @param {PromiseLike<unknown[]>} ownerLookup - Selects the row that owns the counter.
+ * @param {string} notFoundMessage - The message for a missing owner.
+ * @param {string} kind - The kind of reference the counter hands out.
+ * @returns {Promise<never>} Never returns.
+ * @throws {NotFoundError} If the owner does not exist.
+ * @throws {ConflictError} If the owner exists, so its counter is exhausted.
+ */
+async function throwNoNumbersLeftOrNotFound(
+    ownerLookup: PromiseLike<unknown[]>,
+    notFoundMessage: string,
+    kind: string
+): Promise<never> {
+    if ((await ownerLookup).length === 0) {
+        throw new NotFoundError(notFoundMessage);
+    }
+    throw new ConflictError(`This project has no ${kind} references left`);
+}
+
 /**
  * Reserves consecutive reference numbers for a project.
  *
@@ -34,6 +64,7 @@ function consecutiveNumbersBefore(nextNumber: number, count: number): number[] {
  * @param {TransactionType} transaction - drizzle transaction.
  * @returns {Promise<number[]>} The reserved numbers in ascending order.
  * @throws {NotFoundError} If the project does not exist.
+ * @throws {ConflictError} If the counter has no numbers left below the database integer range.
  */
 export async function allocateReferenceNumbers(
     projectId: number,
@@ -49,11 +80,15 @@ export async function allocateReferenceNumbers(
     const [project] = await transaction
         .update(projects)
         .set({ [REFERENCE_COUNTER_FIELD_BY_TYPE[counter]]: sql`${column} + ${count}` })
-        .where(eq(projects.id, projectId))
+        .where(and(eq(projects.id, projectId), lte(column, MAX_DATABASE_ID - count)))
         .returning({ nextNumber: column });
 
     if (!project) {
-        throw new NotFoundError("Project not found");
+        return throwNoNumbersLeftOrNotFound(
+            transaction.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)),
+            "Project not found",
+            REFERENCE_KIND_BY_COUNTER[counter]
+        );
     }
 
     return consecutiveNumbersBefore(project.nextNumber, count);
@@ -98,6 +133,7 @@ export async function allocateNumbersForRows(
  * @param {TransactionType} transaction - drizzle transaction.
  * @returns {Promise<number[]>} The reserved numbers in ascending order.
  * @throws {NotFoundError} If the generic threat does not exist.
+ * @throws {ConflictError} If the counter has no numbers left below the database integer range.
  */
 export async function allocateThreatNumbers(
     genericThreatId: number,
@@ -111,11 +147,20 @@ export async function allocateThreatNumbers(
     const [genericThreat] = await transaction
         .update(genericThreats)
         .set({ nextThreatNumber: sql`${genericThreats.nextThreatNumber} + ${count}` })
-        .where(eq(genericThreats.id, genericThreatId))
+        .where(
+            and(eq(genericThreats.id, genericThreatId), lte(genericThreats.nextThreatNumber, MAX_DATABASE_ID - count))
+        )
         .returning({ nextNumber: genericThreats.nextThreatNumber });
 
     if (!genericThreat) {
-        throw new NotFoundError("Generic threat not found");
+        return throwNoNumbersLeftOrNotFound(
+            transaction
+                .select({ id: genericThreats.id })
+                .from(genericThreats)
+                .where(eq(genericThreats.id, genericThreatId)),
+            "Generic threat not found",
+            "threat"
+        );
     }
 
     return consecutiveNumbersBefore(genericThreat.nextNumber, count);
@@ -170,4 +215,37 @@ export async function assignComponentNumbers(
     unnumberedComponentIds.forEach((componentId, index) => numbersById.set(componentId, newNumbers[index]!));
 
     return nextComponents.map((component) => ({ ...component, number: numbersById.get(component.id)! }));
+}
+
+/**
+ * Moves every reference counter of a freshly imported project past the numbers its rows already carry.
+ *
+ * Imported rows are inserted with explicit numbers instead of going through the allocators, so the
+ * counters still sit at their initial value. Each counter becomes the highest stored number plus one,
+ * or 1 when there is none. Component numbers are read from the stored system JSON.
+ *
+ * @param {number} projectId - The id of the imported project.
+ * @param {TransactionType} transaction - drizzle transaction.
+ * @returns {Promise<void>}
+ */
+export async function continueReferenceCountersAfterImport(
+    projectId: number,
+    transaction: TransactionType
+): Promise<void> {
+    await transaction
+        .update(projects)
+        .set({
+            nextAssetNumber: sql`(select coalesce(max(${assets.number}), 0) + 1 from ${assets} where ${assets.projectId} = ${projectId})`,
+            nextGenericThreatNumber: sql`(select coalesce(max(${genericThreats.number}), 0) + 1 from ${genericThreats} where ${genericThreats.projectId} = ${projectId})`,
+            nextMeasureNumber: sql`(select coalesce(max(${measures.number}), 0) + 1 from ${measures} where ${measures.projectId} = ${projectId})`,
+            nextComponentNumber: sql`(select coalesce(max((component ->> 'number')::integer), 0) + 1 from ${systems}, jsonb_array_elements(coalesce(${systems.data} -> 'components', '[]'::jsonb)) as component where ${systems.projectId} = ${projectId})`,
+        })
+        .where(eq(projects.id, projectId));
+
+    await transaction
+        .update(genericThreats)
+        .set({
+            nextThreatNumber: sql`(select coalesce(max(${threats.number}), 0) + 1 from ${threats} where ${threats.genericThreatId} = ${genericThreats.id})`,
+        })
+        .where(eq(genericThreats.projectId, projectId));
 }

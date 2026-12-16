@@ -11,6 +11,7 @@ import {
     projects,
     UpdateCatalogThreat,
 } from "#db/schema.js";
+import { insertInChunks } from "#utils/insert-in-chunks.js";
 import { ConflictError } from "#errors/conflict.error.js";
 
 // Postgres raises restrict_violation (not foreign_key_violation) for ON DELETE RESTRICT.
@@ -158,7 +159,10 @@ export async function importCatalogThreats(
     createCatalogThreatsData: CreateCatalogThreat[],
     transaction: TransactionType | undefined = undefined
 ): Promise<CatalogThreat[]> {
-    return await (transaction ?? db).insert(catalogThreats).values(createCatalogThreatsData).returning();
+    const executor = transaction ?? db;
+    return await insertInChunks(createCatalogThreatsData, (chunk) =>
+        executor.insert(catalogThreats).values(chunk).returning()
+    );
 }
 
 /**

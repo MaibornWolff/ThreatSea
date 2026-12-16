@@ -1,12 +1,15 @@
+import { CUSTOM_COMPONENT_TYPE_POINTS_OF_ATTACK } from "@repo/project-format";
 import { ProjectIdParam } from "#types/project.types.js";
 import { POINTS_OF_ATTACK } from "./points-of-attack.types.js";
 import { STANDARD_ICONS } from "./standard-icons.types.js";
 import { Type } from "class-transformer";
 import {
     ArrayMinSize,
+    ArrayUnique,
     IsArray,
     IsDefined,
     IsEnum,
+    IsIn,
     IsInt,
     IsNotEmpty,
     IsString,
@@ -15,6 +18,7 @@ import {
     ValidateIf,
 } from "class-validator";
 import {
+    ARRAY_ITEMS_MUST_BE_UNIQUE_MESSAGE,
     ARRAY_NEEDS_MIN_ITEMS_MESSAGE,
     FIELD_MUST_BE_ARRAY_MESSAGE,
     FIELD_MUST_BE_ONE_OF_MESSAGE,
@@ -50,9 +54,11 @@ export class CreateComponentTypeRequest {
     @IsDefined({ message: FIELD_MUST_EXIST_MESSAGE("pointsOfAttack") })
     @IsArray({ message: FIELD_MUST_BE_ARRAY_MESSAGE("pointsOfAttack") })
     @ArrayMinSize(1, { message: ARRAY_NEEDS_MIN_ITEMS_MESSAGE("pointsOfAttack", 1) })
-    @IsEnum(POINTS_OF_ATTACK, {
+    @ArrayUnique({ message: ARRAY_ITEMS_MUST_BE_UNIQUE_MESSAGE("pointsOfAttack") })
+    // Communication interfaces are entities of their own, never a point of attack of a component type.
+    @IsIn(CUSTOM_COMPONENT_TYPE_POINTS_OF_ATTACK, {
         each: true,
-        message: FIELD_MUST_BE_ONE_OF_MESSAGE("pointsOfAttack", Object.values(POINTS_OF_ATTACK)),
+        message: FIELD_MUST_BE_ONE_OF_MESSAGE("pointsOfAttack", [...CUSTOM_COMPONENT_TYPE_POINTS_OF_ATTACK]),
     })
     pointsOfAttack!: POINTS_OF_ATTACK[];
 
