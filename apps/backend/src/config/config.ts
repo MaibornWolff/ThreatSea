@@ -5,6 +5,7 @@ import { CorsOptions } from "cors";
 import { HelmetOptions } from "helmet";
 import { SessionOptions } from "express-session";
 import { Options as RateLimitOptions } from "express-rate-limit";
+import { BUILD_VERSION } from "./build-version.js";
 
 function getEnvironmentVariable(key: string): string {
     const value = process.env[key];
@@ -55,6 +56,10 @@ export const JWT_VERIFY_OPTIONS: JWTVerifyOptions = {
     issuer: JWT_ISSUER,
     audience: JWT_AUDIENCE,
 };
+
+// Written into the compiled code by the release build; deliberately has no default, an unset version is omitted from
+// exports.
+export const APP_VERSION = BUILD_VERSION;
 
 export const AUTH_METHOD = process.env["AUTH_METHOD"];
 
@@ -139,12 +144,16 @@ export const apiRateLimitConfig: Partial<RateLimitOptions> = {
     legacyHeaders: false,
 };
 
+export const SYSTEM_SAVE_LIMIT_MB = 10;
+/** The size of the system JSON the editor can save; the import must not store a larger one. */
+export const SYSTEM_SAVE_LIMIT_BYTES = SYSTEM_SAVE_LIMIT_MB * 1024 * 1024;
+
 // Maximum JSON body size per use case. The project import is configurable because the size of exports
 // depends on the installation (number and size of diagrams, memory of the container).
 export const requestBodyLimits = {
     default: "1mb",
     catalogImport: "2mb",
-    systemSave: "10mb",
+    systemSave: `${SYSTEM_SAVE_LIMIT_MB}mb`,
     projectImport: `${getOptionalPositiveNumber("PROJECT_IMPORT_MAX_BODY_SIZE_MB", 50)}mb`,
 };
 

@@ -46,6 +46,9 @@ RUN pnpm fetch --filter "{${BACKEND_DIR}}..."
 COPY . .
 
 RUN pnpm -r --filter "{${BACKEND_DIR}}..." install --frozen-lockfile
+
+# Written into the compiled backend as a literal; the image does not read APP_VERSION from its environment.
+ARG APP_VERSION=""
 RUN pnpm -r --filter "{${BACKEND_DIR}}..." run build
 
 

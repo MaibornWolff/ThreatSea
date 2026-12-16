@@ -87,7 +87,7 @@ describe("client errors are not reported as 500", () => {
             .set("Cookie", cookies);
 
         expect(response.status).toBe(400);
-        expect(response.body.message).toBe("A referenced resource does not exist");
+        expect(response.body.message).toBe("catalogMeasureId is not a measure of the project's catalog");
         expectNoInternals(response.body);
     });
 
@@ -182,5 +182,112 @@ describe("ErrorHandler", () => {
         expect(status).toBe(500);
         expect(JSON.stringify(body)).not.toContain("secret database detail");
         expect(JSON.stringify(body)).not.toContain("insert into");
+    });
+
+    it("never logs query parameters", () => {
+        const logged: string[] = [];
+        const spy = vi.spyOn(console, "error").mockImplementation((entry: unknown) => {
+            logged.push(String(entry));
+        });
+        try {
+            const cause = new DatabaseError("deadlock detected", 0, "error");
+            cause.code = "40P01";
+            handle(new DrizzleQueryError('insert into "assets" values ($1)', ["SECRET-PARAM-VALUE"], cause));
+        } finally {
+            spy.mockRestore();
+        }
+
+        const output = logged.join("\n");
+        expect(output).toContain('Failed query: insert into "assets" values ($1)');
+        expect(output).toContain("deadlock detected");
+        expect(output).not.toContain("SECRET-PARAM-VALUE");
+    });
+
+    it("cuts a long database cause in the log to 64 characters", () => {
+        const logged: string[] = [];
+        const spy = vi.spyOn(console, "error").mockImplementation((entry: unknown) => {
+            logged.push(String(entry));
+        });
+        try {
+            const cause = new DatabaseError("x".repeat(3000), 0, "error");
+            cause.code = "40P01";
+            handle(new DrizzleQueryError('insert into "assets" values ($1)', [], cause));
+        } finally {
+            spy.mockRestore();
+        }
+
+        const causeLine = logged
+            .join("\n")
+            .split("\n")
+            .find((line) => line.startsWith("cause: "));
+        const loggedCause = causeLine!.slice("cause: ".length);
+        expect(loggedCause.length).toBeLessThanOrEqual(64);
+        expect(loggedCause.endsWith("…")).toBe(true);
+    });
+
+    it("cuts the logged message of an unexpected database error to 64 characters", () => {
+        const logged: string[] = [];
+        const spy = vi.spyOn(console, "error").mockImplementation((entry: unknown) => {
+            logged.push(String(entry));
+        });
+        try {
+            const cause = new DatabaseError("y".repeat(3000), 0, "error");
+            cause.code = "40P01";
+            handle(new DrizzleQueryError(`select ${"x".repeat(10_000)}`, [], cause));
+        } finally {
+            spy.mockRestore();
+        }
+
+        const lines = logged.join("\n").split("\n");
+        const messageLine = lines.find((line) => line.startsWith("Failed query: "));
+        expect(messageLine!.length).toBeLessThanOrEqual(64);
+        expect(messageLine!.endsWith("…")).toBe(true);
+        const causeLine = lines.find((line) => line.startsWith("cause: "));
+        expect(causeLine!.slice("cause: ".length).length).toBeLessThanOrEqual(64);
+    });
+
+    it("cuts the logged message of a Drizzle query error whose cause is not a database error", () => {
+        const logged: string[] = [];
+        const spy = vi.spyOn(console, "error").mockImplementation((entry: unknown) => {
+            logged.push(String(entry));
+        });
+        try {
+            handle(new DrizzleQueryError(`select ${"x".repeat(10_000)}`, [], new Error("connection reset")));
+        } finally {
+            spy.mockRestore();
+        }
+
+        const messageLine = logged
+            .join("\n")
+            .split("\n")
+            .find((line) => line.startsWith("Failed query: "));
+        expect(messageLine!.length).toBeLessThanOrEqual(64);
+        expect(messageLine!.endsWith("…")).toBe(true);
+    });
+
+    it("never logs query parameters that look like stack frames", () => {
+        const logged: string[] = [];
+        const spy = vi.spyOn(console, "error").mockImplementation((entry: unknown) => {
+            logged.push(String(entry));
+        });
+        try {
+            const cause = new DatabaseError("deadlock detected", 0, "error");
+            cause.code = "40P01";
+            handle(
+                new DrizzleQueryError(
+                    'insert into "assets" values ($1, $2)',
+                    ["first\n    at SECRET-FRAME", "SECRET-PARAM-VALUE"],
+                    cause
+                )
+            );
+        } finally {
+            spy.mockRestore();
+        }
+
+        const output = logged.join("\n");
+        expect(output).toContain('Failed query: insert into "assets" values ($1, $2)');
+        expect(output).not.toContain("SECRET");
+        expect(output).not.toContain("params");
+        expect(output).toMatch(/\n\s+at /);
     });
 });

@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { DatabaseError } from "pg";
+import { cutWithEllipsis, MAX_QUOTED_LENGTH } from "@repo/project-format";
 import { ServerError } from "#errors/server.error.js";
 import { Logger } from "#logging/index.js";
 import { UnexpectedError } from "#errors/unexpected.error.js";
@@ -54,7 +55,7 @@ function createServerError(error: Error): ServerError {
         return clientError;
     }
 
-    const logId = Logger.error(`Unexpected Error:\n${describe(error)}\n${error.stack}`)!;
+    const logId = Logger.errorWithId(`Unexpected Error:\n${describe(error)}\n${stackFrames(error)}`);
     return new UnexpectedError(logId);
 }
 
@@ -93,6 +94,10 @@ function mapDatabaseError(error: Error): ServerError | null {
     return null;
 }
 
+function isDatabaseError(error: Error): boolean {
+    return error instanceof DatabaseError || error instanceof DrizzleQueryError || error.cause instanceof DatabaseError;
+}
+
 function isDeleteOfReferencedRow(error: Error, databaseError: DatabaseError): boolean {
     return (
         databaseError.code === FOREIGN_KEY_VIOLATION &&
@@ -101,9 +106,23 @@ function isDeleteOfReferencedRow(error: Error, databaseError: DatabaseError): bo
     );
 }
 
+// A Drizzle query error repeats the query parameters in its message; request data must not reach the log.
+// The message of a database error (the error itself, or any Drizzle query error) is cut like its cause:
+// the SQL text of a bulk insert can be megabytes long.
 function describe(error: Error): string {
-    const cause = error.cause instanceof Error ? `\ncause: ${error.cause.message}` : "";
-    return `${error.message}${cause}`;
+    const fullMessage = error instanceof DrizzleQueryError ? `Failed query: ${error.query}` : error.message;
+    const message = isDatabaseError(error) ? cutWithEllipsis(fullMessage, MAX_QUOTED_LENGTH) : fullMessage;
+    const cause =
+        error.cause instanceof Error ? `\ncause: ${cutWithEllipsis(error.cause.message, MAX_QUOTED_LENGTH)}` : "";
+    return `${message}${cause}`;
+}
+
+// The stack starts with the error message, which can span lines and contain query parameters, even text that looks
+// like a stack frame. The whole header is cut off, so only the frames are logged; a stack of another shape is dropped.
+function stackFrames(error: Error): string {
+    const stack = error.stack ?? "";
+    const header = error.message === "" ? error.name : `${error.name}: ${error.message}`;
+    return stack.startsWith(header) ? stack.slice(header.length).replace(/^\n/, "") : "";
 }
 
 function isErrorWithCode(error: Error): error is Error & { code: string } {

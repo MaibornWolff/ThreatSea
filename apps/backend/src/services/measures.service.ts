@@ -4,7 +4,8 @@
  */
 import { asc, eq, ne, and } from "drizzle-orm";
 import { db, runInTransaction, TransactionType } from "#db/index.js";
-import { CreateMeasure, Measure, measures, UpdateMeasure } from "#db/schema.js";
+import { catalogMeasures, CreateMeasure, Measure, measures, projects, UpdateMeasure } from "#db/schema.js";
+import { BadRequestError } from "#errors/bad-request.error.js";
 import { ConflictError } from "#errors/conflict.error.js";
 import { allocateNumbersForRows } from "#services/project-references.service.js";
 
@@ -39,6 +40,7 @@ export async function getMeasure(measureId: number): Promise<Measure | null> {
  * @param {CreateMeasure} createMeasureData - The data of the measure.
  * @param {TransactionType} transaction - drizzle transaction.
  * @returns {Promise<Measure>} A promise that resolves to the created measure.
+ * @throws {BadRequestError} If the catalog measure is not a measure of the project's catalog.
  * @throws {Error} If the measure could not be created.
  */
 export async function createMeasure(
@@ -51,6 +53,22 @@ export async function createMeasure(
 
     if (measuresWithDuplicateName != null) {
         throw new ConflictError("Measure name is not unique");
+    }
+
+    if (createMeasureData.catalogMeasureId != null) {
+        const [catalogMeasureOfProjectCatalog] = await (transaction ?? db)
+            .select({ id: catalogMeasures.id })
+            .from(catalogMeasures)
+            .innerJoin(projects, eq(projects.catalogId, catalogMeasures.catalogId))
+            .where(
+                and(
+                    eq(catalogMeasures.id, createMeasureData.catalogMeasureId),
+                    eq(projects.id, createMeasureData.projectId)
+                )
+            );
+        if (!catalogMeasureOfProjectCatalog) {
+            throw new BadRequestError("catalogMeasureId is not a measure of the project's catalog");
+        }
     }
 
     const [measure] = await createMeasures([createMeasureData], transaction);

@@ -1,479 +1,82 @@
+import { randomUUID, type UUID } from "node:crypto";
 import { NextFunction, Request, Response } from "express";
-import stringify from "json-stable-stringify";
-import { DATAMODEL_VERSION } from "#dataModelVersion.js";
-import { db, TransactionType } from "#db/index.js";
-import {
-    Asset,
-    Catalog,
-    CatalogMeasure,
-    CatalogThreat,
-    ComponentType,
-    CreateAsset,
-    CreateCatalog,
-    CreateCatalogMeasure,
-    CreateCatalogThreat,
-    CreateThreat,
-    Threat,
-    CreateGenericThreat,
-    GenericThreat,
-    CreateProject,
-    Measure,
-    MeasureImpact,
-    Project,
-} from "#db/schema.js";
-import { Annotation, Component, Connection, ConnectionPoint, PointOfAttack } from "#types/system.types.js";
-import { assignComponentNumbers } from "#services/project-references.service.js";
-import { createProject } from "#services/projects.service.js";
-import { createAssets } from "#services/assets.service.js";
-import { createCustomCatalog, getCatalogsByUserId } from "#services/catalogs.service.js";
-import { getCatalogThreatsByCatalogId } from "#services/catalog-threats.service.js";
-import { getCatalogMeasuresByCatalogId } from "#services/catalog-measures.service.js";
-import { createComponentType } from "#services/component-types.service.js";
-import { createGenericThreats } from "#services/generic-threats.service.js";
-import { createThreats } from "#services/threats.service.js";
-import { createMeasureImpacts } from "#services/measureImpacts.service.js";
-import { upgradeImportBodyToCurrent } from "#controllers/import-migrations.js";
-import { createMeasures } from "#services/measures.service.js";
-import { createEmptySystem, updateSystem } from "#services/system.service.js";
-import { BadRequestError } from "#errors/bad-request.error.js";
-import {
-    FIELD_MUST_BE_ARRAY_MESSAGE,
-    FIELD_MUST_BE_VALID_IMAGE_DATA,
-    IMAGE_DATA_URL_PATTERN,
-    MAX_SYMBOL_LENGTH,
-    STRING_TOO_LONG_MESSAGE,
-    SYSTEM_COMPONENT_SYMBOL_PATTERN,
-    SYSTEM_IMAGE_PATTERN,
-} from "#middlewares/input-validations/validator-messages.js";
+import { parseProjectFile, type ParseOptions } from "@repo/project-format";
+import { ImportValidationError } from "#errors/import-validation.error.js";
+import { SystemTooLargeError } from "#errors/system-too-large.error.js";
+import { NotFoundError } from "#errors/not-found.error.js";
 import { Logger } from "#logging/index.js";
-import { omitKeys } from "#utils/omit-keys.js";
-import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
+import { getCatalog } from "#services/catalogs.service.js";
+import { importProjectFile } from "#services/project-file/import-project-file.service.js";
+import { ImportProjectQuery } from "#types/import.types.js";
 
-interface ImportSymbolBody {
-    componentTypes?: unknown;
-    system?: { data?: { components?: unknown } };
-}
-
-// Same rule as UpdateSystemRequestDto.image. An invalid preview is dropped instead of failing the
-// import, so archives exported before the rule existed stay importable; the editor regenerates it.
-function keepValidSystemImage(image: unknown): string | null {
-    return typeof image === "string" && SYSTEM_IMAGE_PATTERN.test(image) ? image : null;
+/** Logs an entry below error level; the logger hands out no id for it, so the entry carries the one the response names. */
+function logInfoWithId(message: string): UUID {
+    const logId = randomUUID();
+    Logger.info(`${logId}\n${message}`);
+    return logId;
 }
 
 /**
- * Import writes symbols directly via services, bypassing the route DTOs, so re-check them here:
- * component types with the strict data-URL rule, system components with the laxer one. Returns the
- * first error, or null when all valid.
- */
-function findInvalidImportedSymbol(body: ImportSymbolBody): string | null {
-    const checkSymbol = (symbol: unknown, pattern: RegExp): string | null => {
-        if (symbol == null || symbol === "") {
-            return null;
-        }
-        if (typeof symbol !== "string") {
-            return FIELD_MUST_BE_VALID_IMAGE_DATA("symbol");
-        }
-        if (symbol.length > MAX_SYMBOL_LENGTH) {
-            return STRING_TOO_LONG_MESSAGE("symbol", MAX_SYMBOL_LENGTH);
-        }
-        if (!pattern.test(symbol)) {
-            return FIELD_MUST_BE_VALID_IMAGE_DATA("symbol");
-        }
-        return null;
-    };
-
-    // A present-but-non-array value would make `for...of` throw here, before the import's try/catch,
-    // so reject it through the normal bad-request path instead.
-    const checkSymbolArray = (value: unknown, field: string, pattern: RegExp): string | null => {
-        if (value == null) {
-            return null;
-        }
-        if (!Array.isArray(value)) {
-            return FIELD_MUST_BE_ARRAY_MESSAGE(field);
-        }
-        for (const item of value) {
-            const error = checkSymbol((item as { symbol?: unknown } | null)?.symbol, pattern);
-            if (error != null) {
-                return error;
-            }
-        }
-        return null;
-    };
-
-    return (
-        checkSymbolArray(body.componentTypes, "componentTypes", IMAGE_DATA_URL_PATTERN) ??
-        checkSymbolArray(body.system?.data?.components, "components", SYSTEM_COMPONENT_SYMBOL_PATTERN)
-    );
-}
-
-/**
- * Imports the specified project and all associated data.
+ * Imports a Project File (or a legacy export the format can upgrade) as a new project owned by the user.
+ * A `catalogId` names the catalog the user chose for a legacy export without one; it must be accessible to the user
+ * even when the file does not need it.
  *
- * @param {object} request - The http request.
- * @param {object} response - The http response.
+ * @param {Request} request - The http request; its body is the parsed file.
+ * @param {Response} response - The http response.
  * @param {NextFunction} next - The next middleware function.
  */
-export async function importProject(request: Request<void>, response: Response, next: NextFunction): Promise<void> {
-    Logger.debug("call import project");
+export async function importProject(
+    request: Request<void, unknown, unknown, ImportProjectQuery>,
+    response: Response,
+    next: NextFunction
+): Promise<void> {
+    const userId = request.user!.id!;
+    const options: ParseOptions = {};
+    if (request.query.catalogId !== undefined) {
+        const catalog = await getCatalog(request.query.catalogId, userId);
+        if (catalog === null) {
+            next(new NotFoundError("Catalog not found"));
+            return;
+        }
+        options.legacyCatalog = { name: catalog.name, language: catalog.language };
+    }
 
-    const symbolError = findInvalidImportedSymbol(request.body as ImportSymbolBody);
-    if (symbolError != null) {
-        next(new BadRequestError(symbolError));
+    const result = parseProjectFile(request.body, options);
+    if (!result.ok) {
+        const message = `Project file import failed validation:\n${JSON.stringify(
+            {
+                stage: result.stage,
+                reason: result.reason,
+                upgradedFrom: result.upgradedFrom,
+                hasMoreIssues: result.hasMoreIssues,
+                issues: result.issues,
+            },
+            null,
+            2
+        )}`;
+        // Asking for a catalog is the normal answer to a Legacy Export without one, not an error.
+        const logId = result.reason === "catalogRequired" ? logInfoWithId(message) : Logger.errorWithId(message);
+        next(new ImportValidationError(result.reason, logId, result.issues, result.hasMoreIssues, result.upgradedFrom));
         return;
     }
 
-    const genericThreatIdsDict = new Map<number, number>();
-    const threatIdsDict = new Map<number, number>();
-    const measureIdsDict = new Map<number, number>();
-    const assetsIdsDict = new Map<number, number>();
-    const catalogThreatsDict = new Map<number, number>();
-    const catalogMeasuresDict = new Map<number, number>();
-
-    const { body, user } = request;
-
     try {
-        // Upgrade older export shapes (e.g. v3 flat threats) to the current data model in place.
-        upgradeImportBodyToCurrent(body);
-
-        if (body.datamodelVersion !== DATAMODEL_VERSION) {
-            next(new BadRequestError("Invalid data model version"));
+        await importProjectFile(result.file, userId, new Date(), request.query.catalogId);
+    } catch (error) {
+        if (error instanceof SystemTooLargeError) {
+            const logId = Logger.errorWithId(`Project file import failed: ${error.message} (${error.pointer})`);
+            next(
+                new ImportValidationError(
+                    "invalidFile",
+                    logId,
+                    [{ pointer: error.pointer, message: error.message }],
+                    false,
+                    result.upgradedFrom ?? undefined
+                )
+            );
             return;
         }
-
-        await db.transaction(async (transaction) => {
-            const oldProject = body.project as Project;
-
-            const usedCatalog = {
-                catalog: body.catalog as Catalog,
-                catalogThreats: JSON.parse(stringify(body.catalogThreats) ?? "") as CatalogThreat[],
-                catalogMeasures: JSON.parse(stringify(body.catalogMeasures) ?? "") as CatalogMeasure[],
-                user: user!,
-            };
-
-            const existingCatalog = await checkCatalogAlreadyExists(
-                usedCatalog.catalog,
-                usedCatalog.catalogThreats,
-                usedCatalog.catalogMeasures,
-                usedCatalog.user.id!,
-                transaction
-            );
-            let newCatalogId: number;
-
-            if (existingCatalog == -1) {
-                const generatedCatalogId = await generateNewCatalog(
-                    usedCatalog.catalog,
-                    usedCatalog.catalogThreats,
-                    usedCatalog.catalogMeasures,
-                    usedCatalog.user.id!,
-                    transaction
-                );
-                newCatalogId = generatedCatalogId.id;
-                body.project.catalogId = newCatalogId;
-            } else {
-                newCatalogId = existingCatalog;
-            }
-
-            const newCatalogThreats = await getCatalogThreatsByCatalogId(newCatalogId, transaction);
-            const newCatalogMeasures = await getCatalogMeasuresByCatalogId(newCatalogId, transaction);
-
-            usedCatalog.catalogThreats.forEach((oldCatalogThreat) => {
-                catalogThreatsDict.set(
-                    oldCatalogThreat.id,
-                    newCatalogThreats.find(
-                        (catalogThreat) =>
-                            oldCatalogThreat.name === catalogThreat.name &&
-                            oldCatalogThreat.description === catalogThreat.description &&
-                            oldCatalogThreat.pointOfAttack === catalogThreat.pointOfAttack &&
-                            oldCatalogThreat.attacker === catalogThreat.attacker &&
-                            oldCatalogThreat.probability === catalogThreat.probability &&
-                            oldCatalogThreat.confidentiality === catalogThreat.confidentiality &&
-                            oldCatalogThreat.integrity === catalogThreat.integrity &&
-                            oldCatalogThreat.availability === catalogThreat.availability
-                    )!.id
-                );
-            });
-
-            usedCatalog.catalogMeasures.forEach((oldCatalogMeasure) => {
-                catalogMeasuresDict.set(
-                    oldCatalogMeasure.id,
-                    newCatalogMeasures.find(
-                        (catalogMeasure) =>
-                            oldCatalogMeasure.name === catalogMeasure.name &&
-                            oldCatalogMeasure.description === catalogMeasure.description &&
-                            oldCatalogMeasure.pointOfAttack === catalogMeasure.pointOfAttack &&
-                            oldCatalogMeasure.attacker === catalogMeasure.attacker &&
-                            oldCatalogMeasure.probability === catalogMeasure.probability &&
-                            oldCatalogMeasure.confidentiality === catalogMeasure.confidentiality &&
-                            oldCatalogMeasure.integrity === catalogMeasure.integrity &&
-                            oldCatalogMeasure.availability === catalogMeasure.availability
-                    )!.id
-                );
-            });
-
-            const projectBody: CreateProject = {
-                name: oldProject.name,
-                description: oldProject.description,
-                catalogId: newCatalogId,
-            };
-            const newProject = await createProject(user!.id!, projectBody, transaction);
-            const newProjectId = newProject.id;
-
-            // References follow the old id order, so sort the source array itself: the id dictionary below pairs by index.
-            const oldAssets: Asset[] = sortedById(JSON.parse(stringify(body.assets) ?? "") as Asset[]);
-            const oldAssetsCopy: CreateAsset[] = oldAssets.map((asset) => {
-                return {
-                    ...asset,
-                    id: undefined,
-                    projectId: newProjectId,
-                    confidentialityJustification: asset.confidentialityJustification ?? "",
-                    integrityJustification: asset.integrityJustification ?? "",
-                    availabilityJustification: asset.availabilityJustification ?? "",
-                };
-            });
-            const newAssets = oldAssetsCopy.length > 0 ? await createAssets(oldAssetsCopy, transaction) : [];
-
-            for (let i = 0; i < newAssets.length; i++) {
-                assetsIdsDict.set(oldAssets[i]!.id, newAssets[i]!.id);
-            }
-
-            //Match new assets into System Json
-            for (const pointOfAttack of body.system.data.pointsOfAttack as PointOfAttack[]) {
-                // Prevents DoS.
-                if (!(pointOfAttack.assets instanceof Array)) {
-                    continue;
-                }
-                // Iterate over each asset id in the current point of attack entry
-                for (let j = 0; j < pointOfAttack.assets.length; j++) {
-                    // Find the corresponding new asset id for the old asset id
-                    const oldAssetId = pointOfAttack.assets[j]!;
-                    // Update the asset id in the point of attack entry
-                    pointOfAttack.assets[j] = assetsIdsDict.get(oldAssetId)!;
-                }
-                pointOfAttack.projectId = newProjectId;
-            }
-
-            body.system.projectId = newProjectId;
-            body.system.image = keepValidSystemImage(body.system.image);
-            delete body.system.id;
-
-            for (const component of body.system.data.components as Component[]) {
-                component.projectId = newProjectId;
-            }
-            for (const connection of body.system.data.connections as Connection[]) {
-                connection.projectId = newProjectId;
-                for (const metadata of connection.connectionPointsMeta) {
-                    //can be undefined
-                    if (metadata?.pointOfAttack) {
-                        metadata.pointOfAttack.projectId = newProjectId;
-                    }
-                }
-            }
-            for (const connectionPoint of body.system.data.connectionPoints as ConnectionPoint[]) {
-                connectionPoint.projectId = newProjectId;
-            }
-
-            for (const annotation of (body.system.data.annotations ?? []) as Annotation[]) {
-                annotation.projectId = newProjectId;
-            }
-
-            if (Array.isArray(body.system.data?.components)) {
-                body.system.data.components = await assignComponentNumbers(
-                    [],
-                    body.system.data.components as Component[],
-                    newProjectId,
-                    transaction
-                );
-            }
-
-            await createEmptySystem(newProjectId, transaction);
-            await updateSystem(newProjectId, body.system, transaction);
-            Logger.debug("log saveSystem");
-
-            const oldMeasures = sortedById(body.measures as Measure[]);
-            const createdMeasures = await createMeasures(
-                oldMeasures.map((oldMeasure) => ({
-                    ...omitKeys(oldMeasure, ["id"]),
-                    projectId: newProjectId,
-                    catalogMeasureId:
-                        oldMeasure.catalogMeasureId != null
-                            ? (catalogMeasuresDict.get(oldMeasure.catalogMeasureId) ?? null)
-                            : oldMeasure.catalogMeasureId,
-                    scheduledAt: oldMeasure.scheduledAt.slice(0, 10),
-                })),
-                transaction
-            );
-            oldMeasures.forEach((oldMeasure, index) => measureIdsDict.set(oldMeasure.id, createdMeasures[index]!.id));
-
-            const oldGenericThreats = sortedById(body.genericThreats as GenericThreat[]);
-            const createdGenericThreats = await createGenericThreats(
-                oldGenericThreats.map((oldGenericThreat): CreateGenericThreat => ({
-                    ...omitKeys(oldGenericThreat, ["id", "createdAt", "updatedAt"]),
-                    projectId: newProjectId,
-                    catalogThreatId: catalogThreatsDict.get(oldGenericThreat.catalogThreatId)!,
-                })),
-                transaction
-            );
-            oldGenericThreats.forEach((oldGenericThreat, index) =>
-                genericThreatIdsDict.set(oldGenericThreat.id, createdGenericThreats[index]!.id)
-            );
-            Logger.debug("imported generic threats");
-
-            const oldThreats = sortedById(body.threats as Threat[]);
-            const createdThreats = await createThreats(
-                oldThreats.map((oldThreat): CreateThreat => ({
-                    ...omitKeys(oldThreat, ["id", "createdAt", "updatedAt"]),
-                    projectId: newProjectId,
-                    genericThreatId: genericThreatIdsDict.get(oldThreat.genericThreatId)!,
-                    status: oldThreat.status ?? THREAT_STATUSES.NEW,
-                })),
-                transaction
-            );
-            oldThreats.forEach((oldThreat, index) => threatIdsDict.set(oldThreat.id, createdThreats[index]!.id));
-            Logger.debug("imported threats");
-
-            await createMeasureImpacts(
-                (body.measureImpacts as MeasureImpact[]).map((oldMeasureImpact) => ({
-                    ...omitKeys(oldMeasureImpact, ["id"]),
-                    threatId: threatIdsDict.get(oldMeasureImpact.threatId)!,
-                    measureId: measureIdsDict.get(oldMeasureImpact.measureId)!,
-                })),
-                transaction
-            );
-
-            for (const componentType of body.componentTypes as ComponentType[]) {
-                componentType.projectId = newProjectId;
-                const { id: _id, ...insertComponentType } = componentType;
-                await createComponentType(insertComponentType, transaction);
-            }
-        });
-
-        Logger.debug("imported");
-
-        response.status(204).end();
-    } catch (error) {
-        const logId = Logger.error(
-            `Error while importing project ${(error as Error).message ? (error as Error).message : ""}\ncause: ${(error as Error).cause}`
-        );
-        next(new BadRequestError(`Error while importing project.${logId != null ? ` (Error ID: ${logId})` : ""}`));
+        throw error;
     }
-}
-
-function sortedById<Type extends { id: number }>(items: Type[]): Type[] {
-    return [...items].sort((first, second) => first.id - second.id);
-}
-
-/**
- * Generates a new catalog including catalogThreats and catalogMeasures for a user
- *
- * @param {object} usedCatalog - A object containing a catalog, catalogThreats, catalogMeasures and a user
- */
-async function generateNewCatalog(
-    catalog: Catalog,
-    catalogThreats: CatalogThreat[],
-    catalogMeasures: CatalogMeasure[],
-    userId: number,
-    transaction: TransactionType
-): Promise<Catalog> {
-    const trimmedCatalog = omitKeys(catalog, ["id", "createdAt", "updatedAt"]) as CreateCatalog;
-
-    const trimmedThreats: CreateCatalogThreat[] = [];
-    for (const catalogThreat of catalogThreats) {
-        const trimmedThreat = omitKeys(catalogThreat, [
-            "id",
-            "createdAt",
-            "updatedAt",
-            "catalogId",
-        ]) as CreateCatalogThreat;
-        trimmedThreats.push(trimmedThreat);
-    }
-
-    const trimmedMeasures: CreateCatalogMeasure[] = [];
-    for (const catalogMeasure of catalogMeasures) {
-        const trimmedMeasure = omitKeys(catalogMeasure, [
-            "id",
-            "createdAt",
-            "updatedAt",
-            "catalogId",
-        ]) as CreateCatalogMeasure;
-        trimmedMeasures.push(trimmedMeasure);
-    }
-
-    return await createCustomCatalog(trimmedCatalog, trimmedThreats, trimmedMeasures, userId, transaction);
-}
-
-/**
- * Checks, if a set of catalog, catalogThreats, catalogMeasures exist for a user
- *
- * Runs inside the import transaction: querying through the global pool here would need a second
- * connection per import and deadlock the pool under concurrent imports.
- *
- * @param {object} usedCatalog - A object containing a catalog, catalogThreats, catalogMeasures and a user
- * @param {TransactionType} transaction - The import transaction.
- * @returns {number} returns the id of the matching catalog or -1 if no matching catalog was found
- */
-async function checkCatalogAlreadyExists(
-    catalog: Catalog,
-    catalogThreats: CatalogThreat[],
-    catalogMeasures: CatalogMeasure[],
-    userId: number,
-    transaction: TransactionType
-): Promise<number> {
-    const existingCatalogs = await getCatalogsByUserId(userId, transaction);
-    for (const existingCatalog of existingCatalogs) {
-        //There is a catalog with the same name and language
-        if (existingCatalog.name === catalog.name && existingCatalog.language === catalog.language) {
-            const existingThreats = await getCatalogThreatsByCatalogId(existingCatalog.id, transaction);
-            const existingMeasures = await getCatalogMeasuresByCatalogId(existingCatalog.id, transaction);
-
-            //There are the same number of measures and threats for it
-            if (
-                existingThreats.length === catalogThreats.length &&
-                existingMeasures.length === catalogMeasures.length
-            ) {
-                //All threats are the same
-                for (let u = 0; u < existingThreats.length; u++) {
-                    const trimmedExistingThreat = omitKeys(existingThreats[u]!, [
-                        "id",
-                        "createdAt",
-                        "updatedAt",
-                        "catalogId",
-                    ]);
-
-                    const trimmedNewThreat = omitKeys(catalogThreats[u]!, [
-                        "id",
-                        "createdAt",
-                        "updatedAt",
-                        "catalogId",
-                    ]);
-
-                    if (stringify(trimmedExistingThreat) !== stringify(trimmedNewThreat)) {
-                        return -1;
-                    }
-                }
-
-                //All measures are the same
-                for (let k = 0; k < existingMeasures.length; k++) {
-                    const trimmedExistingMeasure = omitKeys(existingMeasures[k]!, [
-                        "id",
-                        "createdAt",
-                        "updatedAt",
-                        "catalogId",
-                    ]);
-
-                    const trimmedNewMeasure = omitKeys(catalogMeasures[k]!, [
-                        "id",
-                        "createdAt",
-                        "updatedAt",
-                        "catalogId",
-                    ]);
-
-                    if (stringify(trimmedExistingMeasure) !== stringify(trimmedNewMeasure)) {
-                        return -1;
-                    }
-                }
-                return existingCatalog.id;
-            }
-        }
-    }
-    return -1;
+    response.status(204).end();
 }

@@ -1,23 +1,26 @@
 import { NextFunction, Request, Response } from "express";
-import { DATAMODEL_VERSION } from "#dataModelVersion.js";
-import { getProject } from "#services/projects.service.js";
-import { getAssets } from "#services/assets.service.js";
-import { getCatalog } from "#services/catalogs.service.js";
-import { getCatalogThreatsByCatalogId } from "#services/catalog-threats.service.js";
-import { getCatalogMeasuresByCatalogId } from "#services/catalog-measures.service.js";
-import { getComponentTypes } from "#services/component-types.service.js";
-import { getMeasures } from "#services/measures.service.js";
-import { getMeasureImpactsByProject } from "#services/measureImpacts.service.js";
-import { getGenericThreatsByProjectId } from "#services/generic-threats.service.js";
-import { getThreatsByProjectId } from "#services/threats.service.js";
-import { findSystem } from "#services/system.service.js";
-import { NotFoundError } from "#errors/not-found.error.js";
+import { buildProjectFile } from "#services/project-file/export-project-file.service.js";
 import { ProjectIdParam } from "#types/project.types.js";
-import { GENERIC_THREAT_REFERENCE_FIELDS, REFERENCE_NUMBER_FIELDS } from "#types/reference-counters.types.js";
-import { omitKeys } from "#utils/omit-keys.js";
+
+const FILE_EXTENSION = ".threatsea.json";
 
 /**
- * Exports the specified project and all associated data.
+ * Builds a Content-Disposition value with an ASCII fallback and an RFC 5987 encoded name.
+ *
+ * @param {string} projectName - The project name.
+ * @returns {string} The header value.
+ */
+function buildContentDisposition(projectName: string): string {
+    const asciiName = projectName.replace(/[^\x20-\x7e]|["\\]/g, "_");
+    const encodedName = encodeURIComponent(projectName).replace(
+        /['()*]/g,
+        (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+    return `attachment; filename="${asciiName}${FILE_EXTENSION}"; filename*=UTF-8''${encodedName}${FILE_EXTENSION}`;
+}
+
+/**
+ * Exports the specified project as a Project File download.
  *
  * @param {Request} request - The http request.
  * @param {Response} response - The http response.
@@ -28,63 +31,12 @@ export async function exportProject(
     response: Response,
     next: NextFunction
 ): Promise<void> {
-    const projectId: number = request.params.projectId;
+    try {
+        const projectFile = await buildProjectFile(request.params.projectId, request.user!.id!, new Date());
 
-    const project = await getProject(projectId, request.user!.id!);
-
-    if (project === null) {
-        next(new NotFoundError("Project not found"));
-        return;
+        response.setHeader("Content-Disposition", buildContentDisposition(projectFile.project.name));
+        response.json(projectFile);
+    } catch (error) {
+        next(error);
     }
-
-    const catalogId = project.catalogId;
-
-    const assets = await getAssets(projectId);
-
-    const catalog = await getCatalog(catalogId, request.user!.id!);
-
-    const catalogThreats = await getCatalogThreatsByCatalogId(catalogId);
-
-    const catalogMeasures = await getCatalogMeasuresByCatalogId(catalogId);
-
-    const componentTypes = await getComponentTypes(projectId);
-
-    const measures = await getMeasures(projectId);
-
-    const system = await findSystem(projectId);
-
-    const genericThreats = await getGenericThreatsByProjectId(projectId);
-
-    const threats = await getThreatsByProjectId(projectId);
-
-    const measureImpacts = await getMeasureImpactsByProject(projectId);
-
-    // References are server-owned and never part of the export file; getProject already leaves out the project's counters.
-    const exportedSystem =
-        system !== null && Array.isArray(system.data?.components)
-            ? {
-                  ...system,
-                  data: {
-                      ...system.data,
-                      components: system.data.components.map((component) =>
-                          omitKeys(component, REFERENCE_NUMBER_FIELDS)
-                      ),
-                  },
-              }
-            : system;
-
-    response.json({
-        datamodelVersion: DATAMODEL_VERSION,
-        project,
-        assets: assets.map((asset) => omitKeys(asset, REFERENCE_NUMBER_FIELDS)),
-        system: exportedSystem,
-        catalog,
-        catalogThreats,
-        catalogMeasures,
-        componentTypes,
-        measures: measures.map((measure) => omitKeys(measure, REFERENCE_NUMBER_FIELDS)),
-        genericThreats: genericThreats.map((genericThreat) => omitKeys(genericThreat, GENERIC_THREAT_REFERENCE_FIELDS)),
-        threats: threats.map((threat) => omitKeys(threat, REFERENCE_NUMBER_FIELDS)),
-        measureImpacts,
-    });
 }

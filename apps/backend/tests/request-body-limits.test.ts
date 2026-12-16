@@ -1,6 +1,7 @@
 /**
  * Module that defines tests for where and how request bodies are parsed.
  */
+import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import request from "supertest";
 import { db } from "#db/index.js";
@@ -8,7 +9,6 @@ import { catalogs, usersCatalogs } from "#db/schema.js";
 import { app } from "#server.js";
 import { LANGUAGES } from "#types/languages.type.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
-import VALID_TEST_PROJECT from "./testData/testData.json" with { type: "json" };
 
 const MEGABYTE = 1024 * 1024;
 
@@ -102,7 +102,16 @@ describe("request bodies", () => {
     });
 
     it("may be larger than 10 MB when importing a project", async () => {
-        const project = JSON.parse(JSON.stringify(VALID_TEST_PROJECT));
+        // A real Legacy Export; its thumbnail is the only part that can grow this large.
+        const project = JSON.parse(
+            readFileSync(
+                new URL(
+                    "../../../packages/project-format/tests/fixtures/legacy-v3/Large Example Project_export.json",
+                    import.meta.url
+                ),
+                "utf-8"
+            )
+        );
         project.project.name = "Large import";
         project.system.image = `data:image/png;base64,${"A".repeat(12 * MEGABYTE)}`;
 
