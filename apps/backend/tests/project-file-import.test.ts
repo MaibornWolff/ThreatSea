@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import request from "supertest";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { PgDatabase } from "drizzle-orm/pg-core";
-import { STANDARD_ICON_DATA_URLS, type ProjectFileV1 } from "@repo/project-format";
+import { parseProjectFile, STANDARD_ICON_DATA_URLS, type ProjectFileV1 } from "@repo/project-format";
 import { app } from "#server.js";
 import { db } from "#db/index.js";
 import {
@@ -33,6 +33,12 @@ import { LANGUAGES } from "#types/languages.type.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
 import { USER_ROLES } from "#types/user-roles.types.js";
 import { THREAT_STATUSES } from "#types/threat-statuses.types.js";
+
+// The real parser, wrapped so that one test can make it fail as a defect in an upgrade step would.
+vi.mock("@repo/project-format", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@repo/project-format")>();
+    return { ...actual, parseProjectFile: vi.fn(actual.parseProjectFile) };
+});
 
 const FIXTURES = new URL("../../../packages/project-format/tests/fixtures/v1/", import.meta.url);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -1428,16 +1434,9 @@ describe("an unexpected failure while upgrading a legacy export", () => {
     });
 
     it("answers 500 as a defect and not 400 as a problem of the file", async () => {
-        const realClone = globalThis.structuredClone;
-        vi.spyOn(globalThis, "structuredClone").mockImplementation(((
-            value: unknown,
-            options?: Parameters<typeof structuredClone>[1]
-        ) => {
-            if ((value as { datamodelVersion?: number } | null)?.datamodelVersion === 3) {
-                throw new Error("simulated failure of an upgrade step");
-            }
-            return realClone(value, options);
-        }) as typeof structuredClone);
+        vi.mocked(parseProjectFile).mockImplementationOnce(() => {
+            throw new Error("simulated failure of an upgrade step");
+        });
 
         const response = await importFile(legacyExportFile("Import legacy upgrade defect"));
 
