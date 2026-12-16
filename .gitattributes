@@ -14,3 +14,8 @@
 *.png binary
 *.ico binary
 *.ttf binary
+
+# Emitted schemas and large Legacy Export fixtures: collapsed in GitHub diffs.
+packages/project-format/schemas/** linguist-generated=true
+packages/project-format/tests/fixtures/legacy-v3/** linguist-generated=true
+apps/frontend/playwright/fixtures/legacy-*.json linguist-generated=true
