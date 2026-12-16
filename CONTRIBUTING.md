@@ -54,7 +54,7 @@ Notes for a monorepo:
   - Any you prefer, but please keep project-specific editor configs in place if present.
 - How to run tasks:
   - Use root-level commands via pnpm -w (or pnpm --workspace-root) to run workspaces-wide tasks.
-  - Use Turbo filters to target specific apps or packages (e.g., turbo run build --filter "..../frontend", turbo run test --filter "..../backend").
+  - Use Turbo filters to target specific apps or packages (e.g., pnpm build --filter="{./apps/frontend}...", pnpm test --filter="{./apps/backend}...").
 
 ---
 
@@ -64,6 +64,7 @@ Notes for a monorepo:
   - /backend — Node.js Express backend
   - /frontend — React frontend
 - /packages
+  - /project-format — Project File and Catalog File schemas, validation and upgrade of legacy exports
   - /typescript-config — shared TypeScript configuration
 
 Root-level and common files:
