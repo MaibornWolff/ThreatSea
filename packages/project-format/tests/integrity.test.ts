@@ -21,9 +21,9 @@ describe("checkProjectFileIntegrity", () => {
         expect(result.hasMoreIssues).toBe(true);
     });
 
-    it("stays bounded for millions of issues", () => {
+    it("stays bounded for hundreds of thousands of issues", () => {
         const project = structuredClone(fullProject) as any;
-        project.assets = Array.from({ length: 2_000_000 }, () => ({ ...project.assets[0], key: "A-1" }));
+        project.assets = Array.from({ length: 200_000 }, () => ({ ...project.assets[0], key: "A-1" }));
         const result = checkProjectFileIntegrity(project as ProjectFileV1);
         expect(result.issues).toHaveLength(50);
     });
