@@ -206,6 +206,7 @@ const EditorPageBody = ({ updateAutoSaveOnClick }: EditorPageBodyProps) => {
     const stagePosition = useAppSelector((state) => state.editor.stagePosition);
     const lastCenteredProjectId = useAppSelector((state) => state.editor.lastCenteredProjectId);
     const loadedProjectId = useAppSelector((state) => state.system.loadedProjectId);
+    const systemHasImage = useAppSelector((state) => state.system.hasImage);
 
     const pendingEdits = usePendingEditsRegistry();
 
@@ -220,6 +221,8 @@ const EditorPageBody = ({ updateAutoSaveOnClick }: EditorPageBodyProps) => {
         systemPending,
         isCurrentProjectLoaded: loadedProjectId === projectId,
         isAnyComponentInUse,
+        systemHasImage,
+        hasComponents: components.length > 0,
         autoSaveStatus,
         blockAutoSave,
         makeScreenshot,

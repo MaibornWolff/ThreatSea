@@ -23,13 +23,13 @@ describe("EditorSidebarComponentHeader", () => {
     it("renders the component name in the text field", () => {
         setup();
 
-        expect(screen.getByDisplayValue("Users")).toBeInTheDocument();
+        expect(screen.getByRole("textbox", { name: "Component name" })).toHaveValue("Users");
     });
 
     it("typing in the name field calls onNameChange", async () => {
         const { props, user } = setup();
 
-        await user.type(screen.getByDisplayValue("Users"), "X");
+        await user.type(screen.getByRole("textbox", { name: "Component name" }), "X");
 
         expect(props.onNameChange).toHaveBeenCalled();
     });

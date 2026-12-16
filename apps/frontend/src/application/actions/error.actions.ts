@@ -15,7 +15,9 @@ export class ErrorActions {
      * @param {string} type - Action type.
      * @returns Action function for setting an api error.
      */
-    static setAPIError = createAction<SerializedError>("[error] api request failure");
+    static setAPIError = createAction<SerializedError & { details?: string[]; keepOpen?: boolean }>(
+        "[error] api request failure"
+    );
 
     static clearError = createAction<void>("[error] clear error");
 }

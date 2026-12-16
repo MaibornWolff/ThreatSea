@@ -3,7 +3,9 @@ import { AlertActions } from "#application/actions/alert.actions.ts";
 
 interface AlertState {
     text: string | null;
+    details?: string[] | undefined;
     type: string | null;
+    duration?: number | undefined;
     visible: boolean;
 }
 

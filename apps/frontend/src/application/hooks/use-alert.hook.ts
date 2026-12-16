@@ -6,15 +6,21 @@ import { useAppDispatch, useAppSelector } from "./use-app-redux.hook";
 export const useAlert = () => {
     const dispatch = useAppDispatch();
 
-    const { text, type, visible } = useAppSelector(alertSelectors.select);
+    const { text, details, type, visible, duration } = useAppSelector(alertSelectors.select);
 
     const close = useCallback(() => {
         dispatch(AlertActions.closeAlert());
     }, [dispatch]);
 
     const showErrorMessage = useCallback(
-        ({ message }: { message: string }) => {
-            dispatch(AlertActions.openErrorAlert({ text: message }));
+        ({ message, details, keepOpen }: { message: string; details?: string[]; keepOpen?: boolean }) => {
+            dispatch(
+                AlertActions.openErrorAlert({
+                    text: message,
+                    ...(details && { details }),
+                    ...(keepOpen && { keepOpen }),
+                })
+            );
         },
         [dispatch]
     );
@@ -29,6 +35,8 @@ export const useAlert = () => {
     return {
         type,
         text,
+        ...(details && { details }),
+        ...(duration !== undefined && { duration }),
         visible,
         close,
         showErrorMessage,

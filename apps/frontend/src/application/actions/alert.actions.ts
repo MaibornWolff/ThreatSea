@@ -8,23 +8,39 @@ import { createAction } from "@reduxjs/toolkit";
  * Creates the payload for an alert action.
  *
  * @param {string} text - Text that the alert displays.
+ * @param {string[]} details - Optional lines shown in an expandable section.
+ * @param {boolean} keepOpen - Keeps the alert open until it is closed, as an Error ID has to be readable and copyable.
  * @param {number} duration - Delay in ms after which the
  *     alert will be gone.
  * @returns Payload for the alert action.
  */
-function prepareOpenAlert({ text, duration = 3000 }: { text: string; duration?: number }): {
-    payload: { text: string; duration: number };
+function prepareOpenAlert({
+    text,
+    details,
+    keepOpen = false,
+    duration,
+}: {
+    text: string;
+    details?: string[];
+    keepOpen?: boolean;
+    duration?: number;
+}): {
+    payload: { text: string; details?: string[]; duration: number };
 } {
+    // An alert with details stays open until it is closed, so that the details can be read.
+    const hasDetails = details !== undefined && details.length > 0;
     return {
         payload: {
             text,
-            duration,
+            ...(hasDetails && { details }),
+            duration: duration ?? (hasDetails || keepOpen ? 0 : 3000),
         },
     };
 }
 
 interface AlertPayload {
     text: string;
+    details?: string[];
     type: string;
     visible: boolean;
     duration?: number;

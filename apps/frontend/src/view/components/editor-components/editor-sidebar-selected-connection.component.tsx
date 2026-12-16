@@ -43,6 +43,7 @@ export const EditorSidebarSelectedConnection = ({
             >
                 <TextField
                     value={selectedConnection?.name ? selectedConnection.name : ""}
+                    slotProps={{ htmlInput: { "aria-label": t("sidebar.connection.name") } }}
                     onChange={(event) => {
                         if (selectedConnection) {
                             handleOnConnectionNameChange(selectedConnection.id, event.target.value);

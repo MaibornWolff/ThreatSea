@@ -13,8 +13,12 @@ export const useProjectExport = () => {
     const dispatch = useAppDispatch();
 
     const exportProject = async (project: Pick<ExtendedProject, "id" | "name">) => {
-        const fileName = `${project.name}_export.json`;
+        const fileName = `${project.name}.threatsea.json`;
         const resultAction = await dispatch(ProjectsActions.exportProjectToJson(project.id));
+        if (ProjectsActions.exportProjectToJson.rejected.match(resultAction)) {
+            // The error middleware shows the failure; a rejection payload is a message, not a project file.
+            return;
+        }
         if (resultAction?.payload && typeof resultAction.payload === "object") {
             exportAsJsonFile(fileName, resultAction.payload);
         }

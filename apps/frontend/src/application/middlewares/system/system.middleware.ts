@@ -211,26 +211,19 @@ const handleSuccessfulRequest: AppMiddleware =
                     if (id) {
                         dispatch(SystemActions.setSystemId(id));
                     }
-                    if (components) {
-                        dispatch(
-                            SystemActions.setComponents(
-                                components.map((component) => ({
-                                    ...component,
-                                    symbol: normalizeLegacyStandardSymbol(component.symbol),
-                                }))
-                            )
-                        );
-                    }
-                    if (connections) {
-                        dispatch(SystemActions.setConnections(connections));
-                    }
-                    if (connectionPoints) {
-                        dispatch(SystemActions.setConnectionPoints(connectionPoints));
-                    }
-                    if (pointsOfAttack) {
-                        dispatch(PointsOfAttackActions.setPointsOfAttack(pointsOfAttack));
-                    }
-                    dispatch(SystemActions.setAnnotations(annotations ?? []));
+                    dispatch(
+                        SystemActions.loadSystem({
+                            projectId: action.meta.arg.projectId,
+                            components: (components ?? []).map((component) => ({
+                                ...component,
+                                symbol: normalizeLegacyStandardSymbol(component.symbol),
+                            })),
+                            connections: connections ?? [],
+                            connectionPoints: connectionPoints ?? [],
+                            pointsOfAttack: pointsOfAttack ?? [],
+                            annotations: annotations ?? [],
+                        })
+                    );
                     if (lastAutoSaveDate) {
                         dispatch(EditorActions.setLastAutoSaveDate(lastAutoSaveDate));
                     } else {

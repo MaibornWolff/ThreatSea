@@ -572,6 +572,42 @@ describe("useEditor", () => {
             expect(state.connectionPoints.ids).not.toContain(interfaceId);
             expect(state.connections.ids).not.toContain("conn-1");
         });
+
+        it("removes a connection that ends at the communication interface and keeps unrelated connections", () => {
+            const communicationInterfaceId = "ci-1";
+            const { result, store } = renderUseEditor((store) => {
+                seedComponentWithInterface(store, communicationInterfaceId, "REST API");
+                store.dispatch(
+                    SystemActions.createConnection(
+                        createConnection({
+                            id: "conn-into-communication-interface",
+                            from: createConnectionAnchor({ id: "network" }),
+                            to: createConnectionAnchor({
+                                id: "comp-1",
+                                communicationInterfaceId: communicationInterfaceId,
+                            }),
+                        })
+                    )
+                );
+                store.dispatch(
+                    SystemActions.createConnection(
+                        createConnection({
+                            id: "conn-elsewhere",
+                            from: createConnectionAnchor({ id: "network" }),
+                            to: createConnectionAnchor({ id: "comp-1", communicationInterfaceId: "ci-2" }),
+                        })
+                    )
+                );
+            });
+
+            act(() => {
+                result.current.handleDeleteCommunicationInterface("comp-1", communicationInterfaceId);
+            });
+
+            const connectionIds = store.getState().system.connections.ids;
+            expect(connectionIds).not.toContain("conn-into-communication-interface");
+            expect(connectionIds).toContain("conn-elsewhere");
+        });
     });
 
     // handleChangeCommunicationInterfaceName renames the interface on the component,

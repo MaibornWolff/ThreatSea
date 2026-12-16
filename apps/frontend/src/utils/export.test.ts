@@ -1,4 +1,4 @@
-import { buildCsvContent, importCsvFile, parseCsvRows, type Tab } from "#utils/export.ts";
+import { buildCsvContent, exportAsJsonFile, importCsvFile, parseCsvRows, type Tab } from "#utils/export.ts";
 
 const header = [
     { label: "Name", property: "name" },
@@ -79,5 +79,22 @@ describe("importCsvFile", () => {
         const result = await importCsvFile(file, (row) => ({ name: row[0], description: row[1] }), vi.fn());
 
         expect(result).toEqual({ header: ["Name", "Description"], rows: items });
+    });
+});
+
+describe("exportAsJsonFile", () => {
+    it("writes the data indented by four spaces with a trailing newline", async () => {
+        let written: Blob | undefined;
+        vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+            written = blob as Blob;
+            return "blob:project-file";
+        });
+        vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+
+        exportAsJsonFile("project.threatsea.json", { project: { name: "Shop" }, assets: [] });
+
+        expect(await written!.text()).toBe(
+            '{\n    "project": {\n        "name": "Shop"\n    },\n    "assets": []\n}\n'
+        );
     });
 });

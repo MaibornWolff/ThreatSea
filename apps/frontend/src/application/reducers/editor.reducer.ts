@@ -311,6 +311,17 @@ const editorReducer = createReducer(defaultState, (builder) => {
         state.annotationTool = action.payload;
     });
 
+    builder.addCase(SystemActions.loadSystem, (state) => {
+        // Imported copies of a project share entity ids, so a selection must not survive into another project.
+        state.selectedComponent = null;
+        state.selectedComponents = null;
+        state.selectedConnection = null;
+        state.selectedPointOfAttack = null;
+        state.selectedConnectionPoint = null;
+        state.connection = null;
+        state.inUseComponents = [];
+    });
+
     builder.addCase(SystemActions.setLoadedProjectId, (state) => {
         state.annotationTool = null;
         state.selectedAnnotation = null;

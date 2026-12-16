@@ -3,13 +3,18 @@ import type { AppMiddleware } from "./types";
 import { AssetsActions } from "#application/actions/assets.actions.ts";
 import { CatalogMeasuresActions } from "#application/actions/catalog-measures.actions.ts";
 import { CatalogThreatsActions } from "#application/actions/catalog-threats.actions.ts";
-import { CatalogsActions } from "#application/actions/catalogs.actions.ts";
+import { CatalogsActions, type CatalogsRequestOptions } from "#application/actions/catalogs.actions.ts";
 import { ErrorActions } from "#application/actions/error.actions.ts";
 import { MeasuresActions } from "#application/actions/measures.actions.ts";
 import { MemberActions } from "#application/actions/members.actions.ts";
-import { ProjectsActions } from "#application/actions/projects.actions.ts";
+import {
+    CATALOG_REQUIRED_REASON,
+    ProjectsActions,
+    type TranslatedErrorPayload,
+} from "#application/actions/projects.actions.ts";
 import { SystemActions } from "#application/actions/system.actions.ts";
 import { ThreatsActions } from "#application/actions/threats.actions.ts";
+import { ERR_TYPE_API } from "#application/reducers/error.reducer.ts";
 import { roleHandlingHelper } from "#application/reducers/members.reducer.ts";
 import { MeasureImpactsActions } from "#application/actions/measureImpacts.actions.ts";
 import { UserActions } from "#application/actions/user.actions.ts";
@@ -70,6 +75,21 @@ const asyncThunks = [
     UserActions.logOut,
 ] as const;
 
+const translatedErrorPayload = (payload: unknown): TranslatedErrorPayload | null => {
+    if (typeof payload !== "object" || payload === null) {
+        return null;
+    }
+    const { message, details, keepOpen } = payload as Partial<TranslatedErrorPayload>;
+    if (typeof message !== "string") {
+        return null;
+    }
+    return {
+        message,
+        ...(Array.isArray(details) && { details }),
+        ...(keepOpen === true && { keepOpen }),
+    };
+};
+
 const isRejectedAction = isRejected(...asyncThunks);
 
 const handleErrors: AppMiddleware =
@@ -79,7 +99,22 @@ const handleErrors: AppMiddleware =
         next(action);
 
         if (isRejectedAction(action)) {
-            dispatch(ErrorActions.setAPIError(action.error));
+            // An expired session is never the caller's to handle: the global handler sends the user to the login.
+            const isSessionExpired = action.error.name === ERR_TYPE_API;
+            if (
+                (action.meta.arg as CatalogsRequestOptions | undefined)?.errorHandledByCaller === true &&
+                !isSessionExpired
+            ) {
+                return;
+            }
+            // The projects page asks the user for a catalog instead of showing an error.
+            if ((action.payload as { reason?: unknown } | undefined)?.reason === CATALOG_REQUIRED_REASON) {
+                return;
+            }
+            const translatedError = translatedErrorPayload(action.payload);
+            dispatch(
+                ErrorActions.setAPIError(translatedError ? { ...action.error, ...translatedError } : action.error)
+            );
 
             //resets userRole to INVALID_ROLE (userRole is set by the FetchAPI call)
             if (roleHandlingHelper.userRole === undefined) {

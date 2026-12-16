@@ -58,6 +58,18 @@ export function stopTokenRefresh() {
     }
 }
 
+/** What the backend's error responses may carry; any field can be missing. */
+interface ErrorResponseBody {
+    type?: string;
+    message?: string;
+    code?: string;
+    reason?: string;
+    logId?: string;
+    issues?: unknown;
+    hasMoreIssues?: boolean;
+    upgradedFrom?: string;
+}
+
 /**
  * Fetch api wrapper function which sends requests to a given
  * url.
@@ -94,16 +106,31 @@ export async function fetchAPI<T>(
     });
 
     if (!response.ok) {
-        const data = await response.json();
+        const body: unknown = await response.json().catch(() => ({}));
+        // A body that is not an object, such as `null`, carries no error details.
+        const data = typeof body === "object" && body !== null ? (body as ErrorResponseBody) : {};
 
         if (retry && data.code === "INVALIDCSRFTOKEN") {
             await startTokenRefresh();
             return fetchAPI(endpoint, config, fetchDataFunc, false);
         }
 
-        const error = new Error(`${data.type}: ${data.message}${data.logId ? ` | ${data.logId}` : ""}`);
+        const description =
+            data.type === undefined && data.message === undefined
+                ? `${response.status} ${response.statusText}`
+                : `${data.type}: ${data.message}${data.logId ? ` | ${data.logId}` : ""}`;
+        const error = new Error(description);
 
-        error.name = data.type;
+        error.name = data.type ?? "Error";
+        Object.assign(error, {
+            status: response.status,
+            code: data.code,
+            reason: data.reason,
+            logId: data.logId,
+            issues: data.issues,
+            hasMoreIssues: data.hasMoreIssues,
+            upgradedFrom: data.upgradedFrom,
+        });
 
         throw error;
     }

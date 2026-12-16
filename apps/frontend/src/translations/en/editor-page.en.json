@@ -29,7 +29,8 @@
   "sidebar": {
     "component": {
       "title": "Component",
-      "delete": "Delete component"
+      "delete": "Delete component",
+      "name": "Component name"
     },
     "icon": {
       "change": "Change icon"
@@ -43,7 +44,8 @@
     },
     "connection": {
       "title": "Communication Infrastructure",
-      "resetRouting": "Reset routing"
+      "resetRouting": "Reset routing",
+      "name": "Connection name"
     },
     "connectionPoint": {
       "title": "Communication Interface"

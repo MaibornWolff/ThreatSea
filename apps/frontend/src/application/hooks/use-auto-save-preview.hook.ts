@@ -17,6 +17,8 @@ export interface UseAutoSavePreviewArgs {
     systemPending: boolean;
     isCurrentProjectLoaded: boolean;
     isAnyComponentInUse: boolean;
+    systemHasImage: boolean;
+    hasComponents: boolean;
     autoSaveStatus: string;
     blockAutoSave: boolean;
     makeScreenshot: boolean;
@@ -39,6 +41,8 @@ export const useAutoSavePreview = ({
     systemPending,
     isCurrentProjectLoaded,
     isAnyComponentInUse,
+    systemHasImage,
+    hasComponents,
     autoSaveStatus,
     blockAutoSave,
     makeScreenshot,
@@ -141,6 +145,9 @@ export const useAutoSavePreview = ({
         return !systemPending && !isAnyComponentInUse && autoSaveStatus !== "saving";
     }
 
+    const shouldSaveRef = useRef(shouldSave);
+    shouldSaveRef.current = shouldSave;
+
     const save = (forceSave = false): void => {
         // saveSystem reads the store synchronously, so flushed edits are part of this save.
         if (forceSave) {
@@ -152,6 +159,34 @@ export const useAutoSavePreview = ({
             }
         }
     };
+
+    // Systems without a stored image (e.g. imported project files) get one thumbnail captured
+    // once their components are drawn. Saving it flips `systemHasImage`, so this never loops.
+    const didCaptureMissingImageRef = useRef(false);
+    const captureMissingImage = useEffectEvent((): void => {
+        didCaptureMissingImageRef.current = true;
+        captureScreenshot()
+            .then((image) => {
+                if (image && shouldSaveRef.current(true)) {
+                    saveCurrentSystem({ image });
+                }
+            })
+            .catch((error) => {
+                console.error("Failed to capture missing system image:", error);
+            });
+    });
+
+    useEffect(() => {
+        if (
+            !systemHasImage &&
+            hasComponents &&
+            isCurrentProjectLoaded &&
+            checkUserRole(userRole, USER_ROLES.EDITOR) &&
+            !didCaptureMissingImageRef.current
+        ) {
+            captureMissingImage();
+        }
+    }, [systemHasImage, hasComponents, isCurrentProjectLoaded, userRole]);
 
     // Plain ref instead of useEffectEvent: the unmount cleanup needs to call
     // this, and useEffectEvent in cleanup is undefined behavior in production.

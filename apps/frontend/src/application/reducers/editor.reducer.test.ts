@@ -223,4 +223,38 @@ describe("editorReducer", () => {
             expect(next.annotationTool).toBeNull();
         });
     });
+
+    describe("loadSystem", () => {
+        it("clears selections that point at ids of the previously loaded system", () => {
+            const seeded = {
+                ...getInitialState(),
+                selectedComponent: "abc",
+                selectedConnection: "conn",
+                selectedPointOfAttack: "poa",
+                selectedConnectionPoint: "cp",
+                selectedComponents: [{ id: "abc" }],
+                connection: { from: { id: "abc", anchor: AnchorOrientation.right, type: 1 } },
+                inUseComponents: ["abc"],
+            };
+            const next = editorReducer(
+                seeded,
+                SystemActions.loadSystem({
+                    projectId: 2,
+                    components: [],
+                    connections: [],
+                    pointsOfAttack: [],
+                    connectionPoints: [],
+                    annotations: [],
+                })
+            );
+
+            expect(next.selectedComponent).toBeNull();
+            expect(next.selectedConnection).toBeNull();
+            expect(next.selectedPointOfAttack).toBeNull();
+            expect(next.selectedConnectionPoint).toBeNull();
+            expect(next.selectedComponents).toBeNull();
+            expect(next.connection).toBeNull();
+            expect(next.inUseComponents).toEqual([]);
+        });
+    });
 });

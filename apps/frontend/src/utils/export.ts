@@ -209,13 +209,13 @@ export function importCsvFile(
 }
 
 /**
- * Exports the given data into a csv file.
+ * Exports the given data into a JSON file, indented so that people can read and diff it.
  *
  * @param {string} name - Name of the JSON file.
  * @param {object} data - object to be exported.
  */
 export function exportAsJsonFile(name = "file.json", data: object) {
-    const blob = new Blob([JSON.stringify(data)], { type: "application/JSON" });
+    const blob = new Blob([`${JSON.stringify(data, null, 4)}\n`], { type: "application/json" });
     const link = document.createElement("a");
     link.href = window.URL.createObjectURL(blob);
     link.download = name;

@@ -702,7 +702,8 @@ export const useEditor = ({
         // Find and remove connections that have this interfaceId
         const connectionsToRemove = Object.values(connections).filter(
             (connection) =>
-                connection.from.id === componentId && connection.from.communicationInterfaceId === interfaceId
+                (connection.from.id === componentId && connection.from.communicationInterfaceId === interfaceId) ||
+                (connection.to.id === componentId && connection.to.communicationInterfaceId === interfaceId)
         );
 
         connectionsToRemove.forEach((connection) => {

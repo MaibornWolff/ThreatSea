@@ -48,11 +48,12 @@ const handleOpenErrorAlert: AppMiddleware =
 
         if (AlertActions.openErrorAlert.match(action)) {
             const {
-                payload: { text, duration },
+                payload: { text, details, duration },
             } = action;
             dispatch(
                 AlertActions.setAlert({
                     text,
+                    ...(details && { details }),
                     duration,
                     visible: true,
                     type: "error",
@@ -67,22 +68,28 @@ const handleOpenErrorAlert: AppMiddleware =
  * @param {Object} dispatch - Dispatch function of the alert component.
  * @returns Function which is called before the actual action.
  */
-const handleCloseOnTimeout: AppMiddleware =
-    ({ dispatch }) =>
-    (next) =>
-    (action) => {
+const handleCloseOnTimeout: AppMiddleware = ({ dispatch }) => {
+    let pendingClose: ReturnType<typeof setTimeout> | undefined;
+
+    return (next) => (action) => {
         next(action);
+        if (AlertActions.setAlert.match(action) || AlertActions.closeAlert.match(action)) {
+            // A timer of an earlier alert must never close the alert that replaced it.
+            clearTimeout(pendingClose);
+            pendingClose = undefined;
+        }
         if (AlertActions.setAlert.match(action)) {
             const {
                 payload: { duration },
             } = action;
             if (duration) {
-                setTimeout(() => {
+                pendingClose = setTimeout(() => {
                     dispatch(AlertActions.closeAlert());
                 }, duration);
             }
         }
     };
+};
 
 // Combines as an array for the export.
 const alertMiddlewares: AppMiddleware[] = [handleCloseOnTimeout, handleOpenErrorAlert, handleOpenSuccessAlert];
