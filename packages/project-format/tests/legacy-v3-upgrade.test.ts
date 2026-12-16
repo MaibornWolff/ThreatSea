@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pointOfAttackTypesByDeletedTypeId } from "../src/deleted-component-type.js";
 import { LegacyUpgradeError, upgradeLegacyV3 } from "../src/legacy/v3-upgrade.js";
+import { toKey, toThreatKey } from "../src/keys.js";
 import { parseProjectFile } from "../src/pipeline.js";
 import { PROJECT_SCHEMA_ID } from "../src/project/v1.schema.js";
 import { STANDARD_ICON_DATA_URLS } from "../src/standard-icons.js";
@@ -349,6 +350,10 @@ describe("upgradeLegacyV3", () => {
 
         it("throws a LegacyUpgradeError for duplicate old asset ids", () => {
             expectUpgradeError((legacy) => (legacy.assets[1].id = 30), /duplicate/);
+        });
+
+        it("reports a hole in a sparse record list as an issue, not a crash", () => {
+            expectUpgradeIssue((legacy) => (legacy.assets = new Array(1)), "/assets/0", "assets[0] must be an object");
         });
     });
 
@@ -1405,6 +1410,39 @@ describe("a Legacy Export with wrong-typed or null fields", () => {
             'component "comp-server" symbol must be text',
         ],
         [
+            "component name that cannot be turned into text",
+            (legacy) => {
+                legacy.system.data.components[0].name = { toString: 1 };
+                delete legacy.system.data.connections[0].name;
+            },
+            `${component}/name`,
+            'component "comp-server" name must be text',
+        ],
+        [
+            "waypoint that is not a number",
+            (legacy) => (legacy.system.data.connections[0].waypoints = [180, "240"]),
+            `${connection}/waypoints`,
+            'connection "conn-server-broker" waypoints must be a list of numbers',
+        ],
+        [
+            "interface id repeated in the components' interface lists",
+            (legacy) =>
+                (legacy.system.data.components[1].communicationInterfaces = [
+                    legacyCommunicationInterface({ name: "Copy" }),
+                ]),
+            "/system/data/components/1/communicationInterfaces/0/id",
+            'communication interface "iface-https" appears twice',
+        ],
+        [
+            "interface id repeated among the COMMUNICATION_INTERFACES points of attack",
+            (legacy) =>
+                legacy.system.data.pointsOfAttack.push(
+                    legacyPointOfAttack({ id: "iface-https", type: "COMMUNICATION_INTERFACES", assets: [] })
+                ),
+            "/system/data/pointsOfAttack/3/id",
+            'communication interface "iface-https" appears twice',
+        ],
+        [
             "interface icon of a number",
             (legacy) => (legacy.system.data.components[0].communicationInterfaces[0].icon = 5),
             `${interfaceRecord}/icon`,
@@ -1629,10 +1667,23 @@ describe("legacy v3 fixtures", () => {
                 )
             );
 
-            const threatNameOf = new Map(file.threats.map((threat) => [threat.key, threat.name]));
-            const measureNameOf = new Map(file.measures.map((measure) => [measure.key, measure.name]));
-            const legacyThreatNameOf = new Map(legacy.threats.map((threat: any) => [threat.id, threat.name]));
-            const legacyMeasureNameOf = new Map(legacy.measures.map((measure: any) => [measure.id, measure.name]));
+            // The keys follow the documented numbering, so an impact must point at the very threat and measure, not
+            // at another one of the same name: measures are numbered in old-id order; threats are grouped by catalog
+            // threat and point of attack in old-id order, and numbered within their group.
+            const byOldId = (records: any[]) => [...records].sort((first, second) => first.id - second.id);
+            const measureKeyOfOldId = new Map(
+                byOldId(legacy.measures).map((measure, index) => [measure.id, toKey("M", index + 1)])
+            );
+            const threatGroups = new Map<string, number[]>();
+            for (const threat of byOldId(legacy.threats)) {
+                const group = JSON.stringify([threat.catalogThreatId, threat.pointOfAttackId]);
+                threatGroups.set(group, [...(threatGroups.get(group) ?? []), threat.id]);
+            }
+            const threatKeyOfOldId = new Map(
+                [...threatGroups.values()].flatMap((oldIds, groupIndex) =>
+                    oldIds.map((oldId, index) => [oldId, toThreatKey(groupIndex + 1, index + 1)] as const)
+                )
+            );
             const impactFields = (threat: unknown, measure: unknown, impact: any) => ({
                 threat,
                 measure,
@@ -1643,17 +1694,13 @@ describe("legacy v3 fixtures", () => {
                 damage: impact.damage,
             });
             expect(
-                canonical(
-                    file.measureImpacts.map((impact) =>
-                        impactFields(threatNameOf.get(impact.threat), measureNameOf.get(impact.measure), impact)
-                    )
-                )
+                canonical(file.measureImpacts.map((impact) => impactFields(impact.threat, impact.measure, impact)))
             ).toEqual(
                 canonical(
                     legacy.measureImpacts.map((impact: any) =>
                         impactFields(
-                            legacyThreatNameOf.get(impact.threatId),
-                            legacyMeasureNameOf.get(impact.measureId),
+                            threatKeyOfOldId.get(impact.threatId),
+                            measureKeyOfOldId.get(impact.measureId),
                             impact
                         )
                     )

@@ -10,7 +10,7 @@ export interface FormatIssue {
 
 export const MAX_REPORTED_ISSUES = 50;
 
-/** The most issues the schema stage reports; TypeBox is asked for twice as many errors as it can fold into these. */
+/** The most issues the schema stage reports; TypeBox is asked for twice as many errors, plus two to look ahead. */
 export const MAX_SCHEMA_ISSUES = 8;
 
 /** Collects issues up to a limit and remembers whether more were reported than kept, so memory stays bounded. */
@@ -261,12 +261,17 @@ export function convertSchemaErrors(
     return { issues, hasMoreIssues: cut || received >= errorBudget };
 }
 
-/** At most MAX_SCHEMA_ISSUES issues; TypeBox reports an unknown property twice, so it gets twice the error budget. */
+/**
+ * At most MAX_SCHEMA_ISSUES issues. TypeBox reports an unknown property twice, so it gets twice the error budget, plus
+ * two errors to look ahead: a full list of unknown properties then stays under the budget, and one more is seen as an
+ * issue the limit cuts. Errors that fold into fewer issues, such as a union's, can still reach the budget, so
+ * `hasMoreIssues` can be true when nothing more would be listed.
+ */
 export function schemaIssuesOf(
     validator: { Errors(value: unknown): Iterable<SchemaError> },
     value: unknown
 ): { issues: FormatIssue[]; hasMoreIssues: boolean } {
-    const errorBudget = 2 * MAX_SCHEMA_ISSUES;
+    const errorBudget = 2 * MAX_SCHEMA_ISSUES + 2;
     const previousBudget = Settings.Get().maxErrors;
     Settings.Set({ maxErrors: errorBudget });
     try {

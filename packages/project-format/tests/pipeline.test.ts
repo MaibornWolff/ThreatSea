@@ -114,6 +114,8 @@ describe("parseProjectFile", () => {
     it.each([
         [4, 'unsupported datamodelVersion "4"'],
         ["x", 'unsupported datamodelVersion "x"'],
+        [{ toString: 1 }, "unsupported datamodelVersion of an object"],
+        [[3], "unsupported datamodelVersion of a list"],
     ])("quotes the unsupported datamodelVersion %j", (version, message) => {
         const result = expectFailure({ datamodelVersion: version }, "unsupportedVersion", "identify");
         expect(result.ok === false && result.issues).toEqual([{ pointer: "/datamodelVersion", message }]);
@@ -129,14 +131,39 @@ describe("parseProjectFile", () => {
         }
     });
 
-    it("clones a Legacy Export once", () => {
+    it("does not clone a Legacy Export that needs no upgrade step after the legacy upgrade", () => {
         const clone = vi.spyOn(globalThis, "structuredClone");
         try {
             expect(parseProjectFile(legacyV3Export())).toMatchObject({ ok: true });
-            expect(clone).toHaveBeenCalledTimes(1);
+            expect(clone).not.toHaveBeenCalled();
         } finally {
             clone.mockRestore();
         }
+    });
+
+    it("upgrades a deeply frozen Legacy Export, so the legacy upgrade never writes to its input", () => {
+        const deepFreeze = (value: unknown): unknown => {
+            if (typeof value === "object" && value !== null) {
+                Object.values(value).forEach(deepFreeze);
+                Object.freeze(value);
+            }
+            return value;
+        };
+        expect(parseProjectFile(deepFreeze(legacyV3Export()))).toEqual(parseProjectFile(legacyV3Export()));
+    });
+
+    it.each([
+        [8, false],
+        [9, true],
+    ])("lists %i unknown properties in objects of their own and says whether more exist", (count, hasMoreIssues) => {
+        const input = mutated((project) => {
+            const holders = [...project.assets, ...project.threats, ...project.genericThreats, ...project.measures];
+            expect(holders.length).toBeGreaterThanOrEqual(count);
+            holders.slice(0, count).forEach((holder, index) => (holder[`extra${index}`] = index));
+        });
+        const result = expectFailure(input, "invalidFile", "schema");
+        expect(result.ok === false && result.issues).toHaveLength(8);
+        expect(result.ok === false && result.hasMoreIssues).toBe(hasMoreIssues);
     });
 
     it("lists eight of ten unknown properties, each in an object of its own", () => {
@@ -554,13 +581,18 @@ describe("schema-stage reporting", () => {
         expect(atAnnotation[0]!.message).toMatch(/rect.*circle.*line.*arrow.*freehand.*text/);
     });
 
-    it("says more issues exist when an enum failure used up TypeBox's error maximum", () => {
+    it("lists an enum failure and the issue after it, and says no more exist", () => {
         const input = mutated((project) => {
             project.project.lineOfToleranceGreen = 7;
             project.assets[0].key = "bad";
         });
         const result = parseProjectFile(input);
-        expect(result).toMatchObject({ ok: false, stage: "schema", hasMoreIssues: true });
+        // The enum's 16 errors plus the key's fit the budget with its lookahead, so the list is known to be complete.
+        expect(result).toMatchObject({ ok: false, stage: "schema", hasMoreIssues: false });
+        expect(result.ok === false && result.issues.map((issue) => issue.pointer)).toEqual([
+            "/project/lineOfToleranceGreen",
+            "/assets/0/key",
+        ]);
         const enumIssue =
             result.ok === false && result.issues.find((issue) => issue.pointer === "/project/lineOfToleranceGreen");
         expect(enumIssue && enumIssue.message).toMatch(/^must be one of 0, 1, 2, .*, …$/);

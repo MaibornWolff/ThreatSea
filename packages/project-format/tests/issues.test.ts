@@ -29,7 +29,7 @@ describe("convertSchemaErrors", () => {
 });
 
 describe("schemaIssuesOf", () => {
-    it("asks the validator for errors under a doubled budget and restores the setting", () => {
+    it("asks the validator for errors under a doubled budget plus lookahead and restores the setting", () => {
         const before = Settings.Get().maxErrors;
         let budgetDuringCall: number | undefined;
         const validator = {
@@ -39,7 +39,7 @@ describe("schemaIssuesOf", () => {
             },
         };
         const result = schemaIssuesOf(validator, {});
-        expect(budgetDuringCall).toBe(16);
+        expect(budgetDuringCall).toBe(18);
         expect(Settings.Get().maxErrors).toBe(before);
         expect(result.issues).toHaveLength(2);
     });

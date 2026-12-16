@@ -29,7 +29,7 @@ export type ParseResult =
           reason: ParseFailureReason;
           stage: ParseStage;
           issues: FormatIssue[];
-          /** True when more issues exist than are listed in `issues`. */
+          /** True when more issues exist than are listed in `issues`; at the schema stage, also when more may exist. */
           hasMoreIssues: boolean;
           /** Set when the issues point into the document upgraded from a Legacy Export, not into the original file. */
           upgradedFrom?: string;
@@ -98,6 +98,17 @@ function isNewerVersion(digits: string, currentVersion: number): boolean {
     return BigInt(digits) > BigInt(currentDigits);
 }
 
+/** Quotes a primitive version; a list or an object is named by its kind, because converting it to text can throw. */
+function describeVersion(version: unknown): string {
+    if (Array.isArray(version)) {
+        return "of a list";
+    }
+    if (typeof version === "object" && version !== null) {
+        return "of an object";
+    }
+    return quoteValue(String(version));
+}
+
 function identify(input: Record<string, unknown>, chains: UpgradeChains): Identification {
     if ("$schema" in input && "datamodelVersion" in input) {
         return {
@@ -138,7 +149,7 @@ function identify(input: Record<string, unknown>, chains: UpgradeChains): Identi
             kind: "failure",
             reason: "unsupportedVersion",
             pointer: "/datamodelVersion",
-            message: `unsupported datamodelVersion ${quoteValue(String(legacyVersion))}`,
+            message: `unsupported datamodelVersion ${describeVersion(legacyVersion)}`,
         };
     }
     return {
@@ -236,16 +247,16 @@ export function parseProjectFileWith(input: unknown, chains: UpgradeChains, opti
 
     let upgraded: unknown;
     try {
-        // A legacy upgrade yields the oldest Project Format Version, then follows the same chains as a current file.
+        // A legacy upgrade builds a new document of the oldest Project Format Version without changing its input, then
+        // follows the same chains as a current file.
         const [document, fromVersion] =
             identification.kind === "legacy"
-                ? [identification.upgrade(structuredClone(input), legacyOptions), 1]
-                : [
-                      // Upgrade steps may change what they are given; a file that runs none is checked as it is.
-                      identification.version < chains.currentProjectVersion ? structuredClone(input) : input,
-                      identification.version,
-                  ];
-        upgraded = runCatalogSteps(runProjectSteps(document, fromVersion, chains), fromVersion, chains);
+                ? [identification.upgrade(input, legacyOptions), 1]
+                : [input, identification.version];
+        // Upgrade steps may change what they are given, and a legacy upgrade shares values with the input; a document
+        // that runs no step is checked as it is.
+        const ownDocument = fromVersion < chains.currentProjectVersion ? structuredClone(document) : document;
+        upgraded = runCatalogSteps(runProjectSteps(ownDocument, fromVersion, chains), fromVersion, chains);
     } catch (error) {
         // Only a Legacy Export can fail the upgrade; anything else is a defect in an upgrade step.
         if (!(error instanceof LegacyUpgradeError)) {

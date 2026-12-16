@@ -207,7 +207,10 @@ function upgradeComponents(
         const component: ProjectFileV1Component = {
             key,
             id: componentId,
-            name: passThrough(record["name"]),
+            // A missing name is left to the schema check; one of the wrong type is rejected here, before it is used.
+            name:
+                optionalText(record["name"], `component ${quoteValue(componentId)}`, "name", context) ??
+                passThrough(record["name"]),
             type,
             x: passThrough(record["x"]),
             y: passThrough(record["y"]),
@@ -259,13 +262,28 @@ function upgradeCommunicationInterfaces(
         sourcesById.set(communicationInterfaceId, sources);
         return sources;
     };
+    // One record of each source can describe an interface; a second would overwrite the first, so it is rejected.
+    const requireFirst = (
+        sources: CommunicationInterfaceSources,
+        field: "communicationInterfaceRecord" | "pointOfAttack",
+        id: string,
+        idContext: string
+    ) => {
+        if (sources[field] !== undefined) {
+            throw new LegacyUpgradeError(
+                `communication interface ${quoteValue(id)} appears twice`,
+                pointerOfContext(idContext)
+            );
+        }
+    };
     componentRecords.forEach((component, componentIndex) => {
         const context = `system.data.components[${componentIndex}].communicationInterfaces`;
         optionalRecords(component["communicationInterfaces"], context).forEach(
             (communicationInterfaceRecord, index) => {
-                const sources = sourcesOf(
-                    requireSystemId(communicationInterfaceRecord["id"], `${context}[${index}].id`)
-                );
+                const idContext = `${context}[${index}].id`;
+                const communicationInterfaceId = requireSystemId(communicationInterfaceRecord["id"], idContext);
+                const sources = sourcesOf(communicationInterfaceId);
+                requireFirst(sources, "communicationInterfaceRecord", communicationInterfaceId, idContext);
                 sources.ownerComponentId = component["id"] as string;
                 sources.communicationInterfaceRecord = communicationInterfaceRecord;
                 sources.communicationInterfaceContext = `${context}[${index}]`;
@@ -274,8 +292,10 @@ function upgradeCommunicationInterfaces(
     });
     pointOfAttackRecords.forEach((pointOfAttack, index) => {
         if (pointOfAttack["type"] === COMMUNICATION_INTERFACES) {
-            const pointOfAttackId = requireSystemId(pointOfAttack["id"], `system.data.pointsOfAttack[${index}].id`);
+            const idContext = `system.data.pointsOfAttack[${index}].id`;
+            const pointOfAttackId = requireSystemId(pointOfAttack["id"], idContext);
             const sources = sourcesOf(pointOfAttackId);
+            requireFirst(sources, "pointOfAttack", pointOfAttackId, idContext);
             sources.pointOfAttack = pointOfAttack;
             sources.pointOfAttackIndex = index;
         }
@@ -432,7 +452,10 @@ function upgradeConnections(
         const to = endpoint("to");
         const connectionCommunicationInterfaceId = optionalCommunicationInterfaceId(record, subject, context);
         const waypoints = record["waypoints"];
-        if (waypoints !== undefined && !Array.isArray(waypoints)) {
+        if (
+            waypoints !== undefined &&
+            !(Array.isArray(waypoints) && Array.from(waypoints).every((value) => typeof value === "number"))
+        ) {
             throw new LegacyUpgradeError(
                 `${subject} waypoints must be a list of numbers`,
                 pointerOfContext(`${context}.waypoints`)

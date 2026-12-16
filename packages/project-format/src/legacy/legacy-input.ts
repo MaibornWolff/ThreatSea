@@ -45,7 +45,8 @@ export function requireRecords(value: unknown, context: string): LegacyRecord[] 
     if (!Array.isArray(value)) {
         throw new LegacyUpgradeError(`${context} must be an array`, pointerOfContext(context));
     }
-    return value.map((item, index) => requireRecord(item, `${context}[${index}]`));
+    // Array.from visits a hole in a sparse array too, which map would skip.
+    return Array.from(value, (item, index) => requireRecord(item, `${context}[${index}]`));
 }
 
 /** Like requireRecords, but a field that older 1.x builds did not write yet reads as empty. */
