@@ -353,7 +353,9 @@ describe("upgradeLegacyV3", () => {
         });
 
         it("reports a hole in a sparse record list as an issue, not a crash", () => {
-            expectUpgradeIssue((legacy) => (legacy.assets = new Array(1)), "/assets/0", "assets[0] must be an object");
+            const withHole: unknown[] = [];
+            withHole.length = 1;
+            expectUpgradeIssue((legacy) => (legacy.assets = withHole), "/assets/0", "assets[0] must be an object");
         });
     });
 
