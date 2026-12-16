@@ -9,10 +9,12 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"]
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**"],
+      "env": ["APP_VERSION"]
     },
     "type-check": {
-      "dependsOn": ["^type-check"]
+      "dependsOn": ["^type-check", "^build"]
     },
     "lint": {
       "dependsOn": ["^lint"]
@@ -21,7 +23,7 @@
       "dependsOn": ["^lint:fix"]
     },
     "test": {
-      "dependsOn": ["^test"]
+      "dependsOn": ["^test", "^build"]
     }
   }
 }

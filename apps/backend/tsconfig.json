@@ -2,6 +2,7 @@
   "extends": "@repo/typescript-config/node.json",
   "compilerOptions": {
     "rootDir": "./",
+    "customConditions": ["source"],
     "paths": {
       "#*": ["./src/*"]
     },
@@ -15,5 +16,5 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "vitest.*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "vitest.*.ts"]
 }

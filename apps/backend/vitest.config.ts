@@ -5,6 +5,15 @@ import path from "path";
 process.env["DATABASE_NAME"] = "threatsea_test";
 
 export default defineConfig({
+    resolve: {
+        conditions: ["source"],
+    },
+    ssr: {
+        resolve: {
+            conditions: ["source"],
+            externalConditions: ["source"],
+        },
+    },
     test: {
         include: ["./tests/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
         globals: true,

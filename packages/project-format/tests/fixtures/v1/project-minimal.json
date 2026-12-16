@@ -1,0 +1,23 @@
+{
+  "$schema": "https://threatsea.invalid/schemas/project/1.json",
+  "generator": { "name": "ThreatSea", "version": "2.0.0", "exportedAt": "2026-12-08T10:00:00.000Z" },
+  "project": {
+    "name": "Minimal project",
+    "description": "",
+    "confidentialityLevel": "INTERNAL",
+    "lineOfToleranceGreen": 6,
+    "lineOfToleranceRed": 15
+  },
+  "catalog": { "name": "Minimal catalog", "language": "EN", "threats": [], "measures": [] },
+  "componentTypes": [],
+  "components": [],
+  "communicationInterfaces": [],
+  "pointsOfAttack": [],
+  "connections": [],
+  "annotations": [],
+  "assets": [],
+  "genericThreats": [],
+  "threats": [],
+  "measures": [],
+  "measureImpacts": []
+}
