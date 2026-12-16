@@ -1,26 +1,13 @@
 import { test, expect } from "@playwright/test";
-import type { USER_ROLES } from "#api/types/user-roles.types.ts";
 import { getProjects, importProject, deleteProject } from "../utils/project.api.ts";
 import { deleteCatalog } from "../utils/catalog.api.ts";
 import { buildTestId } from "../builder/test-data.builder.ts";
 import { ReportPage } from "../pages/report.page.ts";
-import threatsFixture from "../fixtures/threats.json" with { type: "json" };
+import projectFile from "../fixtures/project-file.json" with { type: "json" };
 
-type ExportedProject = typeof threatsFixture.project;
-let exportedProject: ExportedProject;
 let projectId: number | undefined;
 let catalogId: number | undefined;
 let projectName: string | undefined;
-
-test.beforeAll(() => {
-    exportedProject = {
-        ...threatsFixture.project,
-        project: {
-            ...threatsFixture.project.project,
-            role: threatsFixture.project.project.role as USER_ROLES,
-        },
-    };
-});
 
 test.beforeEach(async ({ page, request, browserName }, { testId }) => {
     projectId = undefined;
@@ -31,10 +18,10 @@ test.beforeEach(async ({ page, request, browserName }, { testId }) => {
     await page.goto("/projects");
     const token = await pg.getCsrfToken();
     const tid = buildTestId(browserName, testId);
-    const projectData = structuredClone(exportedProject);
-    projectName = `${exportedProject.project.name} ${tid}`;
+    const projectData = structuredClone(projectFile);
+    projectName = `${projectFile.project.name} ${tid}`;
     projectData.project.name = projectName;
-    projectData.catalog.name = `${exportedProject.catalog.name} ${tid}`;
+    projectData.catalog.name = `${projectFile.catalog.name} ${tid}`;
     await importProject(request, token, projectData);
     const projects = await getProjects(request, token);
     const project = projects.find((p) => p.name === projectName);

@@ -13,11 +13,9 @@ import {
     loginAsFixedTestUser,
     provisionFixedTestUser,
 } from "../utils/auth.api.ts";
-import riskFixture from "../fixtures/threats.json" with { type: "json" };
+import projectFile from "../fixtures/project-file.json" with { type: "json" };
 
-type ExportedProject = typeof riskFixture.project;
-
-// Names/values fixed by fixtures/threats.json — see that file for the underlying assets and
+// Names/values fixed by fixtures/project-file.json — see that file for the underlying assets and
 // catalog content these are computed from:
 // - "Breach of isolation on the server": probability 3, damage 2 -> gross risk 6.
 // - "Physical attack on the client": probability 3, damage 5 -> gross risk 15.
@@ -37,7 +35,6 @@ const THREAT_NAMES_ASC = [
     "Social engineering against users",
 ];
 
-let exportedProject: ExportedProject;
 let projectId: number;
 let catalogId: number;
 // Captured once per test, before any in-test identity swap, so cleanup always keeps acting as
@@ -62,16 +59,6 @@ async function addSecondaryMember(request: APIRequestContext, role: USER_ROLES):
     await addMember(request, ownerToken, "projects", projectId, userId, role);
 }
 
-test.beforeAll(() => {
-    exportedProject = {
-        ...riskFixture.project,
-        project: {
-            ...riskFixture.project.project,
-            role: riskFixture.project.project.role as USER_ROLES,
-        },
-    };
-});
-
 test.beforeEach(async ({ page, request, browserName }) => {
     secondaryUser = fixedTestUsersFor(browserName).secondaryA;
     const pg = new RiskPage(page);
@@ -79,19 +66,19 @@ test.beforeEach(async ({ page, request, browserName }) => {
     ownerToken = await pg.getCsrfToken();
 
     const duplicates = (await getProjects(request, ownerToken)).filter(
-        (project) => project.name === exportedProject.project.name
+        (project) => project.name === projectFile.project.name
     );
     for (const duplicate of duplicates) {
         await deleteProject(request, ownerToken, duplicate.id);
         await safeDeleteCatalog(request, ownerToken, duplicate.catalogId);
     }
 
-    await importProject(request, ownerToken, exportedProject);
+    await importProject(request, ownerToken, projectFile);
     const project = (await getProjects(request, ownerToken)).find(
-        (project) => project.name === exportedProject.project.name
+        (project) => project.name === projectFile.project.name
     );
     if (!project) {
-        throw new Error(`Project "${exportedProject.project.name}" not found after import`);
+        throw new Error(`Project "${projectFile.project.name}" not found after import`);
     }
     projectId = project.id;
     catalogId = project.catalogId;

@@ -1,10 +1,9 @@
 import { test, expect } from "@playwright/test";
-import type { USER_ROLES } from "#api/types/user-roles.types.ts";
 import { getProjects, importProject, deleteProject } from "../utils/project.api.ts";
 import { deleteCatalog } from "../utils/catalog.api.ts";
 import { buildTestId } from "../builder/test-data.builder.ts";
 import { EditorPage } from "../pages/editor.page.ts";
-import threatsFixture from "../fixtures/threats.json" with { type: "json" };
+import projectFile from "../fixtures/project-file.json" with { type: "json" };
 
 // Fixture layout (Konva coordinates):
 //   USERS component  — center (505, 345)  [x=465, y=305, w=80, h=80]
@@ -17,21 +16,9 @@ import threatsFixture from "../fixtures/threats.json" with { type: "json" };
 const CONNECTION_MID_X = 677;
 const CONNECTION_MID_Y = 345;
 
-type ExportedProject = typeof threatsFixture.project;
-let exportedProject: ExportedProject;
 let projectId: number | undefined;
 let catalogId: number | undefined;
 let projectName: string | undefined;
-
-test.beforeAll(() => {
-    exportedProject = {
-        ...threatsFixture.project,
-        project: {
-            ...threatsFixture.project.project,
-            role: threatsFixture.project.project.role as USER_ROLES,
-        },
-    };
-});
 
 test.beforeEach(async ({ page, request, browserName }, { testId }) => {
     projectId = undefined;
@@ -42,10 +29,10 @@ test.beforeEach(async ({ page, request, browserName }, { testId }) => {
     await page.goto("/projects");
     const token = await pg.getCsrfToken();
     const tid = buildTestId(browserName, testId);
-    const projectData = structuredClone(exportedProject);
-    projectName = `${exportedProject.project.name} ${tid}`;
+    const projectData = structuredClone(projectFile);
+    projectName = `${projectFile.project.name} ${tid}`;
     projectData.project.name = projectName;
-    projectData.catalog.name = `${exportedProject.catalog.name} ${tid}`;
+    projectData.catalog.name = `${projectFile.catalog.name} ${tid}`;
     await importProject(request, token, projectData);
     const projects = await getProjects(request, token);
     const project = projects.find((p) => p.name === projectName);
@@ -82,12 +69,11 @@ test.describe("Connection editing — pin behavior", () => {
 
         // The connection sidebar TextField renders with the connection name only when a
         // connection is selected — this proves the click actually hit the connection.
-        // EditorSidebarSelectedConnection mounts only when selectedConnectionId is non-null;
-        // its TextField (the sole textbox in the sidebar) shows the connection name.
-        await expect(page.getByRole("textbox").first()).toHaveValue("Connection: Client -> Users");
+        // EditorSidebarSelectedConnection mounts only when selectedConnectionId is non-null.
+        await expect(editor.sidebarConnectionNameInput).toHaveValue("Connection: Client -> Users");
 
         // The connection is selected but NOT pinned → no "Reset routing" button.
-        await expect(page.getByRole("button", { name: "Reset routing" })).toHaveCount(0);
+        await expect(editor.resetRoutingButton).toHaveCount(0);
     });
 
     test("dragging a connection segment pins it; reset routing un-pins", async ({ page }) => {
@@ -121,11 +107,10 @@ test.describe("Connection editing — pin behavior", () => {
         await page.mouse.up();
 
         // A real drag pins the connection → "Reset routing" button appears.
-        const resetButton = page.getByRole("button", { name: "Reset routing" });
-        await expect(resetButton).toBeVisible();
+        await expect(editor.resetRoutingButton).toBeVisible();
 
         // Clicking reset routing un-pins the connection → button disappears.
-        await resetButton.click();
-        await expect(resetButton).toHaveCount(0);
+        await editor.resetRoutingButton.click();
+        await expect(editor.resetRoutingButton).toHaveCount(0);
     });
 });

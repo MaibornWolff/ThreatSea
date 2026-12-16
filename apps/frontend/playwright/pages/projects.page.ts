@@ -12,6 +12,7 @@ export class ProjectsPage extends BasePage {
     readonly ascendingSortButton: Locator;
     readonly descendingSortButton: Locator;
     readonly searchField: Locator;
+    readonly importProjectInput: Locator;
 
     // Modal
     readonly nameInput: Locator;
@@ -40,6 +41,15 @@ export class ProjectsPage extends BasePage {
     readonly accountMenuLogout: Locator;
     readonly confirmButton: Locator;
 
+    // Import catalog dialog
+    readonly importCatalogSelect: Locator;
+    readonly importCatalogCancelButton: Locator;
+    readonly importCatalogImportButton: Locator;
+
+    // Alert
+    readonly alertDetailsButton: Locator;
+    readonly alertDetailsList: Locator;
+
     constructor(page: Page) {
         super(page);
         this.addProjectButton = page.locator('[data-testid="projects-page_add-project-button"]');
@@ -49,6 +59,7 @@ export class ProjectsPage extends BasePage {
         this.ascendingSortButton = page.locator('[data-testid="projects-page_ascending-projects-sort-button"]');
         this.descendingSortButton = page.locator('[data-testid="projects-page_descending-projects-sort-button"]');
         this.searchField = page.locator('[data-testid="projects-page_search-field"] input');
+        this.importProjectInput = page.locator("#import-data");
 
         this.nameInput = page.locator('[data-testid="project-creation-modal_name-input"] input');
         this.descriptionInput = page.locator(
@@ -85,10 +96,38 @@ export class ProjectsPage extends BasePage {
         this.accountMenuUsername = page.locator('[data-testid="account-menu_username"]');
         this.accountMenuLogout = page.locator('[data-testid="account-menu_logout-button"]');
         this.confirmButton = page.locator('[data-testid="confirm-button"]');
+
+        this.importCatalogSelect = page.locator('[data-testid="projects-page_import-catalog_select"]');
+        this.importCatalogCancelButton = page.locator('[data-testid="projects-page_import-catalog_cancel-button"]');
+        this.importCatalogImportButton = page.locator('[data-testid="projects-page_import-catalog_import-button"]');
+
+        this.alertDetailsButton = page.locator('[data-testid="alert_details-button"]');
+        this.alertDetailsList = page.locator('[data-testid="alert_details-list"]');
     }
 
     async goto(): Promise<void> {
         await this.page.goto(this.url);
+    }
+
+    async importProjectFile(fileName: string, projectFile: object): Promise<void> {
+        await this.importProjectInput.setInputFiles({
+            name: fileName,
+            mimeType: "application/json",
+            buffer: Buffer.from(JSON.stringify(projectFile)),
+        });
+    }
+
+    importCatalogOption(catalogName: string): Locator {
+        return this.page.getByRole("option", { name: catalogName });
+    }
+
+    async chooseImportCatalog(catalogName: string): Promise<void> {
+        await this.importCatalogSelect.click();
+        await this.importCatalogOption(catalogName).click();
+    }
+
+    alertMessage(text: string | RegExp): Locator {
+        return this.page.getByText(text);
     }
 
     projectCardLinkButton(link: string): Locator {

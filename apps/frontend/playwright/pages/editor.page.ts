@@ -4,6 +4,9 @@ import { BasePage } from "./base.page.ts";
 
 export class EditorPage extends BasePage {
     readonly canvas: Locator;
+    readonly sidebarComponentNameInput: Locator;
+    readonly sidebarConnectionNameInput: Locator;
+    readonly resetRoutingButton: Locator;
 
     // Context menu
     readonly contextMenu: Locator;
@@ -66,6 +69,9 @@ export class EditorPage extends BasePage {
     constructor(page: Page) {
         super(page);
         this.canvas = page.locator("canvas").nth(2);
+        this.sidebarComponentNameInput = page.getByRole("textbox", { name: "Component name" });
+        this.sidebarConnectionNameInput = page.getByRole("textbox", { name: "Connection name" });
+        this.resetRoutingButton = page.getByRole("button", { name: "Reset routing" });
         this.contextMenu = page.getByTestId("context-menu");
         this.createCommunicationButton = page.getByTestId("create-communication-button");
         this.communicationNameInput = page.locator('[data-testid="communication-name"] input');
@@ -76,7 +82,10 @@ export class EditorPage extends BasePage {
         this.componentAssetSearchField = page.locator('[data-testid="selected-component-asset-search-field"] input');
         this.componentAssetSearchResults = page.getByTestId("selected-component-asset-search-results");
         this.componentAssetSearchContainer = page.locator('[data-testid="selected-component-asset-search-field"]');
-        this.componentReference = page.getByText(/^C-\d+$/);
+        // The selected component's own reference; connected components list theirs as editor-sidebar-reference.
+        this.componentReference = page
+            .getByText(/^C-\d+$/)
+            .and(page.locator(':not([data-testid="editor-sidebar-reference"])'));
         this.componentAddAssetButton = page.getByTestId("selected-component-add-asset-button");
 
         this.poaAssetSearchField = page.locator('[data-testid="selected-point-of-attack-asset-search-field"] input');
@@ -164,6 +173,11 @@ export class EditorPage extends BasePage {
         await this.waitForEditorReady();
         const pos = await this.toCanvasPosition(x, y);
         await this.canvas.click({ position: pos });
+    }
+
+    async deleteSelection(): Promise<void> {
+        await this.page.keyboard.press("Delete");
+        await this.confirmButton.click();
     }
 
     async rightClickCanvas(): Promise<void> {
