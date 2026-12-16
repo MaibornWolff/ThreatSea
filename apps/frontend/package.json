@@ -54,7 +54,7 @@
     "write-excel-file": "4.1.12"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@react-pdf/types": "2.15.0",
     "@repo/typescript-config": "workspace:*",
     "@testing-library/jest-dom": "8.0.0",
