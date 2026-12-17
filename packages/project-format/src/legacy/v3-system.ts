@@ -249,12 +249,38 @@ function firstNonEmptyString(...candidates: unknown[]): string | undefined {
     return candidates.map(nonEmptyString).find((candidate) => candidate !== undefined);
 }
 
+/**
+ * Systems made before 1.0 kept points of attack on connections, and 1.6.4 still stores and exports them; Format
+ * Version 1 has none. Says whether the record is such a point of attack, so the caller drops it, or throws when threats
+ * use it rather than losing those threats silently.
+ */
+function isUnusedConnectionPointOfAttack(
+    record: LegacyRecord,
+    pointOfAttackId: string,
+    index: number,
+    threatenedPointOfAttackIds: Set<string>
+): boolean {
+    const connectionId = record["connectionId"];
+    if (typeof connectionId !== "string" || connectionId === "") {
+        return false;
+    }
+    if (threatenedPointOfAttackIds.has(pointOfAttackId)) {
+        throw new LegacyUpgradeError(
+            `point of attack ${quoteValue(pointOfAttackId)} belongs to connection ${quoteValue(connectionId)} and has threats; ` +
+                "points of attack can only belong to components",
+            `/system/data/pointsOfAttack/${index}/connectionId`
+        );
+    }
+    return true;
+}
+
 function upgradeCommunicationInterfaces(
     componentRecords: LegacyRecord[],
     pointOfAttackRecords: LegacyRecord[],
     connectionPointRecords: LegacyRecord[],
     componentKeyById: Map<string, string>,
-    assetKeyByOldId: Map<number, string>
+    assetKeyByOldId: Map<number, string>,
+    threatenedPointOfAttackIds: Set<string>
 ): ProjectFileV1CommunicationInterface[] {
     const sourcesById = new Map<string, CommunicationInterfaceSources>();
     const sourcesOf = (communicationInterfaceId: string) => {
@@ -304,7 +330,7 @@ function upgradeCommunicationInterfaces(
         connectionPointRecords.map((connectionPoint) => [connectionPoint["id"], connectionPoint["name"]])
     );
 
-    return [...sourcesById].map(
+    return [...sourcesById].flatMap(
         ([
             communicationInterfaceId,
             {
@@ -314,9 +340,21 @@ function upgradeCommunicationInterfaces(
                 pointOfAttack,
                 pointOfAttackIndex,
             },
-        ]) => {
+        ]): ProjectFileV1CommunicationInterface[] => {
             const componentId = ownerComponentId ?? pointOfAttack?.["componentId"];
             const componentKey = typeof componentId === "string" ? componentKeyById.get(componentId) : undefined;
+            if (
+                componentKey === undefined &&
+                ownerComponentId === undefined &&
+                isUnusedConnectionPointOfAttack(
+                    pointOfAttack!,
+                    communicationInterfaceId,
+                    pointOfAttackIndex!,
+                    threatenedPointOfAttackIds
+                )
+            ) {
+                return [];
+            }
             if (componentKey === undefined) {
                 throw new LegacyUpgradeError(
                     `communication interface ${quoteValue(communicationInterfaceId)} belongs to no component in the file`,
@@ -332,26 +370,28 @@ function upgradeCommunicationInterfaces(
                           "icon",
                           communicationInterfaceContext!
                       );
-            return {
-                id: communicationInterfaceId,
-                component: componentKey,
-                name:
-                    firstNonEmptyString(
-                        connectionPointNameById.get(communicationInterfaceId),
-                        pointOfAttack?.["name"],
-                        communicationInterfaceRecord?.["name"]
-                    ) ?? "",
-                icon: icon ?? null,
-                assets:
-                    pointOfAttack === undefined
-                        ? []
-                        : assetKeysOf(
-                              pointOfAttack["assets"],
-                              assetKeyByOldId,
-                              communicationInterfaceId,
-                              pointOfAttackIndex!
-                          ),
-            };
+            return [
+                {
+                    id: communicationInterfaceId,
+                    component: componentKey,
+                    name:
+                        firstNonEmptyString(
+                            connectionPointNameById.get(communicationInterfaceId),
+                            pointOfAttack?.["name"],
+                            communicationInterfaceRecord?.["name"]
+                        ) ?? "",
+                    icon: icon ?? null,
+                    assets:
+                        pointOfAttack === undefined
+                            ? []
+                            : assetKeysOf(
+                                  pointOfAttack["assets"],
+                                  assetKeyByOldId,
+                                  communicationInterfaceId,
+                                  pointOfAttackIndex!
+                              ),
+                },
+            ];
         }
     );
 }
@@ -380,17 +420,7 @@ function upgradePointsOfAttack(
                 },
             ];
         }
-        // Builds before 1.0 could put a point of attack on a connection; Format Version 1 has none. An unused one is
-        // dropped, but one with threats fails the upgrade rather than losing those threats silently.
-        const connectionId = record["connectionId"];
-        if (typeof connectionId === "string" && connectionId !== "") {
-            if (threatenedPointOfAttackIds.has(pointOfAttackId)) {
-                throw new LegacyUpgradeError(
-                    `point of attack ${quoteValue(pointOfAttackId)} belongs to connection ${quoteValue(connectionId)} and has threats; ` +
-                        "points of attack can only belong to components",
-                    `/system/data/pointsOfAttack/${index}/connectionId`
-                );
-            }
+        if (isUnusedConnectionPointOfAttack(record, pointOfAttackId, index, threatenedPointOfAttackIds)) {
             return [];
         }
         throw new LegacyUpgradeError(
@@ -552,7 +582,8 @@ export function upgradeLegacyV3System(
         pointOfAttackRecords,
         connectionPointRecords,
         componentKeyById,
-        assetKeyByOldId
+        assetKeyByOldId,
+        threatenedPointOfAttackIds
     );
     const communicationInterfaceIdsByComponentKey = new Map<string, Set<string>>();
     for (const communicationInterface of communicationInterfaces) {

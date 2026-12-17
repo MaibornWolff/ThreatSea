@@ -824,25 +824,43 @@ describe("upgradeLegacyV3", () => {
             );
         });
 
-        describe("on a connection, which builds before 1.0 could write", () => {
+        // Systems made before 1.0 kept points of attack on connections, including a communication interface at each end
+        // with a connection point owned by the connection; 1.6.4 still stores and exports them.
+        describe.each([
+            ["COMMUNICATION_INFRASTRUCTURE", {}],
+            ["COMMUNICATION_INTERFACES", { connectionPointId: "cp-connection" }],
+        ])("of type %s on a connection", (type, extraFields) => {
             const connectionPointOfAttack = (overrides: Record<string, unknown> = {}) =>
                 legacyPointOfAttack({
                     id: "poa-connection",
-                    type: "COMMUNICATION_INFRASTRUCTURE",
+                    type,
                     componentId: null,
                     connectionId: "conn-server-broker",
+                    ...extraFields,
                     ...overrides,
                 });
+            const addToSystem = (legacy: any, pointOfAttack = connectionPointOfAttack()) => {
+                legacy.system.data.pointsOfAttack.push(pointOfAttack);
+                legacy.system.data.connectionPoints.push({
+                    id: "cp-connection",
+                    name: "Communication Interface: Web server",
+                    projectId: 1,
+                    componentId: null,
+                    connectionId: "conn-server-broker",
+                    componentName: null,
+                });
+            };
 
             it("drops one without threats", () => {
-                const file = upgraded((legacy) => legacy.system.data.pointsOfAttack.push(connectionPointOfAttack()));
+                const file = upgraded((legacy) => addToSystem(legacy));
                 expect(file.pointsOfAttack.map((pointOfAttack) => pointOfAttack.id)).not.toContain("poa-connection");
                 expect(file).toEqual(upgraded());
             });
 
             it("drops one without threats whose connection is gone", () => {
                 const file = upgraded((legacy) =>
-                    legacy.system.data.pointsOfAttack.push(
+                    addToSystem(
+                        legacy,
                         connectionPointOfAttack({ componentId: undefined, connectionId: "conn-missing" })
                     )
                 );
@@ -851,15 +869,20 @@ describe("upgradeLegacyV3", () => {
 
             it("upgrades an export with an unused one through the whole pipeline", () => {
                 const legacy = legacyV3Export();
-                legacy["system"].data.pointsOfAttack.push(connectionPointOfAttack());
+                addToSystem(legacy);
                 expect(parseProjectFile(legacy)).toMatchObject({ ok: true, upgradedFrom: "legacy-v3" });
             });
 
-            it("throws a LegacyUpgradeError for one with threats instead of losing them", () => {
-                expectUpgradeError((legacy) => {
-                    legacy.system.data.pointsOfAttack.push(connectionPointOfAttack());
-                    legacy.threats.push(legacyFlatThreat({ id: 103, pointOfAttackId: "poa-connection" }));
-                }, /"poa-connection" belongs to connection "conn-server-broker" and has threats/);
+            it("rejects one with threats instead of losing them", () => {
+                expectUpgradeIssue(
+                    (legacy) => {
+                        addToSystem(legacy);
+                        legacy.threats.push(legacyFlatThreat({ id: 103, pointOfAttackId: "poa-connection" }));
+                    },
+                    "/system/data/pointsOfAttack/3/connectionId",
+                    'point of attack "poa-connection" belongs to connection "conn-server-broker" and has threats; ' +
+                        "points of attack can only belong to components"
+                );
             });
         });
     });
