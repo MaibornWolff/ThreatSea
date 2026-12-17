@@ -446,8 +446,8 @@ importers:
         specifier: 6.2.3
         version: 6.2.3
       write-excel-file:
-        specifier: 4.1.12
-        version: 4.1.12(bare-buffer@3.7.4)
+        specifier: 4.1.17
+        version: 4.1.17(bare-buffer@3.7.4)
     devDependencies:
       '@playwright/test':
         specifier: 1.65.2
@@ -6518,8 +6518,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  write-excel-file@4.1.12:
-    resolution: {integrity: sha512-9BaPIOPbQIiPCPoEH/BHMYkNuWDJWIEnDUW+rAJ4ZlgEmz+Z1vgXrggPa4CmLVYvN824YzcBeQKJz6NRt4MtTg==}
+  write-excel-file@4.1.17:
+    resolution: {integrity: sha512-kQqjlfj/AppipJqGMJGPbBX/5ufUZbpP/G3AW8rmYs1AqxI4YXMbkCfm3TFrO0yXir7Li6iWOMxFHUFJ6lH7JA==}
     engines: {node: '>=18'}
 
   xml-name-validator@5.0.0:
@@ -12375,7 +12375,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  write-excel-file@4.1.12(bare-buffer@3.7.4):
+  write-excel-file@4.1.17(bare-buffer@3.7.4):
     dependencies:
       archiver-node: 8.0.9(bare-buffer@3.7.4)
       fflate: 0.8.4
