@@ -801,6 +801,11 @@ const EditorPageBody = ({ updateAutoSaveOnClick }: EditorPageBodyProps) => {
         setComponentTypeToPlace(componentType);
     };
 
+    const handlePlaceComponentFromContextMenu = (componentType: EditorComponentType, position: Coordinate): void => {
+        setComponentTypeToPlace(null);
+        handlePlaceComponent(componentType, position);
+    };
+
     const handleContextMenuOpen = (): void => {
         setComponentTypeToPlace(null);
         deselectComponent();
@@ -1295,7 +1300,7 @@ const EditorPageBody = ({ updateAutoSaveOnClick }: EditorPageBodyProps) => {
                         handleMouseMove={handleMouseMove}
                         handleMouseUp={handleMouseUp}
                         onContextMenuOpen={handleContextMenuOpen}
-                        onContextMenuAction={handlePlaceComponent}
+                        onContextMenuAction={handlePlaceComponentFromContextMenu}
                         onClick={tryPlaceComponent}
                         onMouseLeave={handleMouseOut}
                         onKeyUp={handleKeyUp}

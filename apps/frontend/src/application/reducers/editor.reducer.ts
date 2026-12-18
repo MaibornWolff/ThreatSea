@@ -238,8 +238,13 @@ const editorReducer = createReducer(defaultState, (builder) => {
         state.assetSearchValue = action.payload;
     });
 
+    // The context menu and a pending toolbar placement each add a component on the next pick or click,
+    // so only one of them may be active at a time.
     builder.addCase(EditorActions.setOpenContextMenu, (state, action) => {
         state.openContextMenu = action.payload;
+        if (action.payload) {
+            state.componentTypeToPlace = null;
+        }
     });
 
     builder.addCase(EditorActions.addComponentType, (state, action) => {
@@ -326,6 +331,7 @@ const editorReducer = createReducer(defaultState, (builder) => {
         state.componentTypeToPlace = action.payload;
         if (action.payload !== null) {
             state.annotationTool = null;
+            state.openContextMenu = false;
         }
     });
 

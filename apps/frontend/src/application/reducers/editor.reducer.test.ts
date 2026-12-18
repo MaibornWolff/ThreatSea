@@ -132,6 +132,25 @@ describe("editorReducer", () => {
             expect(next.componentTypeToPlace).toEqual(customComponentType);
         });
 
+        it("picking a component type closes an open context menu", () => {
+            const seeded = editorReducer(getInitialState(), EditorActions.setOpenContextMenu(true));
+            const next = editorReducer(seeded, EditorActions.setComponentTypeToPlace(customComponentType));
+            expect(next.openContextMenu).toBe(false);
+        });
+
+        it("opening the context menu ends a pending component placement", () => {
+            const seeded = editorReducer(getInitialState(), EditorActions.setComponentTypeToPlace(customComponentType));
+            const next = editorReducer(seeded, EditorActions.setOpenContextMenu(true));
+            expect(next.componentTypeToPlace).toBeNull();
+            expect(next.openContextMenu).toBe(true);
+        });
+
+        it("closing the context menu keeps a pending component placement", () => {
+            const seeded = editorReducer(getInitialState(), EditorActions.setComponentTypeToPlace(customComponentType));
+            const next = editorReducer(seeded, EditorActions.setOpenContextMenu(false));
+            expect(next.componentTypeToPlace).toEqual(customComponentType);
+        });
+
         it("setLoadedProjectId drops a pending placement from the previous project", () => {
             const seeded = editorReducer(getInitialState(), EditorActions.setComponentTypeToPlace(customComponentType));
             const next = editorReducer(seeded, SystemActions.setLoadedProjectId(7));
