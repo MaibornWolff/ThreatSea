@@ -4,6 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { nanoid } from "nanoid";
+import { and, eq } from "drizzle-orm";
 import { db } from "#db/index.js";
 import {
     catalogs,
@@ -12,8 +13,10 @@ import {
     CreateGenericThreat,
     genericThreats,
     measureImpacts,
+    catalogMeasures,
     measures,
     usersCatalogs,
+    usersProjects,
 } from "#db/schema.js";
 import { POINTS_OF_ATTACK } from "#types/points-of-attack.types.js";
 import { ATTACKERS } from "#types/attackers.types.js";
@@ -143,6 +146,7 @@ let projectId: number;
 let catalogId: number;
 let catalogThreatId: number;
 let catalogMeasureId: number;
+let userId: number;
 let genericThreatId: number;
 let threatId: number;
 
@@ -174,7 +178,7 @@ beforeEach(async () => {
     catalogId = catalog.id;
 
     const authRes = await request(app).get("/api/auth/status").set("X-CSRF-TOKEN", csrfToken).set("Cookie", cookies);
-    const userId = authRes.body.data.userId;
+    userId = authRes.body.data.userId;
 
     await db.insert(usersCatalogs).values({
         userId,
@@ -259,6 +263,41 @@ describe("get or create measures", () => {
         expect(res.body.name).toBe(VALID_MEASURE_1.name);
         expect(res.body.description).toBe(VALID_MEASURE_1.description);
         expect(res.body.scheduledAt).toBe(VALID_MEASURE_1.scheduledAt);
+    });
+
+    it("rejects a catalog measure of another catalog on creation", async () => {
+        const [otherCatalog] = await db
+            .insert(catalogs)
+            .values({ name: "Other catalog", language: LANGUAGES.EN })
+            .returning();
+        const [otherCatalogMeasure] = await db
+            .insert(catalogMeasures)
+            .values({ ...VALID_CATALOG_MEASURE_1, catalogId: otherCatalog!.id })
+            .returning();
+
+        const res = await request(app)
+            .post(`/api/projects/${projectId}/system/measures`)
+            .send({ ...VALID_MEASURE_1, catalogMeasureId: otherCatalogMeasure!.id })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(400);
+        const storedMeasures = await db
+            .select()
+            .from(measures)
+            .where(eq(measures.catalogMeasureId, otherCatalogMeasure!.id));
+        expect(storedMeasures).toEqual([]);
+    });
+
+    it("accepts a catalog measure of the project's catalog", async () => {
+        const res = await request(app)
+            .post(`/api/projects/${projectId}/system/measures`)
+            .send({ ...VALID_MEASURE_1, catalogMeasureId })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.catalogMeasureId).toBe(catalogMeasureId);
     });
 
     it("should create a measure without catalog measure", async () => {
@@ -363,6 +402,26 @@ describe("get, delete or update a single measure", () => {
         expect(res.body.name).toBe(VALID_MEASURE_2.name);
         expect(res.body.description).toBe(VALID_MEASURE_2.description);
         expect(res.body.scheduledAt).toBe(VALID_MEASURE_2.scheduledAt);
+    });
+
+    it("lets an editor without catalog role update a measure linked to the catalog", async () => {
+        await db
+            .delete(usersCatalogs)
+            .where(and(eq(usersCatalogs.userId, userId), eq(usersCatalogs.catalogId, catalogId)));
+        await db
+            .update(usersProjects)
+            .set({ role: USER_ROLES.EDITOR })
+            .where(and(eq(usersProjects.userId, userId), eq(usersProjects.projectId, projectId)));
+
+        const res = await request(app)
+            .put("/api/projects/" + projectId + "/system/measures/" + measureId)
+            .send({ ...VALID_MEASURE_2, name: "Renamed by editor" })
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.name).toBe("Renamed by editor");
+        expect(res.body.catalogMeasureId).toBe(catalogMeasureId);
     });
 
     it("should keep a measure in its project when the body names another project", async () => {

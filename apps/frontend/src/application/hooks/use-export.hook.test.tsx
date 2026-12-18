@@ -1,8 +1,11 @@
 import { renderHook } from "@testing-library/react";
+import { Provider } from "react-redux";
 import { I18nextProvider } from "react-i18next";
 import type { ReactNode } from "react";
 import * as exportUtils from "#utils/export.ts";
 import * as reduxHook from "#application/hooks/use-app-redux.hook.ts";
+import { ExportsApi } from "#api/export.api.ts";
+import { createStore } from "#application/store.ts";
 import { mockUseAlert } from "#test-utils/mock-hooks.ts";
 import { createProjectReport } from "#test-utils/builders.ts";
 import { translationUtil } from "#utils/translations.ts";
@@ -72,7 +75,7 @@ describe("useProjectExport", () => {
 
         await result.current.exportProject({ id: 1, name: "My Project" });
 
-        expect(jsonSpy).toHaveBeenCalledWith("My Project_export.json", payload);
+        expect(jsonSpy).toHaveBeenCalledWith("My Project.threatsea.json", payload);
     });
 
     it("does not write a file when the export returns no payload", async () => {
@@ -86,5 +89,30 @@ describe("useProjectExport", () => {
         await result.current.exportProject({ id: 1, name: "My Project" });
 
         expect(jsonSpy).not.toHaveBeenCalled();
+    });
+
+    it("puts the translated message with the log id into the error state when the project is inconsistent", async () => {
+        const store = createStore();
+        vi.spyOn(ExportsApi, "exportProject").mockRejectedValue(
+            Object.assign(new Error("ProjectExport: Project cannot be exported"), {
+                status: 422,
+                code: "EPROJECTEXPORT",
+                logId: "0f6c7d1e-4a8b-4c3d-9e2f-1a2b3c4d5e6f",
+            })
+        );
+        const jsonSpy = vi.spyOn(exportUtils, "exportAsJsonFile").mockImplementation(() => undefined);
+        const storeWrapper = ({ children }: { children: ReactNode }) => (
+            <Provider store={store}>
+                <I18nextProvider i18n={translationUtil}>{children}</I18nextProvider>
+            </Provider>
+        );
+        const { result } = renderHook(() => useProjectExport(), { wrapper: storeWrapper });
+
+        await result.current.exportProject({ id: 1, name: "My Project" });
+
+        expect(jsonSpy).not.toHaveBeenCalled();
+        expect(store.getState().error.message).toBe(
+            "This project contains inconsistent data and cannot be exported. Please contact your administrator. (Error ID: 0f6c7d1e-4a8b-4c3d-9e2f-1a2b3c4d5e6f)"
+        );
     });
 });

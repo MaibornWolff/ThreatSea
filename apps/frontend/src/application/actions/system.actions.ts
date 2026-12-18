@@ -10,6 +10,7 @@ import type {
     Component,
     Connection,
     ConnectionPoint,
+    PointOfAttack,
     SystemComponent,
     SystemConnection,
     UpdateSystemRequest,
@@ -243,6 +244,19 @@ export class SystemActions {
     static removeAnnotation = createAction<Pick<Annotation, "id">>("[system] remove annotation");
 
     static setAnnotations = createAction<Annotation[]>("[system] set annotations");
+
+    /**
+     * Hydrates the store from a fetched system. Unlike the `set*` editing actions this replaces
+     * the entities of the project (and any entity sharing an incoming id) instead of merging into them.
+     */
+    static loadSystem = createAction<{
+        projectId: number;
+        components: Component[];
+        connections: Connection[];
+        pointsOfAttack: PointOfAttack[];
+        connectionPoints: ConnectionPoint[];
+        annotations: Annotation[];
+    }>("[system] load system");
 
     static setDefaultAnnotationColor = createAction<{ projectId: number; color: string }>(
         "[system] set default annotation color"

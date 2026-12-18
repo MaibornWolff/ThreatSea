@@ -29,7 +29,8 @@
   "sidebar": {
     "component": {
       "title": "Komponente",
-      "delete": "Komponente löschen"
+      "delete": "Komponente löschen",
+      "name": "Komponentenname"
     },
     "icon": {
       "change": "Icon ändern"
@@ -43,7 +44,8 @@
     },
     "connection": {
       "title": "Kommunikationsinfrastruktur",
-      "resetRouting": "Routing zurücksetzen"
+      "resetRouting": "Routing zurücksetzen",
+      "name": "Verbindungsname"
     },
     "connectionPoint": {
       "title": "Kommunikationsschnittstelle"
@@ -121,5 +123,6 @@
     "nameInvalid": "Name darf nicht leer sein oder nur aus Leerzeichen bestehen",
     "iconRequired": "Symbol ist erforderlich",
     "poaRequired": "Es muss mindestens ein Angriffspunkt ausgewählt sein"
-  }
+  },
+  "connectionPointsOfAttackWarning": "Dieses Projekt enthält Angriffspunkte auf Verbindungen. Diese stammen aus einer älteren ThreatSea-Version. Sie werden nicht mehr unterstützt und in einer zukünftigen Version entfernt."
 }

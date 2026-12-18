@@ -22,7 +22,7 @@
 
 ```text
                       ┌───────────────────────────────┐
-                      │  E2E (Playwright, 167 tests)  │
+                      │  E2E (Playwright, 171 tests)  │
                       │  apps/frontend/playwright/    │
                       └───────────────────────────────┘
                                   ▲
@@ -35,11 +35,19 @@
                 │  Backend Tests (Vitest)                      │
                 │  apps/backend/tests/**/*.test.ts             │
                 └──────────────────────────────────────────────┘
+                                  ▲
+                ┌──────────────────────────────────────────────┐
+                │  Package Tests (Vitest)                      │
+                │  packages/project-format/tests/              │
+                └──────────────────────────────────────────────┘
 ```
 
 Frontend component tests and backend tests run in CI on every pull request and push (see
 [section 6](#6-cicd-integration)) and, with the git hooks enabled, locally on every `git push` —
 the `pre-push` hook runs `pnpm test`, while `pre-commit` only runs `type-check` and `lint-staged`.
+The `@repo/project-format` package has its own Vitest suite in `packages/project-format/tests/` (run with
+`pnpm --filter @repo/project-format test`); `test:ci` adds coverage and fails below the thresholds in its
+`vitest.config.ts` (85% branches, 90% functions, lines and statements).
 Frontend component tests follow a co-location convention (test files live next to what they
 cover); backend tests live in `apps/backend/tests/`. E2E runs locally only and follows the Page
 Object Model conventions below to stay maintainable and handover-ready.
@@ -101,8 +109,7 @@ commands above produce it.
 
 ## 3. Backend Tests (Vitest)
 
-Backend tests live in `apps/backend/tests/` as `<resource>.test.ts`, with shared payloads in
-`tests/testData/`. Unlike the frontend there is no co-location: `vitest.config.ts` only picks up
+Backend tests live in `apps/backend/tests/` as `<resource>.test.ts`. Unlike the frontend there is no co-location: `vitest.config.ts` only picks up
 `./tests/**/*.{test,spec}.*`, so a test file placed next to the source never runs. Most of them
 are integration tests — they drive the Express app through `supertest` against a real Postgres
 database, so routers, services and the schema are covered together.
@@ -165,7 +172,7 @@ Key patterns:
 apps/frontend/playwright/
 ├── auth.setup.ts       # Per-browser login → tmp/.auth/<browser>-user.json
 ├── pages/               # 12 Page Objects (base.page.ts + one per route)
-├── tests/               # 13 spec files, 167 tests total, e.g.:
+├── tests/               # 14 spec files, 171 tests total, e.g.:
 │   ├── projects.page.e2e.spec.ts   # 7 tests
 │   ├── editor.page.e2e.spec.ts     # 35 tests (some parameterized, e.g. per icon)
 │   ├── members.page.e2e.spec.ts    # 27 tests (most run once for projects, once for catalogs)
@@ -297,7 +304,9 @@ to spot it.
 ## 6. CI/CD Integration
 
 `.github/workflows/ci.yml` runs lint, backend, and frontend build/test (Vitest) on every PR and
-push to `main`/`next`/`v*.*.x`. **Playwright is not wired in** — the E2E suite is local-only.
+push to `main`/`next`/`v*.*.x`. The `@repo/project-format` suite runs in the backend test job
+(`pnpm -r --filter="{./apps/backend}..." test:ci`, because the backend depends on the package), and
+its JUnit report and coverage are uploaded with the backend results. **Playwright is not wired in** — the E2E suite is local-only.
 
 ---
 

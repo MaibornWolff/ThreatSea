@@ -31,6 +31,8 @@ export interface SystemState {
     blockAutoSave: boolean;
     refreshCounter: number;
     loadedProjectId: number | null;
+    // Whether the backend holds a thumbnail; true until a load says otherwise so nothing is captured early.
+    hasImage: boolean;
     latestLoadRequestId: string | null;
 }
 
@@ -48,7 +50,20 @@ const defaultState: SystemState = {
     blockAutoSave: false,
     refreshCounter: 0,
     loadedProjectId: null,
+    hasImage: true,
     latestLoadRequestId: null,
+};
+
+const findIdsToReplace = <T extends { id: string; projectId?: number | null }>(
+    state: { ids: T["id"][]; entities: Record<string, T | undefined> },
+    projectId: number,
+    incomingIds: T["id"][]
+): T["id"][] => {
+    const incoming = new Set(incomingIds);
+    return state.ids.filter((entityId) => {
+        const entity = state.entities[entityId];
+        return entity?.projectId === projectId || incoming.has(entityId);
+    });
 };
 
 const systemReducer = createReducer(defaultState, (builder) => {
@@ -57,6 +72,82 @@ const systemReducer = createReducer(defaultState, (builder) => {
         // No project counts as loaded until this request lands, so nothing is saved from stale state meanwhile.
         state.loadedProjectId = null;
         state.latestLoadRequestId = action.meta.requestId;
+    });
+
+    builder.addCase(SystemActions.getSystem.fulfilled, (state, action) => {
+        if (action.meta.requestId === state.latestLoadRequestId) {
+            state.hasImage = Boolean(action.payload?.image);
+        }
+    });
+
+    builder.addCase(SystemActions.loadSystem, (state, action) => {
+        // Hydrating from the backend is not a user change, so `hasChanged` stays untouched.
+        const { projectId, components, connections, pointsOfAttack, connectionPoints, annotations } = action.payload;
+
+        // Two projects (e.g. an imported file imported twice) can share entity ids. The adapters key by id only,
+        // so upserting would merge the other project's leftovers into the loaded one; replace instead.
+        systemComponentsAdapter.removeMany(
+            state.components,
+            findIdsToReplace(
+                state.components,
+                projectId,
+                components.map((component) => component.id)
+            )
+        );
+        systemComponentsAdapter.setMany(state.components, components);
+
+        systemConnectionsAdapter.removeMany(
+            state.connections,
+            findIdsToReplace(
+                state.connections,
+                projectId,
+                connections.map((connection) => connection.id)
+            )
+        );
+        systemConnectionsAdapter.setMany(
+            state.connections,
+            connections.map((connection) => ({ communicationInterface: null, ...connection }))
+        );
+
+        systemConnectionPointsAdapter.removeMany(
+            state.connectionPoints,
+            findIdsToReplace(
+                state.connectionPoints,
+                projectId,
+                connectionPoints.map((connectionPoint) => connectionPoint.id)
+            )
+        );
+        systemConnectionPointsAdapter.setMany(
+            state.connectionPoints,
+            connectionPoints.map((connectionPoint) => ({
+                componentId: null,
+                componentName: null,
+                ...connectionPoint,
+            }))
+        );
+
+        pointsOfAttackAdapter.removeMany(
+            state.pointsOfAttack,
+            findIdsToReplace(
+                state.pointsOfAttack,
+                projectId,
+                pointsOfAttack.map((pointOfAttack) => pointOfAttack.id)
+            )
+        );
+        pointsOfAttackAdapter.setMany(
+            state.pointsOfAttack,
+            pointsOfAttack.map((pointOfAttack) => ({ componentName: null, ...pointOfAttack }))
+        );
+
+        systemAnnotationsAdapter.removeMany(
+            state.annotations,
+            findIdsToReplace(
+                state.annotations,
+                projectId,
+                annotations.map((annotation) => annotation.id)
+            )
+        );
+        systemAnnotationsAdapter.setMany(state.annotations, annotations);
     });
 
     builder.addCase(SystemActions.createComponent, (state, action) => {
@@ -246,6 +337,9 @@ const systemReducer = createReducer(defaultState, (builder) => {
 
     builder.addCase(SystemActions.updateSystem.fulfilled, (state, action) => {
         state.hasChanged = false;
+        if (action.meta.arg.image && action.payload.projectId === state.loadedProjectId) {
+            state.hasImage = true;
+        }
         // Only adopt server-assigned numbers; the response may predate edits made while the save was in flight.
         for (const savedComponent of action.payload.data?.components ?? []) {
             const stateComponent = state.components.entities[savedComponent.id];

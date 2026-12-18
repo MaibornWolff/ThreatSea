@@ -45,6 +45,7 @@ export const EditorSidebarComponentHeader = ({
             <TextField
                 value={name}
                 onChange={onNameChange}
+                slotProps={{ htmlInput: { "aria-label": t("sidebar.component.name") } }}
                 autoFocus={false}
                 // Don't delete the whole Component if Delete is pressed
                 onKeyUp={(event) => {

@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "tsx --conditions=source --watch --env-file .env src/index.ts",
     "start": "node --env-file .env dist/src/index.js",
-    "build": "tsc --project tsconfig.build.json && tsc-alias",
+    "build": "tsc --project tsconfig.build.json && tsc-alias && tsx scripts/inline-build-version.ts dist/src/config/build-version.js",
     "type-check": "tsc --noEmit",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",

@@ -56,6 +56,7 @@ import { GRID } from "#utils/connection-waypoints.ts";
 import { useAppDispatch, useAppSelector } from "#application/hooks/use-app-redux.hook.ts";
 import { SystemActions } from "#application/actions/system.actions.ts";
 import { systemSelectors } from "#application/selectors/system.selectors.ts";
+import { ConnectionPointsOfAttackWarning } from "#view/components/editor-components/connection-points-of-attack-warning.component.tsx";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { Stage as KonvaStage } from "konva/lib/Stage";
 import type { Layer as KonvaLayer } from "konva/lib/Layer";
@@ -206,6 +207,12 @@ const EditorPageBody = ({ updateAutoSaveOnClick }: EditorPageBodyProps) => {
     const stagePosition = useAppSelector((state) => state.editor.stagePosition);
     const lastCenteredProjectId = useAppSelector((state) => state.editor.lastCenteredProjectId);
     const loadedProjectId = useAppSelector((state) => state.system.loadedProjectId);
+    const systemHasImage = useAppSelector((state) => state.system.hasImage);
+    const hasConnectionPointsOfAttack = useAppSelector((state) =>
+        systemSelectors
+            .selectPointsOfAttack(state, projectId)
+            .some((pointOfAttack) => !pointOfAttack.componentId && Boolean(pointOfAttack.connectionId))
+    );
 
     const pendingEdits = usePendingEditsRegistry();
 
@@ -220,6 +227,8 @@ const EditorPageBody = ({ updateAutoSaveOnClick }: EditorPageBodyProps) => {
         systemPending,
         isCurrentProjectLoaded: loadedProjectId === projectId,
         isAnyComponentInUse,
+        systemHasImage,
+        hasComponents: components.length > 0,
         autoSaveStatus,
         blockAutoSave,
         makeScreenshot,
@@ -1263,6 +1272,7 @@ const EditorPageBody = ({ updateAutoSaveOnClick }: EditorPageBodyProps) => {
                         position: "realtive",
                     }}
                 >
+                    <ConnectionPointsOfAttackWarning show={hasConnectionPointsOfAttack} />
                     <EditorStage
                         ref={stageRef}
                         handleMouseDown={handleMouseDown}

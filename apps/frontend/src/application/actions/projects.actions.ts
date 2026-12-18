@@ -14,37 +14,129 @@ import type {
     UpdateProjectRequest,
 } from "#api/types/project.types.ts";
 import type { USER_ROLES } from "#api/types/user-roles.types.ts";
-import { normalizeLegacyStandardSymbol } from "#view/icons/standard-icons.ts";
+import { AlertActions } from "#application/actions/alert.actions.ts";
+import type { RootState } from "#application/store.types.ts";
+import { translationUtil } from "#utils/translations.ts";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
+export type ImportFailureReason = "invalidFile" | "newerVersion" | "unsupportedVersion" | "catalogRequired";
 
-const withNormalizedSymbols = (items: unknown): unknown =>
-    Array.isArray(items)
-        ? items.map((item) =>
-              isRecord(item) && typeof item["symbol"] === "string"
-                  ? { ...item, symbol: normalizeLegacyStandardSymbol(item["symbol"]) }
-                  : item
-          )
-        : items;
+/** Reason of an import rejection that the page answers itself instead of showing an alert. */
+export const CATALOG_REQUIRED_REASON = "catalogRequired" satisfies ImportFailureReason;
 
-// Old exports carry legacy icon paths the backend import rejects; malformed files pass through for the backend to report.
-const normalizeLegacyImportSymbols = (data: object): object => {
-    if (!isRecord(data)) {
-        return data;
+type AlertedImportFailureReason = Exclude<ImportFailureReason, typeof CATALOG_REQUIRED_REASON>;
+
+const importFailureKeys: Record<AlertedImportFailureReason, string> = {
+    invalidFile: "importErrorInvalidFile",
+    newerVersion: "importErrorNewerVersion",
+    unsupportedVersion: "importErrorUnsupportedVersion",
+};
+
+const IMPORT_TOO_LARGE_STATUS = 413;
+const IMPORT_CATALOG_NOT_FOUND_STATUS = 404;
+const FIRST_SERVER_ERROR_STATUS = 500;
+const UNAUTHENTICATED_STATUS = 401;
+
+const isAlertedImportFailureReason = (value: unknown): value is AlertedImportFailureReason =>
+    typeof value === "string" && value in importFailureKeys;
+
+export type ImportErrorPayload = Required<Pick<TranslatedErrorPayload, "message" | "details">> &
+    Pick<TranslatedErrorPayload, "detailsNote" | "keepOpen"> & { reason?: typeof CATALOG_REQUIRED_REASON };
+
+/**
+ * A rejection that carries its translated message; `details` lists further lines to show below it, and `detailsNote`
+ * explains them. `keepOpen` asks the alert to stay until it is closed, because the message names an Error ID.
+ */
+export interface TranslatedErrorPayload {
+    message: string;
+    details?: string[];
+    detailsNote?: string;
+    keepOpen?: boolean;
+}
+
+/** The Error ID of a failed request, when the server logged it. */
+const errorIdOf = (error: Error): string | undefined => {
+    const { logId } = error as Error & Record<string, unknown>;
+    return typeof logId === "string" && logId !== "" ? logId : undefined;
+};
+
+/** Marks a translated rejection as one the alert keeps open when its message names an Error ID. */
+const keepOpenWithErrorId = (error: unknown): Pick<TranslatedErrorPayload, "keepOpen"> =>
+    error instanceof Error && errorIdOf(error) !== undefined ? { keepOpen: true } : {};
+
+/** Translated export error message, or null when the error is not a project export failure. */
+export const translateExportError = (error: unknown): string | null => {
+    if (!(error instanceof Error)) {
+        return null;
     }
-    const exported = { ...data };
-    const { system } = data;
-    if (isRecord(system) && isRecord(system["data"]) && "components" in system["data"]) {
-        exported["system"] = {
-            ...system,
-            data: { ...system["data"], components: withNormalizedSymbols(system["data"]["components"]) },
-        };
+    const { code } = error as Error & Record<string, unknown>;
+    if (code !== "EPROJECTEXPORT") {
+        return null;
     }
-    if ("componentTypes" in data) {
-        exported["componentTypes"] = withNormalizedSymbols(data["componentTypes"]);
+    const errorId = errorIdOf(error) ?? "-";
+    return translationUtil.t("exportErrorInconsistentData", { ns: "projectsPage", errorId });
+};
+
+interface ImportIssue {
+    pointer: string;
+    message: string;
+}
+
+const isImportIssue = (value: unknown): value is ImportIssue =>
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as ImportIssue).pointer === "string" &&
+    typeof (value as ImportIssue).message === "string";
+
+const importErrorDetails = (
+    error: Error & Record<string, unknown>
+): Pick<TranslatedErrorPayload, "detailsNote"> & { details: string[] } => {
+    const issues = Array.isArray(error["issues"]) ? error["issues"].filter(isImportIssue) : [];
+    const details = issues.map((issue) => `${issue.pointer || "/"}: ${issue.message}`);
+    if (details.length > 0 && error["hasMoreIssues"] === true) {
+        details.push(translationUtil.t("importErrorMoreIssues", { ns: "projectsPage", count: issues.length }));
     }
-    return exported;
+    return {
+        details,
+        ...(details.length > 0 &&
+            error["upgradedFrom"] !== undefined && {
+                detailsNote: translationUtil.t("importErrorUpgradedNote", { ns: "projectsPage" }),
+            }),
+    };
+};
+
+/**
+ * Translated import error message, or null when the error is not an import failure. A 404 means the chosen catalog is
+ * gone only when the import named one (`sentCatalog`).
+ */
+export const translateImportError = (error: unknown, sentCatalog = false): string | null => {
+    if (!(error instanceof Error)) {
+        return null;
+    }
+    const { code, reason, status } = error as Error & Record<string, unknown>;
+    const errorId = errorIdOf(error);
+    if (code === "EIMPORTVALIDATION") {
+        let key = isAlertedImportFailureReason(reason) ? importFailureKeys[reason] : importFailureKeys.invalidFile;
+        if (errorId === undefined && key === importFailureKeys.invalidFile) {
+            key = "importErrorInvalidFileNoId";
+        }
+        return translationUtil.t(key, { ns: "projectsPage", errorId });
+    }
+    if (status === IMPORT_TOO_LARGE_STATUS) {
+        return translationUtil.t("importErrorTooLarge", { ns: "projectsPage" });
+    }
+    if (sentCatalog && status === IMPORT_CATALOG_NOT_FOUND_STATUS) {
+        return translationUtil.t("importErrorCatalogNotFound", { ns: "projectsPage" });
+    }
+    if (status === UNAUTHENTICATED_STATUS) {
+        // The session has ended: the error middleware sends the user to the login page.
+        return null;
+    }
+    if (typeof status === "number" && status >= FIRST_SERVER_ERROR_STATUS) {
+        const key = errorId === undefined ? "importErrorServerNoId" : "importErrorServer";
+        return translationUtil.t(key, { ns: "projectsPage", errorId });
+    }
+    const key = errorId === undefined ? "importErrorFailedNoId" : "importErrorFailed";
+    return translationUtil.t(key, { ns: "projectsPage", errorId });
 };
 
 /**
@@ -202,8 +294,34 @@ export class ProjectsActions {
      * @param {string} type - Action type.
      * @returns Action function for changing the users role.
      */
-    static importProjectFromJson = createAsyncThunk("[projects] import project from json", async (data: object) => {
-        await ImportsApi.importProjectFromJson(normalizeLegacyImportSymbols(data));
+    static importProjectFromJson = createAsyncThunk<
+        void,
+        { file: object; catalogId?: number | undefined },
+        { rejectValue: ImportErrorPayload }
+    >("[projects] import project from json", async ({ file, catalogId }, { dispatch, getState, rejectWithValue }) => {
+        // The details of an earlier import error would be stale once the next import starts.
+        const { alert } = getState() as RootState;
+        if (alert.details !== undefined) {
+            dispatch(AlertActions.closeAlert());
+        }
+        try {
+            await ImportsApi.importProjectFromJson(file, catalogId);
+        } catch (error) {
+            const { code, reason } = (error ?? {}) as Record<string, unknown>;
+            if (code === "EIMPORTVALIDATION" && reason === CATALOG_REQUIRED_REASON) {
+                return rejectWithValue({ message: "", details: [], reason: CATALOG_REQUIRED_REASON });
+            }
+            const message = translateImportError(error, catalogId !== undefined);
+            if (message === null) {
+                throw error;
+            }
+            return rejectWithValue({
+                message,
+                ...importErrorDetails(error as Error & Record<string, unknown>),
+                ...keepOpenWithErrorId(error),
+            });
+        }
+        return undefined;
     });
 
     /**
@@ -212,7 +330,19 @@ export class ProjectsActions {
      * @param {string} type - Action type.
      * @returns Action function for changing the users role.
      */
-    static exportProjectToJson = createAsyncThunk("[projects] export project to json", async (projectId: number) => {
-        return await ExportsApi.exportProject(projectId);
+    static exportProjectToJson = createAsyncThunk<
+        Awaited<ReturnType<typeof ExportsApi.exportProject>>,
+        number,
+        { rejectValue: TranslatedErrorPayload }
+    >("[projects] export project to json", async (projectId, { rejectWithValue }) => {
+        try {
+            return await ExportsApi.exportProject(projectId);
+        } catch (error) {
+            const message = translateExportError(error);
+            if (message === null) {
+                throw error;
+            }
+            return rejectWithValue({ message, ...keepOpenWithErrorId(error) });
+        }
     });
 }

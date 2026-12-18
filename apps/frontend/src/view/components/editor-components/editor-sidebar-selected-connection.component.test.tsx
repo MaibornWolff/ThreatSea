@@ -19,7 +19,7 @@ describe("EditorSidebarSelectedConnection", () => {
             />
         );
 
-        await user.type(screen.getByDisplayValue("HTTP"), "S");
+        await user.type(screen.getByRole("textbox", { name: "Connection name" }), "S");
 
         expect(handleOnConnectionNameChange).toHaveBeenCalledExactlyOnceWith("conn-1", "HTTPS");
     });

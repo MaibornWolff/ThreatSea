@@ -1,6 +1,12 @@
 import systemReducer from "./system.reducer";
 import { SystemActions } from "#application/actions/system.actions.ts";
-import { createAnnotation, createSystemComponent } from "#test-utils/builders.ts";
+import {
+    createAnnotation,
+    createConnection,
+    createConnectionPoint,
+    createPointOfAttack,
+    createSystemComponent,
+} from "#test-utils/builders.ts";
 
 const getInitialState = () => systemReducer(undefined, { type: "@@INIT" });
 
@@ -13,6 +19,36 @@ describe("systemReducer", () => {
         it("has empty annotations entity state", () => {
             expect(getInitialState().annotations.ids).toEqual([]);
             expect(getInitialState().annotations.entities).toEqual({});
+        });
+    });
+
+    describe("hasImage", () => {
+        const loadWith = (image: string | null) => {
+            const pending = systemReducer(getInitialState(), SystemActions.getSystem.pending("req", { projectId: 1 }));
+            return systemReducer(
+                pending,
+                SystemActions.getSystem.fulfilled({ id: 1, projectId: 1, data: null, image }, "req", { projectId: 1 })
+            );
+        };
+
+        it("is false after loading a system without an image", () => {
+            expect(loadWith(null).hasImage).toBe(false);
+        });
+
+        it("is true after loading a system with an image", () => {
+            expect(loadWith("data:image/png;base64,abc").hasImage).toBe(true);
+        });
+
+        it("becomes true once a save stores an image", () => {
+            const next = systemReducer(
+                { ...loadWith(null), loadedProjectId: 1 },
+                SystemActions.updateSystem.fulfilled(
+                    { id: 1, projectId: 1, data: null, image: "data:image/png;base64,abc" },
+                    "req2",
+                    { projectId: 1, data: null, image: "data:image/png;base64,abc" }
+                )
+            );
+            expect(next.hasImage).toBe(true);
         });
     });
 
@@ -139,6 +175,107 @@ describe("systemReducer", () => {
             const next = systemReducer(state, SystemActions.removeAnnotation({ id: "ann-1" }));
 
             expect(next.annotations.ids).toEqual(["ann-2"]);
+        });
+    });
+
+    describe("loadSystem", () => {
+        const emptyPayload = {
+            components: [],
+            connections: [],
+            pointsOfAttack: [],
+            connectionPoints: [],
+            annotations: [],
+        };
+
+        it("replaces components sharing an id with another project's instead of merging", () => {
+            const first = systemReducer(
+                getInitialState(),
+                SystemActions.loadSystem({
+                    ...emptyPayload,
+                    projectId: 1,
+                    components: [createSystemComponent({ id: "abc", projectId: 1, description: "A" })],
+                })
+            );
+            const { description: _description, ...withoutDescription } = createSystemComponent({
+                id: "abc",
+                projectId: 2,
+            });
+            const second = systemReducer(
+                first,
+                SystemActions.loadSystem({ ...emptyPayload, projectId: 2, components: [withoutDescription] })
+            );
+
+            expect(second.components.entities["abc"]).toEqual(withoutDescription);
+            expect(second.components.entities["abc"]?.description).toBeUndefined();
+            expect(second.components.entities["abc"]?.projectId).toBe(2);
+
+            const third = systemReducer(
+                second,
+                SystemActions.loadSystem({
+                    ...emptyPayload,
+                    projectId: 1,
+                    components: [createSystemComponent({ id: "abc", projectId: 1, description: "A" })],
+                })
+            );
+            expect(third.components.entities["abc"]?.description).toBe("A");
+            expect(third.components.entities["abc"]?.projectId).toBe(1);
+        });
+
+        it("replaces connections, connection points, points of attack and annotations", () => {
+            const first = systemReducer(
+                getInitialState(),
+                SystemActions.loadSystem({
+                    projectId: 1,
+                    components: [],
+                    connections: [createConnection({ id: "c", projectId: 1, name: "A" })],
+                    connectionPoints: [createConnectionPoint({ id: "cp", projectId: 1, componentName: "A" })],
+                    pointsOfAttack: [createPointOfAttack({ id: "p", projectId: 1, componentName: "A" })],
+                    annotations: [createAnnotation({ type: "rect", id: "a", projectId: 1, fill: "red" })],
+                })
+            );
+            const second = systemReducer(
+                first,
+                SystemActions.loadSystem({
+                    projectId: 2,
+                    components: [],
+                    connections: [createConnection({ id: "c", projectId: 2, name: "B" })],
+                    connectionPoints: [createConnectionPoint({ id: "cp", projectId: 2, componentName: null })],
+                    pointsOfAttack: [createPointOfAttack({ id: "p", projectId: 2, componentName: null })],
+                    annotations: [createAnnotation({ type: "rect", id: "a", projectId: 2 })],
+                })
+            );
+
+            expect(second.connections.entities["c"]).toMatchObject({ projectId: 2, name: "B" });
+            expect(second.connectionPoints.entities["cp"]?.componentName).toBeNull();
+            expect(second.pointsOfAttack.entities["p"]?.componentName).toBeNull();
+            expect(second.annotations.entities["a"]?.projectId).toBe(2);
+            expect(second.annotations.entities["a"]?.fill).not.toBe("red");
+        });
+
+        it("drops entities of the reloaded project that no longer exist", () => {
+            const first = systemReducer(
+                getInitialState(),
+                SystemActions.loadSystem({
+                    ...emptyPayload,
+                    projectId: 1,
+                    components: [createSystemComponent({ id: "gone", projectId: 1 })],
+                })
+            );
+            const second = systemReducer(first, SystemActions.loadSystem({ ...emptyPayload, projectId: 1 }));
+
+            expect(second.components.ids).toEqual([]);
+        });
+
+        it("does not mark the system as changed", () => {
+            const next = systemReducer(
+                getInitialState(),
+                SystemActions.loadSystem({
+                    ...emptyPayload,
+                    projectId: 1,
+                    components: [createSystemComponent()],
+                })
+            );
+            expect(next.hasChanged).toBe(false);
         });
     });
 

@@ -7,6 +7,12 @@ import { CatalogsAPI } from "#api/catalogs.api.ts";
 import type { Catalog, CreateCatalogRequest, UpdateCatalogRequest } from "#api/types/catalogs.types.ts";
 import type { USER_ROLES } from "#api/types/user-roles.types.ts";
 
+/** Options of a catalog request. */
+export interface CatalogsRequestOptions {
+    /** The caller shows a failure itself, so the error middleware shows no global alert. */
+    errorHandledByCaller?: boolean;
+}
+
 /**
  * Wrapper class that defines functions
  * for the actions of the catalogues.
@@ -20,9 +26,12 @@ export class CatalogsActions {
      *      to fetch the catalogues.
      * @returns Action function for getting the catalogues.
      */
-    static getCatalogs = createAsyncThunk("[catalogs] get catalogs", async () => {
-        return await CatalogsAPI.getCatalogs();
-    });
+    static getCatalogs = createAsyncThunk(
+        "[catalogs] get catalogs",
+        async (_options: CatalogsRequestOptions | void) => {
+            return await CatalogsAPI.getCatalogs();
+        }
+    );
 
     /**
      * Action that fetches the data of a single catalogue from with the backend api.

@@ -6,15 +6,11 @@ import { ComponentSelectedCircle } from "./component-selected-circle.component";
 import { checkUserRole, USER_ROLES } from "#api/types/user-roles.types.ts";
 import { STANDARD_COMPONENT_TYPES } from "#api/types/standard-component.types.ts";
 import { useLineDrawing } from "./contexts/LineDrawingContext";
-import communicationInfrastructure from "#images/communication-infrastructure.png?inline";
 import databaseWhite from "#images/database_white.png";
-import database from "#images/database.png?inline";
 import desktopWhite from "#images/desktop_white.png";
-import desktop from "#images/desktop.png?inline";
 import serverWhite from "#images/server_white.png";
-import server from "#images/server.png?inline";
 import userWhite from "#images/user_white.png";
-import user from "#images/user.png?inline";
+import { STANDARD_ICON_DATA_URLS } from "@repo/project-format/standard-icons";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { Stage as KonvaStage } from "konva/lib/Stage";
 import type { GroupConfig } from "konva/lib/Group";
@@ -27,15 +23,15 @@ import { alpha, useTheme } from "@mui/material/styles";
 import { colorPrimitives } from "#view/wrappers/color-tokens.ts";
 
 const imageMap: Record<string, string> = {
-    "communication-infrastructure.png": communicationInfrastructure,
+    "communication-infrastructure.png": STANDARD_ICON_DATA_URLS.COMMUNICATION_INFRASTRUCTURE,
     "database_white.png": databaseWhite,
-    "database.png": database,
+    "database.png": STANDARD_ICON_DATA_URLS.DATABASE,
     "desktop_white.png": desktopWhite,
-    "desktop.png": desktop,
+    "desktop.png": STANDARD_ICON_DATA_URLS.CLIENT,
     "server_white.png": serverWhite,
-    "server.png": server,
+    "server.png": STANDARD_ICON_DATA_URLS.SERVER,
     "user_white.png": userWhite,
-    "user.png": user,
+    "user.png": STANDARD_ICON_DATA_URLS.USERS,
 };
 
 type ComponentTypeValue = STANDARD_COMPONENT_TYPES | number;

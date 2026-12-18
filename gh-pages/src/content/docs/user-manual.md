@@ -85,7 +85,31 @@ Projects can be created by using the ‘+’ Button right to the search window. 
 
 ### Import project
 
-Exported projects (JSON files) can be imported again into ThreatSea with the <img src="../assets/avbfe351f753bcaa24ae2.png" alt="Projects Page Import Icon" style="height:1em; width:auto; vertical-align:middle;"> button. Project members are not ex- and imported.
+Project Files can be imported into ThreatSea with the <img src="../assets/avbfe351f753bcaa24ae2.png" alt="Projects Page Import Icon" style="height:1em; width:auto; vertical-align:middle;"> button and selecting a Project File (`<project name>.threatsea.json`, up to 50 MB unless your administrator set a different limit with `PROJECT_IMPORT_MAX_BODY_SIZE_MB`). Project members are not exported or imported; the importing user becomes the owner of the new project.
+
+Importing creates a new project. References (for example `A-1`, `T-4.2`, `M-3` or `C-2`) and the ids of the diagram elements are kept, and new entries continue after the highest imported number. Importing the same file several times creates independent projects. Exports from ThreatSea 1.x (datamodel version 3) can still be imported; exports from the 2.0 alpha (datamodel version 4) cannot.
+
+How the project gets its catalog depends on the file:
+
+- A Project File, and an export from ThreatSea 1.x that contains its catalog, bring their own catalog. If you already have access to a catalog with the same language and identical threats and measures, it is reused, whatever its name. Otherwise a new catalog is created.
+- An export from ThreatSea 1.x without a catalog opens the "Choose a catalog" dialog. Pick the catalog the project used from the "Catalog" list, which shows each catalog with its language, and click "Import". If the threats and measures of the chosen catalog are identical to those the project refers to, that catalog is used. Otherwise ThreatSea creates a new catalog named `<catalog> (<project>)` with the threats and measures the project refers to, and leaves your catalog unchanged. If you have no catalog yet, the dialog says so and offers only "Cancel": create a catalog on the Catalogs page first, then import the file again.
+
+The icons of custom component types and component symbols are part of the file. Only the preview image of the system is left out, so the editor captures a new one the first time an editor opens an imported project.
+
+Projects made before ThreatSea 1.0 can have points of attack on connections. Import and export keep them with their threats, and the editor shows a warning for such a project: they are no longer supported and will be removed in a future version.
+
+In an export from ThreatSea 1.x, some threats can come from another catalog than the project's, which the export does not contain. ThreatSea then adds those catalog threats to the imported catalog, taking their description, probability and protection goals from the first of their threats, so check them after the import. The project then gets a new catalog named `<catalog> (<project>)`.
+
+If the import fails, ThreatSea shows one of these messages:
+
+- "This file is not a valid ThreatSea project file." Check that you picked an unmodified ThreatSea export. Below the message, a "Details" section lists the first problems found (up to 20), each with the position in the file and what is wrong there. For an export from ThreatSea 1.x, problems found while converting it to the current format point into the uploaded file; problems found after the conversion point into the converted file, and the details say so. Up to 50 problems are also written to the server log.
+- "This file was created by a newer version of ThreatSea. Please update ThreatSea to import it."
+- "This export is from an unsupported ThreatSea version and cannot be imported." Export the project again from a supported version or recreate it.
+- "This file is too large to be imported." Ask your administrator whether the import limit can be raised.
+- "The chosen catalog no longer exists. Import the file again and choose another one." The catalog was deleted, or you lost access to it, while the dialog was open.
+- "The import failed on the server." Try again later; if it keeps failing, contact your administrator.
+
+If a message shows an Error ID, give it to your administrator. It identifies the matching log entry.
 
 The "migrate project" button <img src="../assets/images.png" alt="Projects Page Migrate Icon" style="height:1em; width:auto; vertical-align:middle;"> is a temporary feature that serves for migrating projects to the new datamodel introduced by the new measure handling in Q4 2023. Its functionality is described here: New Measure handling - Migrate Projects. It will be removed again after a grace period.
 
@@ -97,7 +121,11 @@ The project owner can change the name, description, the used catalog and the inf
 
 ### Export project
 
-The project owner can export the project as downloadable JSON file via the dropdown menu in the top right of the project tile. Project members are not ex- and imported.
+The project owner can export the project as a downloadable Project File named `<project name>.threatsea.json` via the dropdown menu in the top right of the project tile. The file contains the project, its catalog, assets, component types, generic threats, threats, measures, measure impacts and the system diagram including annotations. Icons of custom component types and component symbols are included; the preview image of the system is not. Project members are not exported.
+
+If the export fails, ThreatSea shows one of these messages:
+
+- "This project contains inconsistent data and cannot be exported." Contact your administrator and give them the Error ID shown in the message.
 
 ### Delete project
 
@@ -125,7 +153,7 @@ The views can also be accessed via the shortcuts in the single project tiles fro
 
 Every component, asset, generic threat, threat and measure carries a Reference, for example `C-3`, `A-7`, `T-4`, `T-4.2` or `M-4`. The numbers count per project and type, and threats count per generic threat. A Reference never changes, and the number of a deleted entry is not given out again.
 
-References appear in the dialogs, the component details of the editor, the Excel export and the reports. Importing a project numbers its entries anew.
+References appear in the dialogs, the component details of the editor, the Excel export and the reports. References are kept on import; new entries continue after the highest imported number.
 
 ## System editor
 

@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import type { ReactNode } from "react";
 import type { Layer as KonvaLayer } from "konva/lib/Layer";
@@ -24,6 +24,8 @@ const buildArgs = (overrides: Partial<UseAutoSavePreviewArgs> = {}) => ({
     systemPending: false,
     isCurrentProjectLoaded: true,
     isAnyComponentInUse: false,
+    systemHasImage: true,
+    hasComponents: true,
     autoSaveStatus: "upToDate",
     blockAutoSave: false,
     makeScreenshot: false,
@@ -240,5 +242,86 @@ describe("useAutoSavePreview", () => {
         expect(setIsCapturingSpy).toHaveBeenCalledWith(false);
 
         setIsCapturingSpy.mockRestore();
+    });
+
+    describe("capturing a missing system image", () => {
+        it("saves once with a captured image when the loaded system has none", async () => {
+            const saveCurrentSystem = vi.fn();
+            const layer = buildLayerMock();
+            const componentLayerRef = { current: layer as unknown as KonvaLayer };
+
+            const { rerender } = renderUseAutoSavePreview(
+                buildArgs({ saveCurrentSystem, componentLayerRef, systemHasImage: false })
+            );
+
+            await waitFor(() => expect(saveCurrentSystem).toHaveBeenCalledWith({ image: "data:image/png;base64,abc" }));
+
+            rerender(buildArgs({ saveCurrentSystem, componentLayerRef, systemHasImage: false, makeScreenshot: false }));
+            rerender(buildArgs({ saveCurrentSystem, componentLayerRef, systemHasImage: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(saveCurrentSystem).toHaveBeenCalledOnce();
+            expect(layer.toDataURL).toHaveBeenCalledOnce();
+        });
+
+        it("does not capture when the system already has an image", async () => {
+            const saveCurrentSystem = vi.fn();
+            const layer = buildLayerMock();
+            const componentLayerRef = { current: layer as unknown as KonvaLayer };
+
+            renderUseAutoSavePreview(buildArgs({ saveCurrentSystem, componentLayerRef, systemHasImage: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(layer.toDataURL).not.toHaveBeenCalled();
+            expect(saveCurrentSystem).not.toHaveBeenCalled();
+        });
+
+        it("does not capture for viewers", async () => {
+            const saveCurrentSystem = vi.fn();
+            const layer = buildLayerMock();
+            const componentLayerRef = { current: layer as unknown as KonvaLayer };
+
+            renderUseAutoSavePreview(
+                buildArgs({ saveCurrentSystem, componentLayerRef, systemHasImage: false, userRole: USER_ROLES.VIEWER })
+            );
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(layer.toDataURL).not.toHaveBeenCalled();
+            expect(saveCurrentSystem).not.toHaveBeenCalled();
+        });
+
+        it("does not capture an empty system", async () => {
+            const saveCurrentSystem = vi.fn();
+            const layer = buildLayerMock();
+            const componentLayerRef = { current: layer as unknown as KonvaLayer };
+
+            renderUseAutoSavePreview(
+                buildArgs({ saveCurrentSystem, componentLayerRef, systemHasImage: false, hasComponents: false })
+            );
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(layer.toDataURL).not.toHaveBeenCalled();
+            expect(saveCurrentSystem).not.toHaveBeenCalled();
+        });
+
+        it("waits until the project's system is loaded", async () => {
+            const saveCurrentSystem = vi.fn();
+            const componentLayerRef = { current: buildLayerMock() as unknown as KonvaLayer };
+
+            const { rerender } = renderUseAutoSavePreview(
+                buildArgs({
+                    saveCurrentSystem,
+                    componentLayerRef,
+                    systemHasImage: false,
+                    isCurrentProjectLoaded: false,
+                })
+            );
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(saveCurrentSystem).not.toHaveBeenCalled();
+
+            rerender(buildArgs({ saveCurrentSystem, componentLayerRef, systemHasImage: false }));
+
+            await waitFor(() => expect(saveCurrentSystem).toHaveBeenCalledOnce());
+        });
     });
 });

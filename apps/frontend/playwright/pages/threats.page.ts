@@ -8,6 +8,9 @@ export class ThreatsPage extends BasePage {
     readonly threatListEntryNames: Locator;
     readonly threatListEntryComponents: Locator;
     readonly threatReference: Locator;
+    readonly genericThreatReferences: Locator;
+    readonly threatReferences: Locator;
+    readonly expandAllThreatsButton: Locator;
     readonly confirmButton: Locator;
     readonly cancelButton: Locator;
 
@@ -18,7 +21,11 @@ export class ThreatsPage extends BasePage {
         this.threatListEntries = page.locator('[data-testid="threats-page_threats-list-entry"]');
         this.threatListEntryNames = page.locator('[data-testid="threats-page_threats-list-entry_name"]');
         this.threatListEntryComponents = page.locator('[data-testid="threats-page_threats-list-entry_component"]');
-        this.threatReference = page.getByText(/^T-\d+\.\d+$/);
+        // Scoped to the dialog: the threats table shows every expanded threat's reference as well.
+        this.threatReference = page.getByRole("dialog").getByText(/^T-\d+\.\d+$/);
+        this.genericThreatReferences = page.getByTestId("threats-page_generic-threats-list-entry_reference");
+        this.threatReferences = page.getByTestId("threats-page_threats-list-entry_reference");
+        this.expandAllThreatsButton = page.getByTestId("ToggleExpandAllThreats");
         this.confirmButton = page.locator('[data-testid="confirm-button"]');
         this.cancelButton = page.locator('[data-testid="cancel-button"]');
     }

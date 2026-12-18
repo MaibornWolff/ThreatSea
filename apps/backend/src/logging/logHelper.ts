@@ -98,4 +98,15 @@ export class LogHelper {
         }
         return id;
     }
+
+    /**
+     * Logs an error entry and returns its id; a fresh id when the log level drops the entry, so a response
+     * never carries a null one.
+     *
+     * @param {string} message - The message to log.
+     * @returns {UUID} The id of the log entry.
+     */
+    errorWithId(message: string): UUID {
+        return this.error(message) ?? randomUUID();
+    }
 }

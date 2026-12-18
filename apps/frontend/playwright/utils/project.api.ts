@@ -36,6 +36,10 @@ export async function deleteProjects(request: APIRequestContext, token: string, 
     }
 }
 
-export async function importProject(request: APIRequestContext, token: string, project: object): Promise<void> {
-    return fetchApi<void>(request, token, "POST", "/import", project);
+export async function importProject(request: APIRequestContext, token: string, projectFile: object): Promise<void> {
+    return fetchApi<void>(request, token, "POST", "/import", projectFile);
+}
+
+export async function exportProject(request: APIRequestContext, token: string, projectId: number): Promise<object> {
+    return fetchApi<object>(request, token, "GET", `/export/${projectId}`);
 }

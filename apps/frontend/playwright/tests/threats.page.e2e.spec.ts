@@ -1,9 +1,8 @@
 import { test, expect } from "@playwright/test";
-import type { USER_ROLES } from "#api/types/user-roles.types.ts";
 import { getProjects, importProject, deleteProject } from "../utils/project.api.ts";
 import { deleteCatalog } from "../utils/catalog.api.ts";
 import { ThreatsPage } from "../pages/threats.page.ts";
-import threatsFixture from "../fixtures/threats.json" with { type: "json" };
+import projectFile from "../fixtures/project-file.json" with { type: "json" };
 
 /**
  * The fixture puts the catalogue threat "Physical attack" on two components: a generic threat is keyed
@@ -15,8 +14,6 @@ import threatsFixture from "../fixtures/threats.json" with { type: "json" };
  *   Breach of isolation @ Server -> "Breach of isolation on the server"
  *   Technically conveyed deception @ Users -> "Social engineering against users"
  */
-type ExportedProject = typeof threatsFixture.project;
-let exportedProject: ExportedProject;
 let projectId: number;
 
 const EXPECTED_GENERIC_THREAT_COUNT = 4;
@@ -37,31 +34,21 @@ const safeDeleteCatalog = async (request: Parameters<typeof deleteCatalog>[0], t
     }
 };
 
-test.beforeAll(() => {
-    exportedProject = {
-        ...threatsFixture.project,
-        project: {
-            ...threatsFixture.project.project,
-            role: threatsFixture.project.project.role as USER_ROLES,
-        },
-    };
-});
-
 test.beforeEach(async ({ page, request }) => {
     const pg = new ThreatsPage(page);
     await page.goto("/projects");
     const token = await pg.getCsrfToken();
     const existingProjects = await getProjects(request, token);
-    const duplicates = existingProjects.filter((p) => p.name === exportedProject.project.name);
+    const duplicates = existingProjects.filter((project) => project.name === projectFile.project.name);
     for (const duplicate of duplicates) {
         await deleteProject(request, token, duplicate.id);
         await safeDeleteCatalog(request, token, duplicate.catalogId);
     }
-    await importProject(request, token, exportedProject);
+    await importProject(request, token, projectFile);
     const projects = await getProjects(request, token);
-    const project = projects.find((p) => p.name === exportedProject.project.name);
+    const project = projects.find((listedProject) => listedProject.name === projectFile.project.name);
     if (!project) {
-        throw new Error(`Project "${exportedProject.project.name}" not found after import`);
+        throw new Error(`Project "${projectFile.project.name}" not found after import`);
     }
     projectId = project.id;
     await pg.goto(projectId);
@@ -70,7 +57,7 @@ test.beforeEach(async ({ page, request }) => {
 test.afterEach(async ({ page, request }) => {
     const token = await new ThreatsPage(page).getCsrfToken();
     const projects = await getProjects(request, token);
-    const project = projects.find((p) => p.name === exportedProject.project.name);
+    const project = projects.find((listedProject) => listedProject.name === projectFile.project.name);
     if (project) {
         await deleteProject(request, token, project.id);
         await safeDeleteCatalog(request, token, project.catalogId);

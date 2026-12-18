@@ -5,7 +5,15 @@ import CreateNewFolder from "@mui/icons-material/CreateNewFolder";
 import { LinearProgress, Typography, useMediaQuery } from "@mui/material";
 import { Box } from "@mui/system";
 import { useTheme } from "@mui/material/styles";
-import { useEffect, useLayoutEffect, useMemo, type ChangeEvent, type MouseEvent, type SyntheticEvent } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useState,
+    type ChangeEvent,
+    type MouseEvent,
+    type SyntheticEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, Route, Routes } from "react-router";
 import type { ExtendedProject } from "#api/types/project.types.ts";
@@ -19,11 +27,13 @@ import { ToggleButtons } from "#view/components/toggle-buttons.component.tsx";
 import { CreatePage } from "#view/components/create-page.component.tsx";
 import { usePageTitle } from "#application/hooks/use-page-title.hook.ts";
 import { HeaderUtilityControls } from "#view/components/header-utility-controls.component.tsx";
+import SelectImportCatalogDialog from "#view/dialogs/select-import-catalog.dialog.tsx";
 import ProjectDialogPage from "./project-dialog.page";
 import FolderDialogPage from "./folder-dialog.page";
 import MoveDialogPage from "./move-dialog.page";
 import { ImportIconButton } from "#view/components/import-icon-button.component.tsx";
-import { ProjectsActions } from "#application/actions/projects.actions.ts";
+import { AlertActions } from "#application/actions/alert.actions.ts";
+import { CATALOG_REQUIRED_REASON, ProjectsActions } from "#application/actions/projects.actions.ts";
 import { useProjects } from "#application/hooks/use-projects.hook.ts";
 import { useFolders } from "#application/hooks/use-folders.hook.ts";
 import { buildFolderTree } from "#utils/build-folder-tree.ts";
@@ -57,6 +67,8 @@ export const ProjectsPage = CreatePage(HeaderUtilityControls, () => {
     } = useProjectsList();
 
     const { loadProjects } = useProjects();
+    // A parsed Legacy Export without a catalog, kept only while the dialog asks for its catalog.
+    const [fileAwaitingCatalog, setFileAwaitingCatalog] = useState<object | null>(null);
     const { items: folders, loadFolders } = useFolders();
 
     useEffect(loadFolders, [loadFolders]);
@@ -160,15 +172,37 @@ export const ProjectsPage = CreatePage(HeaderUtilityControls, () => {
                 if (typeof content !== "string") {
                     return;
                 }
+                let parsed: unknown;
                 try {
-                    await dispatch(ProjectsActions.importProjectFromJson(JSON.parse(content))).unwrap();
-                    loadProjects();
-                } catch (error) {
-                    console.log(error);
+                    parsed = JSON.parse(content);
+                } catch {
+                    parsed = undefined;
                 }
+                if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+                    dispatch(AlertActions.openErrorAlert({ text: t("importErrorInvalidFileNoId") }));
+                    return;
+                }
+                await importFile(parsed);
             };
         } catch (error) {
             console.log(error);
+        }
+    };
+
+    const importFile = async (file: object, catalogId?: number) => {
+        const result = await dispatch(ProjectsActions.importProjectFromJson({ file, catalogId }));
+        if (ProjectsActions.importProjectFromJson.fulfilled.match(result)) {
+            loadProjects();
+        } else if (result.payload?.reason === CATALOG_REQUIRED_REASON) {
+            setFileAwaitingCatalog(file);
+        }
+    };
+
+    const handleCatalogChosen = (catalogId: number) => {
+        const file = fileAwaitingCatalog;
+        setFileAwaitingCatalog(null);
+        if (file !== null) {
+            void importFile(file, catalogId);
         }
     };
 
@@ -282,6 +316,12 @@ export const ProjectsPage = CreatePage(HeaderUtilityControls, () => {
                         onClickEditProject={onClickEditProject}
                     />
                 )}
+
+                <SelectImportCatalogDialog
+                    open={fileAwaitingCatalog !== null}
+                    onCancel={() => setFileAwaitingCatalog(null)}
+                    onConfirm={handleCatalogChosen}
+                />
 
                 <Routes>
                     <Route path="add" element={<ProjectDialogPage />} />
