@@ -1,5 +1,8 @@
-import { useEffect } from "react";
-import { screen, act } from "@testing-library/react";
+import { useEffect, useImperativeHandle, type Ref } from "react";
+import { screen, act, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Stage as KonvaStage } from "konva/lib/Stage";
+import type { KonvaEventObject } from "konva/lib/Node";
 import { Route, Routes } from "react-router";
 import { EditorPage } from "./editor.page";
 import { renderWithProviders } from "#test-utils/render-with-providers.tsx";
@@ -7,10 +10,14 @@ import { createAsset } from "#test-utils/builders.ts";
 import { mockUseConfirm, mockUseAlert, mockUseEditor, mockUseAssets } from "#test-utils/mock-hooks.ts";
 import type { useEditor } from "#application/hooks/use-editor.hook.ts";
 import { EditorSidebar } from "#view/components/editor-components/editor-sidebar.component.tsx";
+import { EditorStage } from "#view/components/editor-components/editor-stage.component.tsx";
+import { EditorActions } from "#application/actions/editor.actions.ts";
 import { SystemComponent } from "#view/components/editor-components/system-component.component.tsx";
 import { ConnectionEditHandles } from "#view/components/editor-components/connection-edit-handles.component.tsx";
 import { USER_ROLES } from "#api/types/user-roles.types.ts";
 import systemReducer from "#application/reducers/system.reducer.ts";
+import editorReducer from "#application/reducers/editor.reducer.ts";
+import type { RootState } from "#application/store.ts";
 import { editCommit, useDebouncedEdit } from "#view/components/editor-components/contexts/PendingEditsContext.tsx";
 
 // --- Hook spies ---
@@ -44,8 +51,14 @@ vi.mock("../components/editor-components/editor-sidebar.component", () => ({
     )),
 }));
 
+// A test can set this to give the page a Konva stage stand-in (e.g. for the pointer position on a click).
+let stageStandIn: Partial<KonvaStage> | null = null;
+
 vi.mock("../components/editor-components/editor-stage.component", () => ({
-    EditorStage: ({ children }: { children: React.ReactNode }) => <div data-testid="editor-stage">{children}</div>,
+    EditorStage: vi.fn(({ children, ref }: { children: React.ReactNode; ref?: Ref<KonvaStage> }) => {
+        useImperativeHandle(ref, () => stageStandIn as KonvaStage);
+        return <div data-testid="editor-stage">{children}</div>;
+    }),
 }));
 
 vi.mock("../components/editor-components/system-component.component", () => ({
@@ -100,6 +113,11 @@ const getEditorMock = () => {
     return results[results.length - 1]!.value as ReturnType<typeof useEditor>;
 };
 
+const getStageProps = () => {
+    const calls = vi.mocked(EditorStage).mock.calls;
+    return calls[calls.length - 1]![0];
+};
+
 const getSidebarProps = () => {
     const calls = vi.mocked(EditorSidebar).mock.calls;
     return calls[calls.length - 1]![0];
@@ -109,12 +127,14 @@ interface RenderEditorPageOptions {
     initialEntries?: string[];
     role?: USER_ROLES;
     loadedProjectId?: number | null;
+    editorState?: Partial<RootState["editor"]>;
 }
 
 const renderEditorPage = ({
     initialEntries = ["/projects/1/system"],
     role = USER_ROLES.EDITOR,
     loadedProjectId = null,
+    editorState = {},
 }: RenderEditorPageOptions = {}) => {
     return renderWithProviders(
         <Routes>
@@ -124,7 +144,7 @@ const renderEditorPage = ({
             initialEntries,
             preloadedState: {
                 projects: { ids: [], entities: {}, current: { role } } as never,
-                editor: { stageScale: 1, stagePosition: { x: 0, y: 0 } } as never,
+                editor: { ...editorState, stageScale: 1, stagePosition: { x: 0, y: 0 } } as never,
                 system: { ...systemReducer(undefined, { type: "@@INIT" }), loadedProjectId },
             },
         }
@@ -478,6 +498,55 @@ describe("EditorPage", () => {
             });
 
             expect(updateConnectionsOfComponent).toHaveBeenCalledWith("comp-abc");
+        });
+    });
+
+    describe("component placement", () => {
+        afterEach(() => {
+            stageStandIn = null;
+        });
+
+        it("adds one component when a type is picked in the toolbar and then in a still open context menu", async () => {
+            const user = userEvent.setup();
+            stageStandIn = {
+                getRelativePointerPosition: () => ({ x: 500, y: 500 }),
+                x: () => 0,
+                y: () => 0,
+                scale: () => ({ x: 1, y: 1 }),
+            } as Partial<KonvaStage>;
+            const addComponent = vi.fn();
+            mockUseEditor({ addComponent });
+            const { store } = renderEditorPage({
+                loadedProjectId: 1,
+                editorState: editorReducer(undefined, { type: "@@INIT" }),
+            });
+
+            // Right-click on the canvas opens the context menu.
+            act(() => {
+                store.dispatch(EditorActions.setOpenContextMenu(true));
+                getStageProps().onContextMenuOpen();
+            });
+
+            // Picking a type in the toolbar closes the context menu.
+            await user.click(screen.getByRole("button", { name: "Components" }));
+            await user.click(within(screen.getByTestId("ComponentListItem0")).getByRole("button"));
+            const pickedType = store.getState().editor.componentTypeToPlace;
+            expect(pickedType).not.toBeNull();
+            expect(store.getState().editor.openContextMenu).toBe(false);
+
+            // Picking a type in the context menu anyway leaves no placement pending.
+            act(() => {
+                getStageProps().onContextMenuAction(pickedType!, { x: 100, y: 100 });
+            });
+            expect(store.getState().editor.componentTypeToPlace).toBeNull();
+
+            // So the next left click on the canvas adds nothing.
+            act(() => {
+                getStageProps().onClick?.({
+                    evt: { button: 0, preventDefault: vi.fn() },
+                } as unknown as KonvaEventObject<MouseEvent>);
+            });
+            expect(addComponent).toHaveBeenCalledOnce();
         });
     });
 
