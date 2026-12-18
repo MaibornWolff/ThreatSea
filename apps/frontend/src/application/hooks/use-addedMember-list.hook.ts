@@ -2,12 +2,20 @@ import { useEffect, useMemo } from "react";
 import type { USER_ROLES } from "#api/types/user-roles.types.ts";
 import { useMembers } from "./use-addedMember.hook";
 
-export const useMembersList = (projectCatalogId: number, memberPath: string, memberRole: USER_ROLES | null) => {
+/** Loads the members once `canLoad` is true, so a user without access sends no request. */
+export const useMembersList = (
+    projectCatalogId: number,
+    memberPath: string,
+    memberRole: USER_ROLES | null,
+    canLoad: boolean
+) => {
     const { isAddedPending, items, loadAddedMembers, onConfirmDeleteMember } = useMembers();
 
     useEffect(() => {
-        loadAddedMembers(projectCatalogId, memberPath);
-    }, [projectCatalogId, memberPath, loadAddedMembers]);
+        if (canLoad) {
+            loadAddedMembers(projectCatalogId, memberPath);
+        }
+    }, [canLoad, projectCatalogId, memberPath, loadAddedMembers]);
 
     const filteredItems = useMemo(
         () => (memberRole != null ? items.filter((item) => item.role === memberRole) : items),
