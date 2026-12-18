@@ -151,6 +151,20 @@ const PointOfAttackEntitySchema = Type.Object(
     { additionalProperties: false }
 );
 
+/**
+ * A communication infrastructure point of attack on a connection. Systems made before 1.0 have them, and Prod projects
+ * still keep threats on them; the editor no longer creates them. They are carried over unchanged until a later Format
+ * Version can move them to components.
+ */
+const PointOfAttackOnConnectionSchema = Type.Object(
+    {
+        id: PointOfAttackIdSchema,
+        connection: SystemIdSchema,
+        assets: Type.Array(AssetKeySchema),
+    },
+    { additionalProperties: false }
+);
+
 const AnchorSchema = literalUnion(ANCHOR_ORIENTATIONS);
 
 const ConnectionEndpointSchema = Type.Object(
@@ -326,6 +340,8 @@ export const ProjectFileV1Schema = Type.Object(
         components: Type.Array(ComponentSchema),
         communicationInterfaces: Type.Array(CommunicationInterfaceSchema),
         pointsOfAttack: Type.Array(PointOfAttackEntitySchema),
+        // Left out when empty, so a file without them looks as if the field did not exist.
+        pointsOfAttackOnConnections: Type.Optional(Type.Array(PointOfAttackOnConnectionSchema, { minItems: 1 })),
         connections: Type.Array(ConnectionSchema),
         annotations: Type.Array(AnnotationSchema),
         assets: Type.Array(AssetSchema),
@@ -342,6 +358,7 @@ export type ProjectFileV1ComponentType = Static<typeof ComponentTypeSchema>;
 export type ProjectFileV1Component = Static<typeof ComponentSchema>;
 export type ProjectFileV1CommunicationInterface = Static<typeof CommunicationInterfaceSchema>;
 export type ProjectFileV1PointOfAttack = Static<typeof PointOfAttackEntitySchema>;
+export type ProjectFileV1PointOfAttackOnConnection = Static<typeof PointOfAttackOnConnectionSchema>;
 export type ProjectFileV1Connection = Static<typeof ConnectionSchema>;
 export type ProjectFileV1Annotation = Static<typeof AnnotationSchema>;
 export type ProjectFileV1Asset = Static<typeof AssetSchema>;

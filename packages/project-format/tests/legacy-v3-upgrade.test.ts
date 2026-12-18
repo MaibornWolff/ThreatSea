@@ -809,7 +809,7 @@ describe("upgradeLegacyV3", () => {
                         id: "poa-connection",
                         type: "COMMUNICATION_INFRASTRUCTURE",
                         componentId: null,
-                        connectionId: "conn-server-broker",
+                        connectionId: "conn-missing",
                         assets: "30",
                     })
                 )
@@ -826,19 +826,19 @@ describe("upgradeLegacyV3", () => {
 
         // Systems made before 1.0 kept points of attack on connections, including a communication interface at each end
         // with a connection point owned by the connection; 1.6.4 still stores and exports them.
-        describe.each([
-            ["COMMUNICATION_INFRASTRUCTURE", {}],
-            ["COMMUNICATION_INTERFACES", { connectionPointId: "cp-connection" }],
-        ])("of type %s on a connection", (type, extraFields) => {
+        describe("on a connection", () => {
             const connectionPointOfAttack = (overrides: Record<string, unknown> = {}) =>
                 legacyPointOfAttack({
                     id: "poa-connection",
-                    type,
+                    type: "COMMUNICATION_INFRASTRUCTURE",
                     componentId: null,
                     connectionId: "conn-server-broker",
-                    ...extraFields,
+                    assets: [40],
                     ...overrides,
                 });
+            const withThreat = (legacy: any) =>
+                legacy.threats.push(legacyFlatThreat({ id: 103, pointOfAttackId: "poa-connection" }));
+            const interfaceOnConnection = { type: "COMMUNICATION_INTERFACES", connectionPointId: "cp-connection" };
             const addToSystem = (legacy: any, pointOfAttack = connectionPointOfAttack()) => {
                 legacy.system.data.pointsOfAttack.push(pointOfAttack);
                 legacy.system.data.connectionPoints.push({
@@ -851,37 +851,53 @@ describe("upgradeLegacyV3", () => {
                 });
             };
 
-            it("drops one without threats", () => {
-                const file = upgraded((legacy) => addToSystem(legacy));
-                expect(file.pointsOfAttack.map((pointOfAttack) => pointOfAttack.id)).not.toContain("poa-connection");
-                expect(file).toEqual(upgraded());
-            });
-
-            it("drops one without threats whose connection is gone", () => {
-                const file = upgraded((legacy) =>
-                    addToSystem(
-                        legacy,
-                        connectionPointOfAttack({ componentId: undefined, connectionId: "conn-missing" })
-                    )
-                );
-                expect(file).toEqual(upgraded());
-            });
-
-            it("upgrades an export with an unused one through the whole pipeline", () => {
+            it.each([
+                ["without threats", (_legacy: any) => undefined],
+                ["with threats", withThreat],
+            ])("keeps a communication infrastructure one on a connection in the file %s", (_case, addThreats) => {
                 const legacy = legacyV3Export();
                 addToSystem(legacy);
+                addThreats(legacy);
+                const result = parseProjectFile(legacy);
+                expect(result).toMatchObject({ ok: true, upgradedFrom: "legacy-v3" });
+                const file = result.ok ? result.file : undefined;
+                expect(file?.pointsOfAttackOnConnections).toEqual([
+                    { id: "poa-connection", connection: "conn-server-broker", assets: ["A-2"] },
+                ]);
+                expect(file?.pointsOfAttack.map((pointOfAttack) => pointOfAttack.id)).not.toContain("poa-connection");
+            });
+
+            it("leaves the field out when there is none", () => {
+                expect(upgraded()).not.toHaveProperty("pointsOfAttackOnConnections");
+            });
+
+            it.each([
+                ["a communication infrastructure one whose connection is gone", { connectionId: "conn-missing" }],
+                ["a communication interface one", interfaceOnConnection],
+            ])("drops %s without threats", (_case, overrides) => {
+                const file = upgraded((legacy) => addToSystem(legacy, connectionPointOfAttack(overrides)));
+                expect(file).toEqual(upgraded());
+            });
+
+            it("upgrades an export with a dropped one through the whole pipeline", () => {
+                const legacy = legacyV3Export();
+                addToSystem(legacy, connectionPointOfAttack(interfaceOnConnection));
                 expect(parseProjectFile(legacy)).toMatchObject({ ok: true, upgradedFrom: "legacy-v3" });
             });
 
-            it("rejects one with threats instead of losing them", () => {
+            it.each([
+                ["a communication infrastructure one whose connection is gone", { connectionId: "conn-missing" }],
+                ["a communication interface one", interfaceOnConnection],
+            ])("rejects %s with threats instead of losing them", (_case, overrides) => {
+                const connectionId = (overrides as { connectionId?: string }).connectionId ?? "conn-server-broker";
                 expectUpgradeIssue(
                     (legacy) => {
-                        addToSystem(legacy);
-                        legacy.threats.push(legacyFlatThreat({ id: 103, pointOfAttackId: "poa-connection" }));
+                        addToSystem(legacy, connectionPointOfAttack(overrides));
+                        withThreat(legacy);
                     },
                     "/system/data/pointsOfAttack/3/connectionId",
-                    'point of attack "poa-connection" belongs to connection "conn-server-broker" and has threats; ' +
-                        "points of attack can only belong to components"
+                    `point of attack "poa-connection" belongs to connection "${connectionId}" and has threats; ` +
+                        "on a connection, only a communication infrastructure point of attack whose connection is in the file can be kept"
                 );
             });
         });

@@ -11,6 +11,7 @@ import {
     type ProjectFileV1ComponentType,
     type ProjectFileV1Connection,
     type ProjectFileV1PointOfAttack,
+    type ProjectFileV1PointOfAttackOnConnection,
 } from "../project/v1.schema.js";
 import { defaultConnectionName } from "../connection-name.js";
 import { cleanLegacyAnnotation } from "../legacy-annotation.js";
@@ -47,6 +48,7 @@ export interface UpgradedLegacyV3System {
     components: ProjectFileV1Component[];
     communicationInterfaces: ProjectFileV1CommunicationInterface[];
     pointsOfAttack: ProjectFileV1PointOfAttack[];
+    pointsOfAttackOnConnections?: ProjectFileV1PointOfAttackOnConnection[];
     connections: ProjectFileV1Connection[];
     annotations: ProjectFileV1Annotation[];
 }
@@ -60,6 +62,7 @@ interface CommunicationInterfaceSources {
 }
 
 const COMMUNICATION_INTERFACES = "COMMUNICATION_INTERFACES";
+const COMMUNICATION_INFRASTRUCTURE = "COMMUNICATION_INFRASTRUCTURE";
 
 function isStandardIcon(value: unknown): value is StandardIcon {
     return (STANDARD_ICONS as readonly unknown[]).includes(value);
@@ -250,9 +253,10 @@ function firstNonEmptyString(...candidates: unknown[]): string | undefined {
 }
 
 /**
- * Systems made before 1.0 kept points of attack on connections, and 1.6.4 still stores and exports them; Format
- * Version 1 has none. Says whether the record is such a point of attack, so the caller drops it, or throws when threats
- * use it rather than losing those threats silently.
+ * Systems made before 1.0 kept points of attack on connections, and 1.6.4 still stores and exports them. Format Version 1
+ * keeps only a communication infrastructure one whose connection is in the file. Says whether the record is another
+ * point of attack on a connection, so the caller drops it, or throws when threats use it rather than losing those threats
+ * silently.
  */
 function isUnusedConnectionPointOfAttack(
     record: LegacyRecord,
@@ -267,7 +271,7 @@ function isUnusedConnectionPointOfAttack(
     if (threatenedPointOfAttackIds.has(pointOfAttackId)) {
         throw new LegacyUpgradeError(
             `point of attack ${quoteValue(pointOfAttackId)} belongs to connection ${quoteValue(connectionId)} and has threats; ` +
-                "points of attack can only belong to components",
+                "on a connection, only a communication infrastructure point of attack whose connection is in the file can be kept",
             `/system/data/pointsOfAttack/${index}/connectionId`
         );
     }
@@ -399,10 +403,12 @@ function upgradeCommunicationInterfaces(
 function upgradePointsOfAttack(
     records: LegacyRecord[],
     componentKeyById: Map<string, string>,
+    connectionIds: Set<string>,
     threatenedPointOfAttackIds: Set<string>,
     assetKeyByOldId: Map<number, string>
-): ProjectFileV1PointOfAttack[] {
-    return records.flatMap((record, index): ProjectFileV1PointOfAttack[] => {
+): Pick<UpgradedLegacyV3System, "pointsOfAttack" | "pointsOfAttackOnConnections"> {
+    const pointsOfAttackOnConnections: ProjectFileV1PointOfAttackOnConnection[] = [];
+    const pointsOfAttack = records.flatMap((record, index): ProjectFileV1PointOfAttack[] => {
         if (record["type"] === COMMUNICATION_INTERFACES) {
             return [];
         }
@@ -420,6 +426,19 @@ function upgradePointsOfAttack(
                 },
             ];
         }
+        const connectionId = record["connectionId"];
+        if (
+            record["type"] === COMMUNICATION_INFRASTRUCTURE &&
+            typeof connectionId === "string" &&
+            connectionIds.has(connectionId)
+        ) {
+            pointsOfAttackOnConnections.push({
+                id: pointOfAttackId,
+                connection: connectionId,
+                assets: assetKeysOf(record["assets"], assetKeyByOldId, pointOfAttackId, index),
+            });
+            return [];
+        }
         if (isUnusedConnectionPointOfAttack(record, pointOfAttackId, index, threatenedPointOfAttackIds)) {
             return [];
         }
@@ -428,6 +447,9 @@ function upgradePointsOfAttack(
             `/system/data/pointsOfAttack/${index}/componentId`
         );
     });
+    return pointsOfAttackOnConnections.length === 0
+        ? { pointsOfAttack }
+        : { pointsOfAttack, pointsOfAttackOnConnections };
 }
 
 /** Reads the communication interface id of a connection or endpoint; 1.x wrote null or an empty string for none. */
@@ -602,9 +624,10 @@ export function upgradeLegacyV3System(
         componentTypes: allComponentTypes.map(({ componentType }) => componentType),
         components,
         communicationInterfaces,
-        pointsOfAttack: upgradePointsOfAttack(
+        ...upgradePointsOfAttack(
             pointOfAttackRecords,
             componentKeyById,
+            new Set(connections.map((connection) => connection.id)),
             threatenedPointOfAttackIds,
             assetKeyByOldId
         ),

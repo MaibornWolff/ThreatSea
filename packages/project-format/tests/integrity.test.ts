@@ -400,6 +400,54 @@ describe("checkProjectFileIntegrity", () => {
         });
     });
 
+    describe("points of attack on connections", () => {
+        const onConnection = (overrides: Record<string, unknown> = {}) => ({
+            id: "poa-on-conn-1",
+            connection: "conn-1",
+            assets: ["A-1"],
+            ...overrides,
+        });
+
+        it("accepts one on an existing connection that a generic threat uses", () => {
+            expect(
+                pointers((projectFile) => {
+                    projectFile.pointsOfAttackOnConnections = [onConnection()];
+                    projectFile.genericThreats[0].pointOfAttack = "poa-on-conn-1";
+                })
+            ).toEqual([]);
+        });
+
+        it("reports an unknown connection", () => {
+            const issues = check(
+                (projectFile) => (projectFile.pointsOfAttackOnConnections = [onConnection({ connection: "conn-x" })])
+            );
+            expect(issues).toEqual([
+                {
+                    pointer: "/pointsOfAttackOnConnections/0/connection",
+                    message: 'references unknown connection "conn-x"',
+                },
+            ]);
+        });
+
+        it("reports an unknown or repeated asset", () => {
+            expect(
+                pointers(
+                    (projectFile) =>
+                        (projectFile.pointsOfAttackOnConnections = [onConnection({ assets: ["A-9", "A-1", "A-1"] })])
+                )
+            ).toEqual(["/pointsOfAttackOnConnections/0/assets/0", "/pointsOfAttackOnConnections/0/assets/2"]);
+        });
+
+        it("reports an id that another point of attack already uses", () => {
+            const issues = check(
+                (projectFile) => (projectFile.pointsOfAttackOnConnections = [onConnection({ id: "poa-processing-1" })])
+            );
+            expect(issues).toEqual([
+                { pointer: "/pointsOfAttackOnConnections/0/id", message: 'duplicate system id "poa-processing-1"' },
+            ]);
+        });
+    });
+
     describe("rule 11: line of tolerance order", () => {
         it("reports a green line above the red line", () => {
             const issues = check((projectFile) => {

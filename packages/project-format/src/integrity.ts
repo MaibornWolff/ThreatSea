@@ -154,6 +154,7 @@ export function checkProjectFileIntegrity(file: ProjectFileV1): { issues: Format
     checkId("components", file.components);
     checkId("communicationInterfaces", file.communicationInterfaces);
     checkId("pointsOfAttack", file.pointsOfAttack);
+    checkId("pointsOfAttackOnConnections", file.pointsOfAttackOnConnections ?? []);
     checkId("connections", file.connections);
     checkId("annotations", file.annotations);
     if (collector.isFull) {
@@ -168,6 +169,11 @@ export function checkProjectFileIntegrity(file: ProjectFileV1): { issues: Format
         (communicationInterface) => communicationInterface.id
     );
     const pointsOfAttack = indexByKey(file.pointsOfAttack, (pointOfAttack) => pointOfAttack.id);
+    const pointsOfAttackOnConnections = indexByKey(
+        file.pointsOfAttackOnConnections ?? [],
+        (pointOfAttack) => pointOfAttack.id
+    );
+    const connectionIds = new Set(file.connections.map((connection) => connection.id));
     const catalogThreats = indexByKey(file.catalog.threats, (catalogThreat) => catalogThreat.key);
     const catalogMeasures = indexByKey(file.catalog.measures, (catalogMeasure) => catalogMeasure.key);
     const genericThreats = indexByKey(file.genericThreats, (genericThreat) => genericThreat.key);
@@ -215,6 +221,18 @@ export function checkProjectFileIntegrity(file: ProjectFileV1): { issues: Format
         }
         checkComponent(`/pointsOfAttack/${position}/component`, pointOfAttack.component);
         checkAssets(`/pointsOfAttack/${position}/assets`, pointOfAttack.assets);
+    }
+    for (const [position, pointOfAttack] of (file.pointsOfAttackOnConnections ?? []).entries()) {
+        if (collector.isFull) {
+            return done();
+        }
+        if (!connectionIds.has(pointOfAttack.connection)) {
+            report(
+                `/pointsOfAttackOnConnections/${position}/connection`,
+                `references unknown connection ${quoteValue(pointOfAttack.connection)}`
+            );
+        }
+        checkAssets(`/pointsOfAttackOnConnections/${position}/assets`, pointOfAttack.assets);
     }
     const seenPointOfAttackTypes = new Set<string>();
     for (const [position, pointOfAttack] of file.pointsOfAttack.entries()) {
@@ -284,7 +302,8 @@ export function checkProjectFileIntegrity(file: ProjectFileV1): { issues: Format
         }
         const pointOfAttackPosition = pointsOfAttack.get(genericThreat.pointOfAttack);
         const isCommunicationInterface = communicationInterfaces.has(genericThreat.pointOfAttack);
-        if (pointOfAttackPosition === undefined && !isCommunicationInterface) {
+        const isOnConnection = pointsOfAttackOnConnections.has(genericThreat.pointOfAttack);
+        if (pointOfAttackPosition === undefined && !isCommunicationInterface && !isOnConnection) {
             report(
                 `${pointer}/pointOfAttack`,
                 `references unknown point of attack ${quoteValue(genericThreat.pointOfAttack)}`

@@ -457,6 +457,37 @@
         "additionalProperties": false
       }
     },
+    "pointsOfAttackOnConnections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "connection", "assets"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^A-[1-9][0-9]*$",
+              "maxLength": 32
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
     "connections": {
       "type": "array",
       "items": {

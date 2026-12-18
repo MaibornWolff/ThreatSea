@@ -37,6 +37,28 @@ describe("ProjectFileV1Schema", () => {
         expect(errors.map((error) => error.instancePath)).toContain("/components/0/key");
     });
 
+    describe("points of attack on connections", () => {
+        const onConnection = { id: "poa-on-conn-1", connection: "conn-1", assets: ["A-1"] };
+
+        it("accepts a list of them", () => {
+            expect(validator.Check(mutated((project) => (project.pointsOfAttackOnConnections = [onConnection])))).toBe(
+                true
+            );
+        });
+
+        it.each([
+            ["an empty list", []],
+            ["one with a type", [{ ...onConnection, type: "COMMUNICATION_INFRASTRUCTURE" }]],
+            ["one without a connection", [{ id: "poa-on-conn-1", assets: [] }]],
+        ])("rejects %s", (_case, pointsOfAttackOnConnections) => {
+            expect(
+                validator.Check(
+                    mutated((project) => (project.pointsOfAttackOnConnections = pointsOfAttackOnConnections))
+                )
+            ).toBe(false);
+        });
+    });
+
     it("accepts a project without generator", () => {
         expect(validator.Check(mutated((project) => delete project.generator))).toBe(true);
     });
