@@ -97,6 +97,21 @@ describe("Alert — details", () => {
 
         expect(showErrorMessage).toHaveBeenCalledWith({ message: "Invalid", details: ["/a: first"] });
     });
+
+    it("passes the note on the details of an error to the alert", () => {
+        const { showErrorMessage } = setupError({
+            type: "ImportError",
+            message: "Invalid",
+            details: ["/a: first"],
+            detailsNote: "A note",
+        });
+
+        expect(showErrorMessage).toHaveBeenCalledWith({
+            message: "Invalid",
+            details: ["/a: first"],
+            detailsNote: "A note",
+        });
+    });
 });
 
 describe("Alert — details behaviour", () => {
@@ -110,6 +125,24 @@ describe("Alert — details behaviour", () => {
         const list = screen.getByRole("list");
         expect(list).toBeVisible();
         expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    });
+
+    it("shows the note on the details above the list, not as one of its items", async () => {
+        mockUseAlert({
+            visible: true,
+            text: "Invalid file",
+            type: "error",
+            details: ["/a: first"],
+            detailsNote: "Positions refer to the converted file.",
+        });
+        const user = userEvent.setup();
+
+        renderWithProviders(<Alert />);
+        await user.click(screen.getByRole("button", { name: "Details" }));
+
+        expect(screen.getByText("Positions refer to the converted file.")).toBeVisible();
+        expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(1);
+        expect(within(screen.getByRole("list")).queryByText("Positions refer to the converted file.")).toBeNull();
     });
 
     it("takes the label of the details button from the common namespace", () => {

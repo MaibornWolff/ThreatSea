@@ -79,13 +79,14 @@ const translatedErrorPayload = (payload: unknown): TranslatedErrorPayload | null
     if (typeof payload !== "object" || payload === null) {
         return null;
     }
-    const { message, details, keepOpen } = payload as Partial<TranslatedErrorPayload>;
+    const { message, details, detailsNote, keepOpen } = payload as Partial<TranslatedErrorPayload>;
     if (typeof message !== "string") {
         return null;
     }
     return {
         message,
         ...(Array.isArray(details) && { details }),
+        ...(typeof detailsNote === "string" && { detailsNote }),
         ...(keepOpen === true && { keepOpen }),
     };
 };

@@ -12,7 +12,7 @@ import { ErrorActions } from "#application/actions/error.actions.ts";
 import { ERR_TYPE_API, ERR_TYPE_PROJECT_CATALOG_EXISTANCE } from "#application/reducers/error.reducer.ts";
 
 export const Alert = (): JSX.Element | null => {
-    const { text, details, type, duration, visible, close, showErrorMessage } = useAlert();
+    const { text, details, detailsNote, type, duration, visible, close, showErrorMessage } = useAlert();
     const { t } = useTranslation("common");
     const [detailsExpanded, setDetailsExpanded] = useState(false);
 
@@ -39,6 +39,7 @@ export const Alert = (): JSX.Element | null => {
             showErrorMessageRef.current({
                 message: error.message,
                 ...(error.details && { details: error.details }),
+                ...(error.detailsNote && { detailsNote: error.detailsNote }),
                 ...(error.keepOpen && { keepOpen: true }),
             });
             dispatch(ErrorActions.clearError());
@@ -113,6 +114,9 @@ export const Alert = (): JSX.Element | null => {
                             {t("alertDetails")}
                         </Button>
                         <Collapse in={detailsExpanded} unmountOnExit>
+                            {detailsNote && (
+                                <Typography sx={{ fontSize: "0.8125rem", marginBottom: 0.5 }}>{detailsNote}</Typography>
+                            )}
                             <Box
                                 component="ul"
                                 data-testid="alert_details-list"

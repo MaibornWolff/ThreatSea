@@ -133,10 +133,8 @@ describe("ProjectsActions.importProjectFromJson", () => {
 
         expect(result).toMatchObject({
             payload: {
-                details: [
-                    "Positions refer to the file after its conversion from a ThreatSea 1.x Legacy Export.",
-                    "/project/name: too short",
-                ],
+                details: ["/project/name: too short"],
+                detailsNote: "Positions refer to the file after its conversion from a ThreatSea 1.x Legacy Export.",
             },
         });
     });

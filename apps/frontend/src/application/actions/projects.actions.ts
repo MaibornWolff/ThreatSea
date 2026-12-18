@@ -40,15 +40,16 @@ const isAlertedImportFailureReason = (value: unknown): value is AlertedImportFai
     typeof value === "string" && value in importFailureKeys;
 
 export type ImportErrorPayload = Required<Pick<TranslatedErrorPayload, "message" | "details">> &
-    Pick<TranslatedErrorPayload, "keepOpen"> & { reason?: typeof CATALOG_REQUIRED_REASON };
+    Pick<TranslatedErrorPayload, "detailsNote" | "keepOpen"> & { reason?: typeof CATALOG_REQUIRED_REASON };
 
 /**
- * A rejection that carries its translated message; `details` lists further lines to show below it. `keepOpen` asks
- * the alert to stay until it is closed, because the message names an Error ID.
+ * A rejection that carries its translated message; `details` lists further lines to show below it, and `detailsNote`
+ * explains them. `keepOpen` asks the alert to stay until it is closed, because the message names an Error ID.
  */
 export interface TranslatedErrorPayload {
     message: string;
     details?: string[];
+    detailsNote?: string;
     keepOpen?: boolean;
 }
 
@@ -86,16 +87,21 @@ const isImportIssue = (value: unknown): value is ImportIssue =>
     typeof (value as ImportIssue).pointer === "string" &&
     typeof (value as ImportIssue).message === "string";
 
-const importErrorDetails = (error: Error & Record<string, unknown>): string[] => {
+const importErrorDetails = (
+    error: Error & Record<string, unknown>
+): Pick<TranslatedErrorPayload, "detailsNote"> & { details: string[] } => {
     const issues = Array.isArray(error["issues"]) ? error["issues"].filter(isImportIssue) : [];
     const details = issues.map((issue) => `${issue.pointer || "/"}: ${issue.message}`);
-    if (details.length > 0 && error["upgradedFrom"] !== undefined) {
-        details.unshift(translationUtil.t("importErrorUpgradedNote", { ns: "projectsPage" }));
-    }
     if (details.length > 0 && error["hasMoreIssues"] === true) {
         details.push(translationUtil.t("importErrorMoreIssues", { ns: "projectsPage", count: issues.length }));
     }
-    return details;
+    return {
+        details,
+        ...(details.length > 0 &&
+            error["upgradedFrom"] !== undefined && {
+                detailsNote: translationUtil.t("importErrorUpgradedNote", { ns: "projectsPage" }),
+            }),
+    };
 };
 
 /**
@@ -311,7 +317,7 @@ export class ProjectsActions {
             }
             return rejectWithValue({
                 message,
-                details: importErrorDetails(error as Error & Record<string, unknown>),
+                ...importErrorDetails(error as Error & Record<string, unknown>),
                 ...keepOpenWithErrorId(error),
             });
         }

@@ -48,12 +48,13 @@ const handleOpenErrorAlert: AppMiddleware =
 
         if (AlertActions.openErrorAlert.match(action)) {
             const {
-                payload: { text, details, duration },
+                payload: { text, details, detailsNote, duration },
             } = action;
             dispatch(
                 AlertActions.setAlert({
                     text,
                     ...(details && { details }),
+                    ...(detailsNote && { detailsNote }),
                     duration,
                     visible: true,
                     type: "error",
