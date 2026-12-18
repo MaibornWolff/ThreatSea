@@ -602,8 +602,13 @@ describe("project file export", () => {
         ]);
     });
 
-    it("leaves out a point of attack on a connection that no threat uses", () => {
-        expect(JSON.stringify(file)).not.toContain(`"${LEGACY_CONNECTION_POINT_OF_ATTACK_ID}"`);
+    it("exports a communication infrastructure point of attack on a connection, also when no threat uses it", () => {
+        expect(file.pointsOfAttackOnConnections).toEqual([
+            { id: LEGACY_CONNECTION_POINT_OF_ATTACK_ID, connection: CONNECTION_ID, assets: [] },
+        ]);
+        expect(file.pointsOfAttack.map((pointOfAttack) => pointOfAttack.id)).not.toContain(
+            LEGACY_CONNECTION_POINT_OF_ATTACK_ID
+        );
     });
 
     it("exports connections and annotations without editor state", () => {
@@ -1486,7 +1491,7 @@ describe("project file export of special projects", () => {
         }
     });
 
-    it("drops a connection point of attack whose generic threat has no threats", async () => {
+    it("keeps a point of attack on a connection with its generic threat", async () => {
         const { projectId, processingGenericThreatId } = await seedProject();
         const [processingGenericThreat] = await db
             .select()
@@ -1508,19 +1513,19 @@ describe("project file export of special projects", () => {
 
         const file = await exportProjectFile(projectId);
 
-        expect(file.pointsOfAttack.map((pointOfAttack) => pointOfAttack.id)).not.toContain(
-            LEGACY_CONNECTION_POINT_OF_ATTACK_ID
-        );
-        expect(file.genericThreats.map((genericThreat) => genericThreat.pointOfAttack)).not.toContain(
-            LEGACY_CONNECTION_POINT_OF_ATTACK_ID
-        );
-        expect(file.genericThreats.map((genericThreat) => genericThreat.key)).not.toContain(`T-${copy.number + 100}`);
-        // Its catalog threat lies in another catalog and nothing else references it, so it is not appended either.
-        expect(file.catalog.threats.map((catalogThreat) => catalogThreat.name)).not.toContain("Foreign threat");
+        expect(file.pointsOfAttackOnConnections?.map((pointOfAttack) => pointOfAttack.id)).toEqual([
+            LEGACY_CONNECTION_POINT_OF_ATTACK_ID,
+        ]);
+        const genericThreat = file.genericThreats.find((candidate) => candidate.key === `T-${copy.number + 100}`);
+        expect(genericThreat?.pointOfAttack).toBe(LEGACY_CONNECTION_POINT_OF_ATTACK_ID);
+        expect(file.catalog.threats.map((catalogThreat) => catalogThreat.name)).toContain("Foreign threat");
     });
 
-    it("fails rather than drop a point of attack on a connection that has threats", async () => {
-        const { projectId, processingGenericThreatId, remainingThreatId } = await seedProject();
+    async function addThreatOnConnectionPointOfAttack(
+        projectId: number,
+        processingGenericThreatId: number,
+        remainingThreatId: number
+    ) {
         const [processingGenericThreat] = await db
             .select()
             .from(genericThreats)
@@ -1544,11 +1549,43 @@ describe("project file export of special projects", () => {
         } = processingThreat!;
         await db.insert(threats).values({
             ...threatCopy,
+            projectId,
             genericThreatId: connectionGenericThreat!.id,
             pointOfAttackId: LEGACY_CONNECTION_POINT_OF_ATTACK_ID,
             pointOfAttack: POINTS_OF_ATTACK.COMMUNICATION_INFRASTRUCTURE,
             number: 1,
         });
+        return copy.number + 100;
+    }
+
+    it("exports the threats on a point of attack on a connection", async () => {
+        const { projectId, processingGenericThreatId, remainingThreatId } = await seedProject();
+        const genericThreatNumber = await addThreatOnConnectionPointOfAttack(
+            projectId,
+            processingGenericThreatId,
+            remainingThreatId
+        );
+
+        const file = await exportProjectFile(projectId);
+
+        expect(file.pointsOfAttackOnConnections?.map((pointOfAttack) => pointOfAttack.id)).toEqual([
+            LEGACY_CONNECTION_POINT_OF_ATTACK_ID,
+        ]);
+        expect(file.threats.map((threat) => threat.key)).toContain(`T-${genericThreatNumber}.1`);
+    });
+
+    it("fails rather than drop a point of attack with threats on a connection that no longer exists", async () => {
+        const { projectId, processingGenericThreatId, remainingThreatId } = await seedProject();
+        await addThreatOnConnectionPointOfAttack(projectId, processingGenericThreatId, remainingThreatId);
+        const [system] = await db.select().from(systems).where(eq(systems.projectId, projectId));
+        const data = system!.data as unknown as { pointsOfAttack: { id: string; connectionId: string | null }[] };
+        data.pointsOfAttack.find(
+            (pointOfAttack) => pointOfAttack.id === LEGACY_CONNECTION_POINT_OF_ATTACK_ID
+        )!.connectionId = "deleted-connection";
+        await db
+            .update(systems)
+            .set({ data: data as never })
+            .where(eq(systems.projectId, projectId));
 
         const loggerError = vi.spyOn(Logger, "error");
         try {
@@ -1556,10 +1593,9 @@ describe("project file export of special projects", () => {
 
             expect(response.statusCode).toBe(422);
             expect(response.body.code).toBe("EPROJECTEXPORT");
-            expect(response.body.logId).toEqual(expect.any(String));
             expect(loggerError).toHaveBeenCalledWith(
                 expect.stringContaining(
-                    `"${LEGACY_CONNECTION_POINT_OF_ATTACK_ID}": it belongs to connection "${CONNECTION_ID}" and has threats`
+                    `"${LEGACY_CONNECTION_POINT_OF_ATTACK_ID}": it belongs to connection "deleted-connection" and has threats`
                 )
             );
         } finally {

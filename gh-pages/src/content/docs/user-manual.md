@@ -96,6 +96,8 @@ How the project gets its catalog depends on the file:
 
 The icons of custom component types and component symbols are part of the file. Only the preview image of the system is left out, so the editor captures a new one the first time an editor opens an imported project.
 
+Projects made before ThreatSea 1.0 can have points of attack on connections. Import and export keep them with their threats, and the editor shows a warning for such a project: they are no longer supported and will be removed in a future version.
+
 If the import fails, ThreatSea shows one of these messages:
 
 - "This file is not a valid ThreatSea project file." Check that you picked an unmodified ThreatSea export. Below the message, a "Details" section lists the first problems found (up to 20), each with the position in the file and what is wrong there. For an export from ThreatSea 1.x, problems found while converting it to the current format point into the uploaded file; problems found after the conversion point into the converted file, and the details say so. Up to 50 problems are also written to the server log.

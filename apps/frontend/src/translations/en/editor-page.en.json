@@ -126,5 +126,6 @@
     "nameInvalid": "Name cannot be empty or contain only spaces",
     "iconRequired": "Icon is required",
     "poaRequired": "At least one point of attack must be selected"
-  }
+  },
+  "connectionPointsOfAttackWarning": "This project contains points of attack on connections. They come from an older ThreatSea version and are no longer supported. They will be removed in a future version."
 }

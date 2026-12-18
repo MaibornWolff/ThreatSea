@@ -148,6 +148,18 @@ export function buildSystemData(
             assets: assetIdsOf(pointOfAttack.assets, assetIdByKey),
         })),
         ...communicationInterfacePointsOfAttack,
+        // Stored as systems made before 1.0 stored them, so the editor shows them on their connection as before.
+        ...(file.pointsOfAttackOnConnections ?? []).map((pointOfAttack): PointOfAttack => ({
+            id: pointOfAttack.id,
+            name: null,
+            type: POINTS_OF_ATTACK.COMMUNICATION_INFRASTRUCTURE,
+            componentId: null,
+            componentName: null,
+            connectionId: pointOfAttack.connection,
+            connectionPointId: null,
+            projectId,
+            assets: assetIdsOf(pointOfAttack.assets, assetIdByKey),
+        })),
     ];
 
     const endpointOf = (endpoint: ProjectFileV1Connection["from"]): Connection["from"] => {

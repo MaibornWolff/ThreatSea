@@ -31,6 +31,7 @@ import {
     type ProjectFileV1ComponentType,
     type ProjectFileV1Connection,
     type ProjectFileV1PointOfAttack,
+    type ProjectFileV1PointOfAttackOnConnection,
 } from "@repo/project-format";
 import { APP_VERSION } from "#config/config.js";
 import { db, TransactionType } from "#db/index.js";
@@ -59,7 +60,12 @@ import { Annotation, Component, Connection, ConnectionPoint, PointOfAttack, Syst
 
 type ProjectFileSystem = Pick<
     ProjectFileV1,
-    "components" | "communicationInterfaces" | "pointsOfAttack" | "connections" | "annotations"
+    | "components"
+    | "communicationInterfaces"
+    | "pointsOfAttack"
+    | "pointsOfAttackOnConnections"
+    | "connections"
+    | "annotations"
 >;
 
 const projectFileValidator = compileProjectFileV1();
@@ -352,9 +358,13 @@ function exportPointsOfAttack(
     componentKeyById: Map<string, string>,
     assetKeyById: Map<number, string>,
     exportedCommunicationInterfaceIds: Set<string>,
+    connectionIds: Set<string>,
     threatenedPointOfAttackIds: Set<string>
-): { pointsOfAttack: ProjectFileV1PointOfAttack[]; droppedPointOfAttackIds: Set<string> } {
+): Pick<ProjectFileSystem, "pointsOfAttack" | "pointsOfAttackOnConnections"> & {
+    droppedPointOfAttackIds: Set<string>;
+} {
     const droppedPointOfAttackIds = new Set<string>();
+    const pointsOfAttackOnConnections: ProjectFileV1PointOfAttackOnConnection[] = [];
     const pointsOfAttack = data.pointsOfAttack.flatMap((pointOfAttack): ProjectFileV1PointOfAttack[] => {
         // A communication interface is exported as such, never as a point of attack. When no component has that
         // communication interface any more the file cannot name it: its point of attack is left out when no threat
@@ -384,9 +394,21 @@ function exportPointsOfAttack(
                 },
             ];
         }
-        // Builds before 1.0 could put a point of attack on a connection; Format Version 1 has none. One that no
-        // threat uses is left out with its generic threats, but one with threats fails the export rather than
-        // losing those threats silently.
+        // Systems made before 1.0 kept points of attack on connections. A communication infrastructure one on an
+        // existing connection is kept as it is; any other one that no threat uses is left out with its generic threats,
+        // and one with threats fails the export rather than losing those threats silently.
+        if (
+            pointOfAttack.type === POINTS_OF_ATTACK.COMMUNICATION_INFRASTRUCTURE &&
+            pointOfAttack.connectionId !== null &&
+            connectionIds.has(pointOfAttack.connectionId)
+        ) {
+            pointsOfAttackOnConnections.push({
+                id: pointOfAttack.id,
+                connection: pointOfAttack.connectionId,
+                assets: exportAssetKeys(pointOfAttack.assets, assetKeyById),
+            });
+            return [];
+        }
         if (nonEmptyString(pointOfAttack.connectionId) !== undefined) {
             if (!threatenedPointOfAttackIds.has(pointOfAttack.id)) {
                 droppedPointOfAttackIds.add(pointOfAttack.id);
@@ -399,7 +421,9 @@ function exportPointsOfAttack(
         }
         throw exportError(`Cannot export point of attack "${pointOfAttack.id}": it belongs to no component`);
     });
-    return { pointsOfAttack, droppedPointOfAttackIds };
+    return pointsOfAttackOnConnections.length === 0
+        ? { pointsOfAttack, droppedPointOfAttackIds }
+        : { pointsOfAttack, pointsOfAttackOnConnections, droppedPointOfAttackIds };
 }
 
 function exportConnections(
@@ -483,17 +507,18 @@ function exportSystem(
             communicationInterface.component,
         ])
     );
-    const { pointsOfAttack, droppedPointOfAttackIds } = exportPointsOfAttack(
+    const { droppedPointOfAttackIds, ...exportedPointsOfAttack } = exportPointsOfAttack(
         system,
         componentKeyById,
         assetKeyById,
         new Set(communicationInterfaceComponentKeyById.keys()),
+        new Set(system.connections.map((connection) => connection.id)),
         threatenedPointOfAttackIds
     );
     return {
         components,
         communicationInterfaces,
-        pointsOfAttack,
+        ...exportedPointsOfAttack,
         droppedPointOfAttackIds,
         connections: exportConnections(
             system.connections,

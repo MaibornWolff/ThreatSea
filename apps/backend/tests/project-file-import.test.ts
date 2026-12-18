@@ -648,6 +648,8 @@ describe("import of a large project file", () => {
 
     it("rolls back everything when a later chunk fails", async () => {
         const file = fileWithManyThreats("chunk failure");
+        // Other test files import the same fixture in parallel, so the assets get names no other test uses.
+        file.assets.forEach((asset) => (asset.name = `${asset.name} (chunk failure)`));
         const assetNames = file.assets.map((asset) => asset.name);
         const assetsBefore = await db.select().from(assets).where(inArray(assets.name, assetNames));
         const threatInserts: number[] = [];
@@ -1425,6 +1427,76 @@ describe("legacy export", () => {
         expect(storedGenericThreats[0]!.nextThreatNumber).toBe(3);
         const system = await storedSystem(projectId);
         expect(system.data!.components[0]!.symbol).toBe(STANDARD_ICON_DATA_URLS.SERVER);
+    });
+
+    it("keeps a point of attack on a connection with its threats, stored as 1.x stored it", async () => {
+        const legacyExport = legacyExportFile("Import legacy connection point of attack");
+        const data = legacyExport.system.data as {
+            components: Record<string, unknown>[];
+            connections: unknown[];
+            pointsOfAttack: unknown[];
+        };
+        data.components.push({ ...data.components[0], id: "legacy-client", name: "Client", type: "CLIENT", x: 300 });
+        data.connections.push({
+            id: "legacy-connection",
+            name: "Connection: Server -> Client",
+            from: { id: "legacy-server", type: "SERVER", anchor: "right" },
+            to: { id: "legacy-client", type: "CLIENT", anchor: "left" },
+            waypoints: [],
+            projectId: 7,
+            recalculate: false,
+            connectionPoints: [],
+            communicationInterface: null,
+        });
+        data.pointsOfAttack.push({
+            id: "legacy-on-connection",
+            type: "COMMUNICATION_INFRASTRUCTURE",
+            assets: [40],
+            projectId: 7,
+            connectionId: "legacy-connection",
+            componentName: null,
+        });
+        legacyExport.catalogThreats.push({
+            ...legacyExport.catalogThreats[0]!,
+            id: 12,
+            name: "Sniffing",
+            pointOfAttack: "COMMUNICATION_INFRASTRUCTURE",
+        });
+        legacyExport.threats.push({
+            ...legacyExport.threats[0]!,
+            id: 9,
+            name: "Sniffing on the wire",
+            pointOfAttackId: "legacy-on-connection",
+            pointOfAttack: "COMMUNICATION_INFRASTRUCTURE",
+            catalogThreatId: 12,
+        });
+
+        const response = await importFile(legacyExport);
+        expect(response.statusCode, JSON.stringify(response.body)).toBe(204);
+
+        const [project] = await projectsNamed("Import legacy connection point of attack");
+        const projectId = project!.id;
+        const [assetOf40] = await db
+            .select()
+            .from(assets)
+            .where(and(eq(assets.projectId, projectId), eq(assets.name, "Asset 40")));
+        const system = await storedSystem(projectId);
+        expect(system.data!.pointsOfAttack).toContainEqual({
+            id: "legacy-on-connection",
+            name: null,
+            type: "COMMUNICATION_INFRASTRUCTURE",
+            componentId: null,
+            componentName: null,
+            connectionId: "legacy-connection",
+            connectionPointId: null,
+            projectId,
+            assets: [assetOf40!.id],
+        });
+        const sniffing = (await threatsOf(projectId)).find((threat) => threat.name === "Sniffing on the wire");
+        expect(sniffing).toMatchObject({
+            pointOfAttackId: "legacy-on-connection",
+            pointOfAttack: "COMMUNICATION_INFRASTRUCTURE",
+        });
     });
 });
 

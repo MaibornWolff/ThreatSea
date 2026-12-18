@@ -25,7 +25,7 @@ function rowIdsByKey(prefix: "A" | "M", rows: { id: number; number: number }[]):
     return new Map(rows.map((row) => [toKey(prefix, row.number), row.id]));
 }
 
-/** The point-of-attack type of every point of attack and communication interface id, as generic threats and threats store it. */
+/** The point-of-attack type of every point of attack, communication interface and point of attack on a connection, as generic threats and threats store it. */
 function pointOfAttackTypeById(file: ProjectFileV1): Map<string, POINTS_OF_ATTACK> {
     return new Map<string, POINTS_OF_ATTACK>([
         ...file.pointsOfAttack.map((pointOfAttack): [string, POINTS_OF_ATTACK] => [
@@ -35,6 +35,10 @@ function pointOfAttackTypeById(file: ProjectFileV1): Map<string, POINTS_OF_ATTAC
         ...file.communicationInterfaces.map((communicationInterface): [string, POINTS_OF_ATTACK] => [
             communicationInterface.id,
             POINTS_OF_ATTACK.COMMUNICATION_INTERFACES,
+        ]),
+        ...(file.pointsOfAttackOnConnections ?? []).map((pointOfAttack): [string, POINTS_OF_ATTACK] => [
+            pointOfAttack.id,
+            POINTS_OF_ATTACK.COMMUNICATION_INFRASTRUCTURE,
         ]),
     ]);
 }
