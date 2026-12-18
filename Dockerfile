@@ -19,15 +19,15 @@ WORKDIR /builder
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY patches/ patches/
 
-RUN pnpm fetch --filter "..../${FRONTEND_DIR}"
+RUN pnpm fetch --filter "{${FRONTEND_DIR}}..."
 
 COPY . .
 
-RUN pnpm -r --filter "..../${FRONTEND_DIR}" install --frozen-lockfile
+RUN pnpm -r --filter "{${FRONTEND_DIR}}..." install --frozen-lockfile
 
 ARG APP_VERSION=""
 ENV VITE_APP_VERSION=$APP_VERSION
-RUN pnpm -r --filter "..../${FRONTEND_DIR}" run build
+RUN pnpm -r --filter "{${FRONTEND_DIR}}..." run build
 
 
 # build backend
@@ -41,12 +41,12 @@ WORKDIR /builder
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY patches/ patches/
 
-RUN pnpm fetch --filter "..../${BACKEND_DIR}"
+RUN pnpm fetch --filter "{${BACKEND_DIR}}..."
 
 COPY . .
 
-RUN pnpm -r --filter "..../${BACKEND_DIR}" install --frozen-lockfile
-RUN pnpm -r --filter "..../${BACKEND_DIR}" run build
+RUN pnpm -r --filter "{${BACKEND_DIR}}..." install --frozen-lockfile
+RUN pnpm -r --filter "{${BACKEND_DIR}}..." run build
 
 
 FROM base AS deploy_backend

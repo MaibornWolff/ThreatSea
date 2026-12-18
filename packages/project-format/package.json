@@ -1,0 +1,55 @@
+{
+  "name": "@repo/project-format",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./standard-icons": {
+      "source": "./src/standard-icons.ts",
+      "types": "./dist/standard-icons.d.ts",
+      "default": "./dist/standard-icons.js"
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "scripts": {
+    "generate:icons": "tsx scripts/generate-standard-icons.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "type-check": "tsc --noEmit",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint --fix .",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=./junit.xml --coverage",
+    "emit:schemas": "tsx scripts/emit-json-schemas.ts"
+  },
+  "dependencies": {
+    "typebox": "1.4.8"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "tsx": "4.23.15",
+    "vitest": "catalog:"
+  },
+  "lint-staged": {
+    "*.{cjs,js,jsx,mjs,ts,tsx}": [
+      "oxlint --no-error-on-unmatched-pattern"
+    ],
+    "*": "oxfmt --check --no-error-on-unmatched-pattern"
+  }
+}

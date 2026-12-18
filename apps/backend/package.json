@@ -10,7 +10,7 @@
     "#*": "./src/*"
   },
   "scripts": {
-    "dev": "tsx --watch --env-file .env src/index.ts",
+    "dev": "tsx --conditions=source --watch --env-file .env src/index.ts",
     "start": "node --env-file .env dist/src/index.js",
     "build": "tsc --project tsconfig.build.json && tsc-alias",
     "type-check": "tsc --noEmit",
@@ -19,10 +19,11 @@
     "test": "vitest run",
     "test:watch": "vitest watch",
     "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=./junit.xml --coverage",
-    "db:migrate": "NODE_OPTIONS='--import tsx' drizzle-kit migrate",
-    "db:generate": "NODE_OPTIONS='--import tsx' drizzle-kit generate"
+    "db:migrate": "NODE_OPTIONS='--import tsx --conditions=source' drizzle-kit migrate",
+    "db:generate": "NODE_OPTIONS='--import tsx --conditions=source' drizzle-kit generate"
   },
   "dependencies": {
+    "@repo/project-format": "workspace:*",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "compression": "1.8.2",

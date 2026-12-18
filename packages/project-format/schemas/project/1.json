@@ -1,0 +1,1193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "$schema",
+    "project",
+    "catalog",
+    "componentTypes",
+    "components",
+    "communicationInterfaces",
+    "pointsOfAttack",
+    "connections",
+    "annotations",
+    "assets",
+    "genericThreats",
+    "threats",
+    "measures",
+    "measureImpacts"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "https://threatsea.invalid/schemas/project/1.json"
+    },
+    "generator": {
+      "type": "object",
+      "required": ["name", "exportedAt"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "exportedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "project": {
+      "type": "object",
+      "required": ["name", "description", "confidentialityLevel", "lineOfToleranceGreen", "lineOfToleranceRed"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 65535,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "confidentialityLevel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "PUBLIC"
+            },
+            {
+              "type": "string",
+              "const": "INTERNAL"
+            },
+            {
+              "type": "string",
+              "const": "CONFIDENTIAL"
+            },
+            {
+              "type": "string",
+              "const": "HIGHLY_CONFIDENTIAL"
+            }
+          ]
+        },
+        "lineOfToleranceGreen": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 3
+            },
+            {
+              "type": "number",
+              "const": 4
+            },
+            {
+              "type": "number",
+              "const": 5
+            },
+            {
+              "type": "number",
+              "const": 6
+            },
+            {
+              "type": "number",
+              "const": 8
+            },
+            {
+              "type": "number",
+              "const": 10
+            },
+            {
+              "type": "number",
+              "const": 9
+            },
+            {
+              "type": "number",
+              "const": 12
+            },
+            {
+              "type": "number",
+              "const": 15
+            },
+            {
+              "type": "number",
+              "const": 16
+            },
+            {
+              "type": "number",
+              "const": 20
+            },
+            {
+              "type": "number",
+              "const": 25
+            },
+            {
+              "type": "number",
+              "const": 0
+            }
+          ]
+        },
+        "lineOfToleranceRed": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 3
+            },
+            {
+              "type": "number",
+              "const": 4
+            },
+            {
+              "type": "number",
+              "const": 5
+            },
+            {
+              "type": "number",
+              "const": 6
+            },
+            {
+              "type": "number",
+              "const": 8
+            },
+            {
+              "type": "number",
+              "const": 10
+            },
+            {
+              "type": "number",
+              "const": 9
+            },
+            {
+              "type": "number",
+              "const": 12
+            },
+            {
+              "type": "number",
+              "const": 15
+            },
+            {
+              "type": "number",
+              "const": 16
+            },
+            {
+              "type": "number",
+              "const": 20
+            },
+            {
+              "type": "number",
+              "const": 25
+            },
+            {
+              "type": "number",
+              "const": 26
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "catalog": {
+      "$ref": "https://threatsea.invalid/schemas/catalog/1.json"
+    },
+    "componentTypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "name", "pointsOfAttack"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^TYPE-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "pointsOfAttack": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "COMMUNICATION_INFRASTRUCTURE"
+                },
+                {
+                  "type": "string",
+                  "const": "DATA_STORAGE_INFRASTRUCTURE"
+                },
+                {
+                  "type": "string",
+                  "const": "PROCESSING_INFRASTRUCTURE"
+                },
+                {
+                  "type": "string",
+                  "const": "USER_BEHAVIOUR"
+                },
+                {
+                  "type": "string",
+                  "const": "USER_INTERFACE"
+                }
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[dD][aA][tT][aA]:[iI][mM][aA][gG][eE]\\/([pP][nN][gG]|[jJ][pP][eE][gG]|[wW][eE][bB][pP]|[sS][vV][gG]\\+[xX][mM][lL]);[bB][aA][sS][eE]64,[A-Za-z0-9+/=]+$",
+            "maxLength": 200000
+          },
+          "standardIcon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "USERS"
+              },
+              {
+                "type": "string",
+                "const": "CLIENT"
+              },
+              {
+                "type": "string",
+                "const": "SERVER"
+              },
+              {
+                "type": "string",
+                "const": "DATABASE"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "id", "name", "type", "x", "y"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^C-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          },
+          "description": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "USERS"
+                  },
+                  {
+                    "type": "string",
+                    "const": "CLIENT"
+                  },
+                  {
+                    "type": "string",
+                    "const": "SERVER"
+                  },
+                  {
+                    "type": "string",
+                    "const": "DATABASE"
+                  },
+                  {
+                    "type": "string",
+                    "const": "COMMUNICATION_INFRASTRUCTURE"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^TYPE-[1-9][0-9]*$",
+                "maxLength": 32
+              }
+            ]
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[dD][aA][tT][aA]:[iI][mM][aA][gG][eE]\\/([pP][nN][gG]|[jJ][pP][eE][gG]|[wW][eE][bB][pP]|[sS][vV][gG]\\+[xX][mM][lL]);[bB][aA][sS][eE]64,[A-Za-z0-9+/=]+$",
+            "maxLength": 200000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "communicationInterfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "component", "name", "icon", "assets"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "component": {
+            "type": "string",
+            "pattern": "^C-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^A-[1-9][0-9]*$",
+              "maxLength": 32
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pointsOfAttack": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "component", "type", "assets"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "component": {
+            "type": "string",
+            "pattern": "^C-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "COMMUNICATION_INFRASTRUCTURE"
+              },
+              {
+                "type": "string",
+                "const": "DATA_STORAGE_INFRASTRUCTURE"
+              },
+              {
+                "type": "string",
+                "const": "PROCESSING_INFRASTRUCTURE"
+              },
+              {
+                "type": "string",
+                "const": "USER_BEHAVIOUR"
+              },
+              {
+                "type": "string",
+                "const": "USER_INTERFACE"
+              }
+            ]
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^A-[1-9][0-9]*$",
+              "maxLength": 32
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pointsOfAttackOnConnections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "connection", "assets"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^A-[1-9][0-9]*$",
+              "maxLength": 32
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "from", "to", "waypoints", "pinned"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          },
+          "from": {
+            "type": "object",
+            "required": ["component", "anchor"],
+            "properties": {
+              "component": {
+                "type": "string",
+                "pattern": "^C-[1-9][0-9]*$",
+                "maxLength": 32
+              },
+              "anchor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "left"
+                  },
+                  {
+                    "type": "string",
+                    "const": "top"
+                  },
+                  {
+                    "type": "string",
+                    "const": "right"
+                  },
+                  {
+                    "type": "string",
+                    "const": "bottom"
+                  },
+                  {
+                    "type": "string",
+                    "const": "center"
+                  }
+                ]
+              },
+              "communicationInterface": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 21,
+                "pattern": "^[^\\u0000]*$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "required": ["component", "anchor"],
+            "properties": {
+              "component": {
+                "type": "string",
+                "pattern": "^C-[1-9][0-9]*$",
+                "maxLength": 32
+              },
+              "anchor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "left"
+                  },
+                  {
+                    "type": "string",
+                    "const": "top"
+                  },
+                  {
+                    "type": "string",
+                    "const": "right"
+                  },
+                  {
+                    "type": "string",
+                    "const": "bottom"
+                  },
+                  {
+                    "type": "string",
+                    "const": "center"
+                  }
+                ]
+              },
+              "communicationInterface": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 21,
+                "pattern": "^[^\\u0000]*$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "waypoints": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "pinned": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": ["id", "x", "y", "stroke", "strokeWidth", "type", "width", "height"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^\\u0000]*$"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "stroke": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "strokeWidth": {
+                "type": "number"
+              },
+              "fill": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "type": {
+                "type": "string",
+                "const": "rect"
+              },
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["id", "x", "y", "stroke", "strokeWidth", "type", "radius"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^\\u0000]*$"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "stroke": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "strokeWidth": {
+                "type": "number"
+              },
+              "fill": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "type": {
+                "type": "string",
+                "const": "circle"
+              },
+              "radius": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["id", "x", "y", "stroke", "strokeWidth", "type", "points"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^\\u0000]*$"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "stroke": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "strokeWidth": {
+                "type": "number"
+              },
+              "fill": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "type": {
+                "type": "string",
+                "const": "line"
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["id", "x", "y", "stroke", "strokeWidth", "type", "points"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^\\u0000]*$"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "stroke": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "strokeWidth": {
+                "type": "number"
+              },
+              "fill": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "type": {
+                "type": "string",
+                "const": "arrow"
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["id", "x", "y", "stroke", "strokeWidth", "type", "points"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^\\u0000]*$"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "stroke": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "strokeWidth": {
+                "type": "number"
+              },
+              "fill": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "type": {
+                "type": "string",
+                "const": "freehand"
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["id", "x", "y", "stroke", "strokeWidth", "type", "width", "height", "text"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^\\u0000]*$"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "stroke": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "strokeWidth": {
+                "type": "number"
+              },
+              "fill": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "type": {
+                "type": "string",
+                "const": "text"
+              },
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string",
+                "pattern": "^[^\\u0000]*$"
+              },
+              "fontSize": {
+                "type": "number"
+              },
+              "bold": {
+                "type": "boolean"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "confidentiality",
+          "integrity",
+          "availability",
+          "confidentialityJustification",
+          "integrityJustification",
+          "availabilityJustification"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^A-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "confidentiality": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "integrity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "availability": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "confidentialityJustification": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "integrityJustification": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "availabilityJustification": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "genericThreats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "catalogThreat", "pointOfAttack", "name", "description", "attacker"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^T-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "catalogThreat": {
+            "type": "string",
+            "pattern": "^CAT-T-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "pointOfAttack": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "attacker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "ADMINISTRATORS"
+              },
+              {
+                "type": "string",
+                "const": "APPLICATION_USERS"
+              },
+              {
+                "type": "string",
+                "const": "SYSTEM_USERS"
+              },
+              {
+                "type": "string",
+                "const": "UNAUTHORISED_PARTIES"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "threats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "genericThreat",
+          "name",
+          "description",
+          "probability",
+          "confidentiality",
+          "integrity",
+          "availability",
+          "status"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^T-[1-9][0-9]*\\.[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "genericThreat": {
+            "type": "string",
+            "pattern": "^T-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "probability": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "confidentiality": {
+            "type": "boolean"
+          },
+          "integrity": {
+            "type": "boolean"
+          },
+          "availability": {
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "new"
+              },
+              {
+                "type": "string",
+                "const": "in progress"
+              },
+              {
+                "type": "string",
+                "const": "finalized"
+              },
+              {
+                "type": "string",
+                "const": "out of scope"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "measures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "catalogMeasure", "name", "description", "scheduledAt"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^M-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "catalogMeasure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^CAT-M-[1-9][0-9]*$",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?!0000-)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "measureImpacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "threat",
+          "measure",
+          "description",
+          "setsOutOfScope",
+          "impactsProbability",
+          "impactsDamage",
+          "probability",
+          "damage"
+        ],
+        "properties": {
+          "threat": {
+            "type": "string",
+            "pattern": "^T-[1-9][0-9]*\\.[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "measure": {
+            "type": "string",
+            "pattern": "^M-[1-9][0-9]*$",
+            "maxLength": 32
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 65535,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "setsOutOfScope": {
+            "type": "boolean"
+          },
+          "impactsProbability": {
+            "type": "boolean"
+          },
+          "impactsDamage": {
+            "type": "boolean"
+          },
+          "probability": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "damage": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$id": "https://threatsea.invalid/schemas/project/1.json",
+  "additionalProperties": false
+}

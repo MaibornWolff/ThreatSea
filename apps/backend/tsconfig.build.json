@@ -1,4 +1,7 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["**/*.test.ts", "**/*.spec.ts", "vitest.*.ts"]
+  "compilerOptions": {
+    "customConditions": []
+  },
+  "exclude": ["**/*.test.ts", "**/*.spec.ts", "vitest.*.ts", "scripts/**"]
 }

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://threatsea.invalid/schemas/catalog/1.json",
+  "generator": { "name": "ThreatSea", "version": "2.0.0", "exportedAt": "2026-12-08T10:00:00.000Z" },
+  "name": "Minimal catalog",
+  "language": "EN",
+  "threats": [
+    {
+      "key": "CAT-T-1",
+      "name": "Credential stuffing",
+      "description": "Attackers replay leaked credentials.",
+      "pointOfAttack": "USER_INTERFACE",
+      "attacker": "UNAUTHORISED_PARTIES",
+      "probability": 3,
+      "confidentiality": true,
+      "integrity": false,
+      "availability": false
+    }
+  ],
+  "measures": [
+    {
+      "key": "CAT-M-1",
+      "name": "Multi-factor authentication",
+      "description": "Require a second factor.",
+      "pointOfAttack": "USER_INTERFACE",
+      "attacker": "UNAUTHORISED_PARTIES",
+      "probability": null,
+      "confidentiality": true,
+      "integrity": false,
+      "availability": false
+    }
+  ]
+}

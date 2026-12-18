@@ -1,3 +1,4 @@
+import { defaultClientConditions } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
@@ -5,6 +6,7 @@ import path from "path";
 export default defineConfig({
     plugins: [react({ compiler: true })],
     resolve: {
+        conditions: ["source", ...defaultClientConditions],
         // Ensure react-router and react-router-dom share a single module instance
         // so that useNavigate() works inside a MemoryRouter in tests.
         dedupe: ["react-router", "react-router-dom", "react", "react-dom"],

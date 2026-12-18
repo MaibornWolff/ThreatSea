@@ -1,0 +1,305 @@
+{
+  "$schema": "https://threatsea.invalid/schemas/project/1.json",
+  "generator": { "name": "ThreatSea", "version": "2.0.0", "exportedAt": "2026-12-08T10:00:00.000Z" },
+  "project": {
+    "name": "Full project",
+    "description": "Exercises every entity of the format.",
+    "confidentialityLevel": "CONFIDENTIAL",
+    "lineOfToleranceGreen": 6,
+    "lineOfToleranceRed": 15
+  },
+  "catalog": {
+    "name": "Full catalog",
+    "language": "EN",
+    "threats": [
+      {
+        "key": "CAT-T-1",
+        "name": "Credential stuffing",
+        "description": "Attackers replay leaked credentials.",
+        "pointOfAttack": "PROCESSING_INFRASTRUCTURE",
+        "attacker": "UNAUTHORISED_PARTIES",
+        "probability": 3,
+        "confidentiality": true,
+        "integrity": false,
+        "availability": false
+      },
+      {
+        "key": "CAT-T-2",
+        "name": "SQL injection",
+        "description": "Crafted input alters queries.",
+        "pointOfAttack": "COMMUNICATION_INTERFACES",
+        "attacker": "APPLICATION_USERS",
+        "probability": 4,
+        "confidentiality": true,
+        "integrity": true,
+        "availability": false
+      }
+    ],
+    "measures": [
+      {
+        "key": "CAT-M-1",
+        "name": "Multi-factor authentication",
+        "description": "Require a second factor.",
+        "pointOfAttack": "USER_INTERFACE",
+        "attacker": "UNAUTHORISED_PARTIES",
+        "probability": null,
+        "confidentiality": true,
+        "integrity": false,
+        "availability": false
+      }
+    ]
+  },
+  "componentTypes": [
+    {
+      "key": "TYPE-1",
+      "name": "Message broker",
+      "pointsOfAttack": ["COMMUNICATION_INFRASTRUCTURE", "PROCESSING_INFRASTRUCTURE"],
+      "standardIcon": "SERVER"
+    }
+  ],
+  "components": [
+    {
+      "key": "C-1",
+      "id": "comp-server-1",
+      "name": "Web server",
+      "description": "Serves the app",
+      "type": "SERVER",
+      "x": 100,
+      "y": 200
+    },
+    {
+      "key": "C-2",
+      "id": "comp-broker-2",
+      "name": "Broker",
+      "type": "TYPE-1",
+      "x": 400,
+      "y": 200,
+      "symbol": "data:image/png;base64,iVBORw0KGgo="
+    },
+    {
+      "key": "C-3",
+      "id": "comp-network-3",
+      "name": "Network",
+      "type": "COMMUNICATION_INFRASTRUCTURE",
+      "x": 400,
+      "y": 400
+    }
+  ],
+  "communicationInterfaces": [
+    { "id": "iface-rest-1", "component": "C-1", "name": "REST API", "icon": "DeviceHub", "assets": ["A-1"] },
+    { "id": "iface-amqp-2", "component": "C-2", "name": "AMQP", "icon": null, "assets": [] }
+  ],
+  "pointsOfAttack": [
+    { "id": "poa-processing-1", "component": "C-1", "type": "PROCESSING_INFRASTRUCTURE", "assets": ["A-1", "A-2"] },
+    { "id": "poa-network-3", "component": "C-3", "type": "COMMUNICATION_INFRASTRUCTURE", "assets": ["A-2"] }
+  ],
+  "connections": [
+    {
+      "id": "conn-1",
+      "name": "Verbindung: Web server -> Broker",
+      "from": { "component": "C-1", "anchor": "right", "communicationInterface": "iface-rest-1" },
+      "to": { "component": "C-2", "anchor": "left" },
+      "waypoints": [250, 200, 300, 240],
+      "pinned": false
+    },
+    {
+      "id": "conn-2",
+      "name": "Network feed",
+      "from": { "component": "C-3", "anchor": "top" },
+      "to": { "component": "C-2", "anchor": "bottom", "communicationInterface": "iface-amqp-2" },
+      "waypoints": [],
+      "pinned": false
+    }
+  ],
+  "annotations": [
+    {
+      "id": "ann-rect",
+      "type": "rect",
+      "x": 10,
+      "y": 10,
+      "rotation": 15,
+      "stroke": "#000000",
+      "strokeWidth": 2,
+      "fill": "#ffffff",
+      "width": 100,
+      "height": 50
+    },
+    { "id": "ann-circle", "type": "circle", "x": 20, "y": 20, "stroke": "#ff0000", "strokeWidth": 1, "radius": 30 },
+    {
+      "id": "ann-line",
+      "type": "line",
+      "x": 0,
+      "y": 0,
+      "stroke": "#000000",
+      "strokeWidth": 1,
+      "points": [0, 0, 50, 50]
+    },
+    {
+      "id": "ann-arrow",
+      "type": "arrow",
+      "x": 0,
+      "y": 0,
+      "stroke": "#000000",
+      "strokeWidth": 1,
+      "points": [0, 0, 50, 0]
+    },
+    {
+      "id": "ann-free",
+      "type": "freehand",
+      "x": 0,
+      "y": 0,
+      "stroke": "#000000",
+      "strokeWidth": 1,
+      "points": [0, 0, 1, 2, 3, 4]
+    },
+    {
+      "id": "ann-text",
+      "type": "text",
+      "x": 5,
+      "y": 5,
+      "stroke": "#000000",
+      "strokeWidth": 1,
+      "width": 120,
+      "height": 30,
+      "text": "Hello",
+      "fontSize": 14,
+      "bold": true,
+      "italic": false,
+      "underline": false
+    }
+  ],
+  "assets": [
+    {
+      "key": "A-1",
+      "name": "Customer data",
+      "description": "Personal data",
+      "confidentiality": 4,
+      "integrity": 3,
+      "availability": 2,
+      "confidentialityJustification": "Personal data",
+      "integrityJustification": "",
+      "availabilityJustification": ""
+    },
+    {
+      "key": "A-2",
+      "name": "Session tokens",
+      "description": "",
+      "confidentiality": 5,
+      "integrity": 1,
+      "availability": 1,
+      "confidentialityJustification": "",
+      "integrityJustification": "",
+      "availabilityJustification": ""
+    }
+  ],
+  "genericThreats": [
+    {
+      "key": "T-1",
+      "catalogThreat": "CAT-T-1",
+      "pointOfAttack": "poa-processing-1",
+      "name": "Credential stuffing",
+      "description": "Attackers replay leaked credentials.",
+      "attacker": "UNAUTHORISED_PARTIES"
+    },
+    {
+      "key": "T-2",
+      "catalogThreat": "CAT-T-2",
+      "pointOfAttack": "iface-rest-1",
+      "name": "SQL injection",
+      "description": "Crafted input alters queries.",
+      "attacker": "APPLICATION_USERS"
+    },
+    {
+      "key": "T-3",
+      "catalogThreat": "CAT-T-1",
+      "pointOfAttack": "poa-network-3",
+      "name": "Credential stuffing",
+      "description": "Attackers replay leaked credentials.",
+      "attacker": "UNAUTHORISED_PARTIES"
+    }
+  ],
+  "threats": [
+    {
+      "key": "T-1.1",
+      "genericThreat": "T-1",
+      "name": "Credential stuffing",
+      "description": "",
+      "probability": 3,
+      "confidentiality": true,
+      "integrity": false,
+      "availability": false,
+      "status": "new"
+    },
+    {
+      "key": "T-1.2",
+      "genericThreat": "T-1",
+      "name": "Credential stuffing",
+      "description": "",
+      "probability": 2,
+      "confidentiality": true,
+      "integrity": false,
+      "availability": false,
+      "status": "in progress"
+    },
+    {
+      "key": "T-2.1",
+      "genericThreat": "T-2",
+      "name": "SQL injection",
+      "description": "",
+      "probability": 4,
+      "confidentiality": true,
+      "integrity": true,
+      "availability": false,
+      "status": "out of scope"
+    },
+    {
+      "key": "T-3.1",
+      "genericThreat": "T-3",
+      "name": "Sniffed credentials",
+      "description": "",
+      "probability": 2,
+      "confidentiality": true,
+      "integrity": false,
+      "availability": false,
+      "status": "new"
+    }
+  ],
+  "measures": [
+    {
+      "key": "M-1",
+      "catalogMeasure": "CAT-M-1",
+      "name": "Multi-factor authentication",
+      "description": "Require a second factor.",
+      "scheduledAt": "2026-12-31"
+    },
+    {
+      "key": "M-2",
+      "catalogMeasure": null,
+      "name": "Parameterised queries",
+      "description": "",
+      "scheduledAt": "2027-01-15"
+    }
+  ],
+  "measureImpacts": [
+    {
+      "threat": "T-1.1",
+      "measure": "M-1",
+      "description": "",
+      "setsOutOfScope": false,
+      "impactsProbability": true,
+      "impactsDamage": false,
+      "probability": 1,
+      "damage": null
+    },
+    {
+      "threat": "T-2.1",
+      "measure": "M-2",
+      "description": "",
+      "setsOutOfScope": true,
+      "impactsProbability": false,
+      "impactsDamage": false,
+      "probability": null,
+      "damage": null
+    }
+  ]
+}

@@ -46,7 +46,7 @@ jobs:
       - name: Setup Repository
         uses: ./.github/actions/repository-setup
       - name: Build backend
-        run: pnpm build --filter="..../apps/backend"
+        run: pnpm build --filter="{./apps/backend}..."
       - name: Upload backend build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -67,7 +67,7 @@ jobs:
       - name: Setup Repository
         uses: ./.github/actions/repository-setup
       - name: Build Frontend
-        run: pnpm build --filter="..../apps/frontend" && pnpm type-check --filter="..../apps/frontend"
+        run: pnpm build --filter="{./apps/frontend}..." && pnpm type-check --filter="{./apps/frontend}..."
       - name: Upload frontend build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -116,7 +116,7 @@ jobs:
       - name: Setup Repository
         uses: ./.github/actions/repository-setup
       - name: Test backend
-        run: pnpm -r --filter="..../apps/backend" test:ci
+        run: pnpm -r --filter="{./apps/backend}..." test:ci
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -125,6 +125,8 @@ jobs:
           path: |
             apps/backend/junit.xml
             apps/backend/coverage/
+            packages/project-format/junit.xml
+            packages/project-format/coverage/
 
   test-frontend:
     name: Test Frontend (Component Tests)
@@ -142,7 +144,7 @@ jobs:
       - name: Setup Repository
         uses: ./.github/actions/repository-setup
       - name: Run component tests
-        run: pnpm --filter="..../apps/frontend" test:unit:ci
+        run: pnpm --filter="./apps/frontend" test:unit:ci
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
