@@ -180,13 +180,8 @@ function upgradeThreats(
     [...groups.values()].forEach((group, groupIndex) => {
         const genericThreatNumber = groupIndex + 1;
         const genericThreatKey = toKey("T", genericThreatNumber);
-        const catalogThreat = catalogThreatById.get(group.catalogThreatId);
-        if (catalogThreat === undefined) {
-            throw new LegacyUpgradeError(
-                `catalog threat ${group.catalogThreatId} is not part of the export`,
-                `/threats/${group.threats[0]!.index}/catalogThreatId`
-            );
-        }
+        // withRebuiltCatalogThreats added every catalog threat the export lacks.
+        const catalogThreat = catalogThreatById.get(group.catalogThreatId)!;
         genericThreats.push({
             key: genericThreatKey,
             catalogThreat: `CAT-T-${group.catalogThreatId}`,
@@ -266,6 +261,37 @@ function upgradeMeasureImpacts(
         );
 }
 
+/**
+ * A project's threats can use catalog threats of another catalog, and a 1.x export carries only the project's own
+ * catalog. Each missing catalog threat is rebuilt from the threat with the lowest old id that uses it, so the
+ * catalog fields its threats may have changed since are a best guess. Sorted by old id with the exported ones.
+ */
+function withRebuiltCatalogThreats(catalogThreats: LegacyEntry[], flatThreats: LegacyEntry[]): LegacyEntry[] {
+    const exportedIds = new Set(catalogThreats.map(({ oldId }) => oldId));
+    const rebuilt = new Map<number, LegacyEntry>();
+    for (const { index, record } of flatThreats) {
+        const catalogThreatId = record["catalogThreatId"];
+        if (typeof catalogThreatId !== "number" || exportedIds.has(catalogThreatId) || rebuilt.has(catalogThreatId)) {
+            continue;
+        }
+        rebuilt.set(catalogThreatId, {
+            oldId: catalogThreatId,
+            index,
+            record: {
+                name: record["name"],
+                description: record["description"],
+                pointOfAttack: record["pointOfAttack"],
+                attacker: record["attacker"],
+                probability: record["probability"],
+                confidentiality: record["confidentiality"],
+                integrity: record["integrity"],
+                availability: record["availability"],
+            },
+        });
+    }
+    return [...catalogThreats, ...rebuilt.values()].sort((first, second) => first.oldId - second.oldId);
+}
+
 function keyByOldId(entries: LegacyEntry[], prefix: "A" | "M"): Map<number, string> {
     return new Map(entries.map(({ oldId }, index) => [oldId, toKey(prefix, index + 1)]));
 }
@@ -276,7 +302,6 @@ function keyByOldId(entries: LegacyEntry[], prefix: "A" | "M"): Map<number, stri
  */
 export function upgradeLegacyV3(legacy: unknown, options: LegacyUpgradeOptions = {}): ProjectFileV1 {
     const input = requireRecord(legacy, "export");
-    const catalogThreats = sortedByOldId(requireRecords(input["catalogThreats"], "catalogThreats"), "catalogThreats");
     const catalogMeasures = sortedByOldId(
         optionalRecords(input["catalogMeasures"], "catalogMeasures"),
         "catalogMeasures"
@@ -285,6 +310,10 @@ export function upgradeLegacyV3(legacy: unknown, options: LegacyUpgradeOptions =
     const assets = sortedByOldId(requireRecords(input["assets"], "assets"), "assets");
     const measures = sortedByOldId(requireRecords(input["measures"], "measures"), "measures");
     const flatThreats = sortedByOldId(requireRecords(input["threats"], "threats"), "threats");
+    const catalogThreats = withRebuiltCatalogThreats(
+        sortedByOldId(requireRecords(input["catalogThreats"], "catalogThreats"), "catalogThreats"),
+        flatThreats
+    );
     const measureImpacts = requireRecords(input["measureImpacts"], "measureImpacts");
     const project = requireRecord(input["project"], "project");
     // Some Legacy Exports carry `catalog: null`; the user then chooses the catalog the project used.

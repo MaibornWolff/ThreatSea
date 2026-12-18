@@ -400,6 +400,67 @@ describe("upgradeLegacyV3", () => {
         });
     });
 
+    // A project's threats can use catalog threats of another catalog; 1.6.4 exports only the project's own catalog.
+    describe("catalog threat of another catalog", () => {
+        const foreignThreats = (legacy: any) =>
+            legacy.threats.push(
+                legacyFlatThreat({
+                    id: 107,
+                    catalogThreatId: 76,
+                    name: "Renamed later",
+                    description: "Edited later",
+                    probability: 5,
+                    integrity: true,
+                }),
+                legacyFlatThreat({
+                    id: 105,
+                    catalogThreatId: 76,
+                    name: "Physical access",
+                    description: "Someone opens the rack",
+                    pointOfAttack: "PROCESSING_INFRASTRUCTURE",
+                    attacker: "ADMINISTRATORS",
+                    probability: 2,
+                    confidentiality: false,
+                    availability: true,
+                })
+            );
+
+        it("is rebuilt in the catalog from the threat with the lowest old id", () => {
+            const file = upgraded(foreignThreats);
+            expect(file.catalog.threats.find((catalogThreat) => catalogThreat.key === "CAT-T-76")).toEqual({
+                key: "CAT-T-76",
+                name: "Physical access",
+                description: "Someone opens the rack",
+                pointOfAttack: "PROCESSING_INFRASTRUCTURE",
+                attacker: "ADMINISTRATORS",
+                probability: 2,
+                confidentiality: false,
+                integrity: false,
+                availability: true,
+            });
+            expect(file.catalog.threats.map((catalogThreat) => catalogThreat.key)).toEqual([
+                "CAT-T-11",
+                "CAT-T-12",
+                "CAT-T-76",
+            ]);
+        });
+
+        it("keeps its threats under one generic threat named like the rebuilt catalog threat", () => {
+            const file = upgraded(foreignThreats);
+            const genericThreat = file.genericThreats.find((candidate) => candidate.catalogThreat === "CAT-T-76")!;
+            expect(genericThreat).toMatchObject({ name: "Physical access", attacker: "ADMINISTRATORS" });
+            expect(
+                file.threats.filter((threat) => threat.genericThreat === genericThreat.key).map((threat) => threat.name)
+            ).toEqual(["Physical access", "Renamed later"]);
+        });
+
+        it("upgrades such an export through the whole pipeline", () => {
+            const legacy = legacyV3Export();
+            foreignThreats(legacy);
+            expect(parseProjectFile(legacy)).toMatchObject({ ok: true, upgradedFrom: "legacy-v3" });
+        });
+    });
+
     describe("catalog of null", () => {
         it("takes name and language from the chosen catalog and keeps the file's catalog entries", () => {
             const legacy = legacyV3Export({ catalog: null });
@@ -1283,8 +1344,8 @@ describe("upgradeLegacyV3", () => {
             expect(file.threats[0]?.description).toBe("");
         });
 
-        it("throws a LegacyUpgradeError for a threat whose catalog threat is not exported", () => {
-            expectUpgradeError((legacy) => (legacy.threats[0].catalogThreatId = 999), /999/);
+        it("throws a LegacyUpgradeError for a threat whose catalog threat id is not an integer", () => {
+            expectUpgradeError((legacy) => (legacy.threats[0].catalogThreatId = "11"), /catalogThreatId/);
         });
 
         describe("status", () => {
@@ -1760,7 +1821,7 @@ describe("legacy v3 fixtures", () => {
 describe("upgrade errors", () => {
     it("point at the failing catalogThreatId", () => {
         const legacy = legacyV3Export();
-        (legacy as any).threats[0].catalogThreatId = 9999;
+        (legacy as any).threats[0].catalogThreatId = 11.5;
         const result = parseProjectFile(legacy);
         expect(result.ok === false && result.issues[0]!.pointer).toBe("/threats/0/catalogThreatId");
     });
