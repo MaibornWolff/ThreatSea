@@ -151,15 +151,20 @@ export async function createCustomCatalog(
     return await runInTransaction(transaction, async (nestedTransaction) => {
         const catalog = await createCatalogAndAssignOwner(nestedTransaction, createCatalogData, userId);
 
-        await importCatalogThreats(
-            createCatalogThreatsData.map((catalogThreat) => ({ ...catalogThreat, catalogId: catalog.id })),
-            nestedTransaction
-        );
+        // An insert needs at least one row, and an imported catalog may be empty.
+        if (createCatalogThreatsData.length > 0) {
+            await importCatalogThreats(
+                createCatalogThreatsData.map((catalogThreat) => ({ ...catalogThreat, catalogId: catalog.id })),
+                nestedTransaction
+            );
+        }
 
-        await importCatalogMeasures(
-            createCatalogMeasuresData.map((catalogThreat) => ({ ...catalogThreat, catalogId: catalog.id })),
-            nestedTransaction
-        );
+        if (createCatalogMeasuresData.length > 0) {
+            await importCatalogMeasures(
+                createCatalogMeasuresData.map((catalogMeasure) => ({ ...catalogMeasure, catalogId: catalog.id })),
+                nestedTransaction
+            );
+        }
 
         return catalog;
     });

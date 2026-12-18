@@ -190,6 +190,29 @@ describe("get or create component-types", () => {
         expect(res.statusCode).toEqual(400);
     });
 
+    it.each([
+        {
+            case: "the same point-of-attack type twice",
+            pointsOfAttack: [POINTS_OF_ATTACK.USER_INTERFACE, POINTS_OF_ATTACK.USER_INTERFACE],
+            message: "Field pointsOfAttack must not contain duplicates",
+        },
+        {
+            case: "communication interfaces",
+            pointsOfAttack: [POINTS_OF_ATTACK.USER_INTERFACE, POINTS_OF_ATTACK.COMMUNICATION_INTERFACES],
+            message:
+                "Field pointsOfAttack must be one of these values: COMMUNICATION_INFRASTRUCTURE, DATA_STORAGE_INFRASTRUCTURE, PROCESSING_INFRASTRUCTURE, USER_BEHAVIOUR, USER_INTERFACE",
+        },
+    ])("should reject a component-type listing $case", async ({ pointsOfAttack, message }) => {
+        const response = await request(app)
+            .post("/api/projects/" + projectId + "/componentTypes")
+            .send({ ...COMPONENT_TYPE_WITH_STANDARD_ICON, pointsOfAttack })
+            .set("Authorization", "Bearer fakeToken")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+        expect(response.statusCode).toEqual(400);
+        expect(JSON.stringify(response.body)).toContain(message);
+    });
+
     it("should not create a component-types (name not unique)", async () => {
         const res = await request(app)
             .post("/api/projects/" + projectId + "/componentTypes")
@@ -228,6 +251,30 @@ describe("updates or deletes component-Type", () => {
         expect(res.body.name).toBe(VALID_COMPONENT_TYPE_2.name);
         expect(res.body.pointsOfAttack).toStrictEqual(VALID_COMPONENT_TYPE_2.pointsOfAttack);
         expect(res.body.symbol).toBe(VALID_COMPONENT_TYPE_2.symbol);
+    });
+
+    it.each([
+        {
+            case: "the same point-of-attack type twice",
+            pointsOfAttack: [POINTS_OF_ATTACK.USER_INTERFACE, POINTS_OF_ATTACK.USER_INTERFACE],
+            message: "Field pointsOfAttack must not contain duplicates",
+        },
+        {
+            case: "communication interfaces",
+            pointsOfAttack: [POINTS_OF_ATTACK.COMMUNICATION_INTERFACES],
+            message:
+                "Field pointsOfAttack must be one of these values: COMMUNICATION_INFRASTRUCTURE, DATA_STORAGE_INFRASTRUCTURE, PROCESSING_INFRASTRUCTURE, USER_BEHAVIOUR, USER_INTERFACE",
+        },
+    ])("should reject an update listing $case", async ({ pointsOfAttack, message }) => {
+        const response = await request(app)
+            .put("/api/projects/" + projectId + "/componentTypes/" + componentTypeId)
+            .send({ ...VALID_COMPONENT_TYPE_2, pointsOfAttack })
+            .set("Authorization", "Bearer fakeToken")
+            .set("X-CSRF-TOKEN", csrfToken)
+            .set("Cookie", cookies);
+
+        expect(response.statusCode).toEqual(400);
+        expect(response.body.validationErrors).toEqual([message]);
     });
 
     it("should delete the component-type", async () => {

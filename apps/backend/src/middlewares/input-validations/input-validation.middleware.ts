@@ -94,3 +94,24 @@ export function ValidateParamHandler<P extends CatalogIdParam | ProjectIdParam |
         next();
     };
 }
+
+/**
+ * Validates the query string against `type` and replaces `request.query` with the transformed instance, dropping
+ * parameters without a class-validator decorator.
+ */
+export function ValidateQueryHandler<Q extends object>(type: new () => Q) {
+    return async (request: Request<void, unknown, unknown, Q>, _response: Response, next: NextFunction) => {
+        const transformedQuery = plainToInstance(type, request.query, { enableImplicitConversion: true });
+
+        const errors = await validate(transformedQuery, { whitelist: true });
+
+        if (errors.length > 0) {
+            next(new InputValidationError(errors));
+            return;
+        }
+
+        // Express 5 defines `query` as a getter, so it cannot be assigned.
+        Object.defineProperty(request, "query", { value: transformedQuery, enumerable: true, writable: true });
+        next();
+    };
+}

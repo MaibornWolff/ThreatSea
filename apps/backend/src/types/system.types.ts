@@ -138,6 +138,11 @@ export interface Connection {
     recalculate: boolean;
     projectId: number;
     pinned?: boolean;
+    /**
+     * Legacy: the communication interface of the from endpoint, stored before each endpoint carried its own.
+     */
+    communicationInterfaceId?: string | null;
+    communicationInterface?: string | null;
 }
 
 interface ConnectionAnchor {
@@ -153,6 +158,7 @@ interface ConnectionAnchor {
      * type of the component this anchor is set on
      */
     type: ComponentType | number;
+    communicationInterfaceId?: string | null;
 }
 
 export enum AnchorOrientation {
@@ -160,6 +166,7 @@ export enum AnchorOrientation {
     top = "top",
     right = "right",
     bottom = "bottom",
+    center = "center",
 }
 
 export enum ComponentType {
@@ -191,6 +198,7 @@ export interface PointOfAttack {
     connectionId: string | null;
     projectId: number;
     connectionPointId: string | null;
+    componentName?: string | null;
     assets: number[];
 }
 
@@ -207,8 +215,19 @@ export interface Component {
     height: number;
     selected: boolean;
     projectId: number;
-    symbol: string;
+    symbol: string | null;
     number?: number;
+    communicationInterfaces?: CommunicationInterface[];
+}
+
+export interface CommunicationInterface {
+    id: string;
+    name: string | null;
+    icon?: string | null;
+    type: string;
+    projectId: number;
+    componentId: string;
+    componentName?: string | null;
 }
 
 export interface ConnectionPoint {
@@ -216,4 +235,6 @@ export interface ConnectionPoint {
     name: string;
     connectionId: string;
     projectId: number;
+    componentId?: string | null;
+    componentName?: string | null;
 }
