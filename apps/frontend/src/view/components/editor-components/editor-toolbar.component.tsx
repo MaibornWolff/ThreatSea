@@ -170,6 +170,7 @@ export const EditorToolbar = ({
                                 onClick={() => {
                                     setComponentsOpen((open) => !open);
                                     onSetComponentTypeToPlace(null);
+                                    onSetAnnotationTool(null);
                                 }}
                                 aria-label={t("canvas.components")}
                                 aria-pressed={isPlacingComponent}

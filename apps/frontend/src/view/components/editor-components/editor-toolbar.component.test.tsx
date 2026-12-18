@@ -249,6 +249,19 @@ describe("EditorToolbar", () => {
             );
         });
 
+        it.each(["freehand", "text", "rect"] as const)(
+            "ends the active %s tool as soon as the components button is clicked",
+            async (tool) => {
+                const user = userEvent.setup();
+                const onSetAnnotationTool = vi.fn();
+                setup({ annotationTool: tool, onSetAnnotationTool });
+
+                await user.click(screen.getByRole("button", { name: "Components" }));
+
+                expect(onSetAnnotationTool).toHaveBeenCalledWith(null);
+            }
+        );
+
         it("cancels a pending placement when the components button is clicked", async () => {
             const user = userEvent.setup();
             const onSetComponentTypeToPlace = vi.fn();

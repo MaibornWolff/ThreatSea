@@ -143,7 +143,7 @@ A component can be created by clicking with the secondary mouse button into any 
 
 ![Editor Page Create Component Menu](../../assets/image-2025-4-10_8-57-42.png "Editor Page Create Component Menu")
 
-Alternatively, the "Components" button in the toolbar on the left edge of the editor opens the same list of component types, including the custom component types and the options to create, edit and delete them. After choosing a component type there, the mouse pointer turns into a crosshair and the component is placed where the next click with the primary mouse button lands. Pressing `Escape`, clicking the "Components" button again or opening the right-click menu cancels the placement.
+Alternatively, the "Components" button in the toolbar on the left edge of the editor opens the same list of component types, including the custom component types and the options to create and delete them. After choosing a component type there, the mouse pointer turns into a crosshair and the component is placed where the next click with the primary mouse button lands. Pressing `Escape`, clicking the "Components" button again or opening the right-click menu cancels the placement. Clicking the "Components" button again also reopens the list of component types, so a different type can be chosen right away.
 
 After selecting a component type, a pre-filled component of that type appears at the location of the initial mouse-click (or of the click after choosing it from the toolbar). The color coding of the component border indicates the attack points the component comprises:
 
