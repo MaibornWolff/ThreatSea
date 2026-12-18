@@ -98,6 +98,8 @@ The icons of custom component types and component symbols are part of the file. 
 
 Projects made before ThreatSea 1.0 can have points of attack on connections. Import and export keep them with their threats, and the editor shows a warning for such a project: they are no longer supported and will be removed in a future version.
 
+In an export from ThreatSea 1.x, some threats can come from another catalog than the project's, which the export does not contain. ThreatSea then adds those catalog threats to the imported catalog, taking their description, probability and protection goals from the first of their threats, so check them after the import. The project then gets a new catalog named `<catalog> (<project>)`.
+
 If the import fails, ThreatSea shows one of these messages:
 
 - "This file is not a valid ThreatSea project file." Check that you picked an unmodified ThreatSea export. Below the message, a "Details" section lists the first problems found (up to 20), each with the position in the file and what is wrong there. For an export from ThreatSea 1.x, problems found while converting it to the current format point into the uploaded file; problems found after the conversion point into the converted file, and the details say so. Up to 50 problems are also written to the server log.
