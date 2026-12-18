@@ -1,21 +1,16 @@
 import { Alert as MaterialAlert, Box, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material/Alert";
 import { useEffect, useRef, type JSX } from "react";
-import { useLocation, useNavigate } from "react-router";
 
 import { useAlert } from "#application/hooks/use-alert.hook.ts";
 import { useAppDispatch, useAppSelector } from "#application/hooks/use-app-redux.hook.ts";
-import { UserActions } from "#application/actions/user.actions.ts";
 import { ErrorActions } from "#application/actions/error.actions.ts";
-import { ERR_TYPE_API, ERR_TYPE_PROJECT_CATALOG_EXISTANCE } from "#application/reducers/error.reducer.ts";
 
 export const Alert = (): JSX.Element | null => {
     const { text, type, visible, close, showErrorMessage } = useAlert();
 
     const error = useAppSelector((state) => state.error);
     const dispatch = useAppDispatch();
-    const location = useLocation();
-    const navigate = useNavigate();
 
     const showErrorMessageRef = useRef(showErrorMessage);
     showErrorMessageRef.current = showErrorMessage;
@@ -23,19 +18,10 @@ export const Alert = (): JSX.Element | null => {
     useEffect(() => {
         if (error.type) {
             console.log(error.type + " " + error.message);
-            if (error.type === ERR_TYPE_API) {
-                dispatch(UserActions.setUserLoggedOut());
-                if (location.pathname !== "/login") {
-                    navigate("/login", { replace: true });
-                }
-            } else if (error.type === ERR_TYPE_PROJECT_CATALOG_EXISTANCE) {
-                navigate("/projects", { replace: true });
-            }
-
             showErrorMessageRef.current({ message: error.message });
             dispatch(ErrorActions.clearError());
         }
-    }, [dispatch, error, location, navigate]);
+    }, [dispatch, error]);
 
     if (!visible) {
         return null;
