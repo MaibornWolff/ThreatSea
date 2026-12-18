@@ -261,7 +261,7 @@
           "symbol": {
             "type": "string",
             "pattern": "^[dD][aA][tT][aA]:[iI][mM][aA][gG][eE]\\/([pP][nN][gG]|[jJ][pP][eE][gG]|[wW][eE][bB][pP]|[sS][vV][gG]\\+[xX][mM][lL]);[bB][aA][sS][eE]64,[A-Za-z0-9+/=]+$",
-            "maxLength": 150000
+            "maxLength": 200000
           },
           "standardIcon": {
             "anyOf": [
@@ -354,7 +354,7 @@
           "symbol": {
             "type": "string",
             "pattern": "^[dD][aA][tT][aA]:[iI][mM][aA][gG][eE]\\/([pP][nN][gG]|[jJ][pP][eE][gG]|[wW][eE][bB][pP]|[sS][vV][gG]\\+[xX][mM][lL]);[bB][aA][sS][eE]64,[A-Za-z0-9+/=]+$",
-            "maxLength": 150000
+            "maxLength": 200000
           }
         },
         "additionalProperties": false

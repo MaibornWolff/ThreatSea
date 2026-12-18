@@ -54,6 +54,7 @@ We replace the database dump with a Project File shaped by the domain model: no 
 
 ### Size of the stored system
 
+- An icon (a component type's or a component's symbol) may have up to 200,000 characters. The frontend caps uploads at 100 kB, about 137,000 characters, but icons stored before 1.3 are larger; the longest in Prod has 186,038. The API validates the same limit, so an imported project can still be saved in the editor.
 - Every import (Format Version 1 and Legacy Exports) rebuilds the stored system and checks it against the editor's save limit (`SYSTEM_SAVE_LIMIT_BYTES`, 10 MB, the limit of `PUT /system`). A larger one is rejected with `invalidFile` and the issue `the system is too large to be stored: the limit is 10 MB` at `/components`. Storing standard icons by reference would shrink it, but needs a database migration and is left for later.
 - The bound counts the stored system only, not the preview image the editor sends with each save. A project close to the limit, imported or made in the editor, can therefore fail its first save with an image.
 

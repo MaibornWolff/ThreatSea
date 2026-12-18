@@ -21,8 +21,8 @@ export const DATE_PATTERN = `^(?!0000-)${DATE_SHAPE}$`;
 /** The shape of a UTC date-time with optional fractional seconds. The "date-time" format also rules out impossible days. */
 export const UTC_DATE_TIME_PATTERN = `^${DATE_SHAPE}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z$`;
 export const MAX_DESCRIPTION_LENGTH = 65535;
-// Allows ~100 kB binary after base64 inflation (~33%) plus the `data:image/...;base64,` prefix.
-export const MAX_SYMBOL_LENGTH = 150_000;
+// Uploads are capped at 100 kB, but icons stored before 1.3 are larger; the longest in Prod has 186,038 characters.
+export const MAX_SYMBOL_LENGTH = 200_000;
 // Uploaded icon (component type): a base64 PNG, JPEG, WebP or SVG data URL only.
 export const IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
 
