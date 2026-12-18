@@ -1,5 +1,6 @@
 import { act, screen } from "@testing-library/react";
-import { Route, Routes } from "react-router";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes, useNavigate } from "react-router";
 import { MemberAPI } from "#api/members.api.ts";
 import type { CatalogWithRole } from "#api/types/catalogs.types.ts";
 import type { ExtendedProject } from "#api/types/project.types.ts";
@@ -48,17 +49,24 @@ const catalogsState = (
     current,
 });
 
-const renderPage = (initialEntry: string, preloadedState: Partial<RootState>) =>
+const BackButton = () => {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate(-1)}>Back</button>;
+};
+
+const renderPage = (initialEntry: string | string[], preloadedState: Partial<RootState>) =>
     renderWithProviders(
         <div style={{ height: 600, width: 800 }}>
+            <BackButton />
             <Routes>
+                <Route path="/start" element={<div>Start page</div>} />
                 <Route path="/projects/:projectId/members/*" element={<MemberPage />} />
                 <Route path="/catalogs/:catalogId/members/*" element={<MemberPage />} />
                 <Route path="/projects" element={<div>Project list</div>} />
                 <Route path="/catalogs" element={<div>Catalog list</div>} />
             </Routes>
         </div>,
-        { initialEntries: [initialEntry], preloadedState }
+        { initialEntries: Array.isArray(initialEntry) ? initialEntry : [initialEntry], preloadedState }
     );
 
 beforeEach(() => {
@@ -110,6 +118,50 @@ describe("MemberPage — project role check", () => {
         expect(await screen.findByText("Project list")).toBeInTheDocument();
         expect(store.getState().alert.text).toBe(VIEWER_DENIED_MESSAGE);
     });
+
+    it("lets a sent-back viewer go back past the members page", async () => {
+        const user = userEvent.setup();
+        const viewerProject = createProject({ id: 1, role: USER_ROLES.VIEWER });
+        renderPage(["/start", "/projects/1/members"], {
+            projects: projectsState([viewerProject], viewerProject),
+        });
+        expect(await screen.findByText("Project list")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Back" }));
+
+        expect(await screen.findByText("Start page")).toBeInTheDocument();
+    });
+});
+
+describe("MemberPage — members request", () => {
+    it("loads the members only once the project role allows it", () => {
+        const ownedProject = createProject({ id: 1, role: USER_ROLES.OWNER });
+        const { store } = renderPage("/projects/1/members", { projects: projectsState([ownedProject]) });
+
+        expect(MemberAPI.getAddedMembers).not.toHaveBeenCalled();
+
+        act(() => {
+            store.dispatch(ProjectsActions.getProjectFromRedux(ownedProject.id));
+        });
+
+        expect(MemberAPI.getAddedMembers).toHaveBeenCalledExactlyOnceWith(1, "projects");
+    });
+
+    it("sends no members request for a project viewer", async () => {
+        const viewerProject = createProject({ id: 1, role: USER_ROLES.VIEWER });
+        renderPage("/projects/1/members", { projects: projectsState([viewerProject], viewerProject) });
+
+        expect(await screen.findByText("Project list")).toBeInTheDocument();
+        expect(MemberAPI.getAddedMembers).not.toHaveBeenCalled();
+    });
+
+    it("sends no members request for a catalog viewer", async () => {
+        const viewerCatalog = createCatalog({ id: 5, role: USER_ROLES.VIEWER });
+        renderPage("/catalogs/5/members", { catalogs: catalogsState([viewerCatalog], viewerCatalog) });
+
+        expect(await screen.findByText("Catalog list")).toBeInTheDocument();
+        expect(MemberAPI.getAddedMembers).not.toHaveBeenCalled();
+    });
 });
 
 describe("MemberPage — failed load", () => {
@@ -137,18 +189,6 @@ describe("MemberPage — failed load", () => {
         });
 
         expect(await screen.findByText("Catalog list")).toBeInTheDocument();
-    });
-
-    it("leaves an authentication error to the login redirect", () => {
-        const { store } = renderPage("/projects/1/members", { projects: projectsState([]) });
-
-        act(() => {
-            store.dispatch(
-                ProjectsActions.getProjectFromBackend.rejected(failedLoadError("AuthenticationError"), "request-id", 1)
-            );
-        });
-
-        expect(screen.queryByText("Project list")).not.toBeInTheDocument();
     });
 
     it("ignores a failed load of a different project", () => {

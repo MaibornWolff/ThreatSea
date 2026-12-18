@@ -22,7 +22,6 @@ import { HeaderUtilityControls } from "#view/components/header-utility-controls.
 import MemberDialogPage from "./member-dialog.page";
 import { NavigationActions } from "#application/actions/navigation.actions.ts";
 import { AlertActions } from "#application/actions/alert.actions.ts";
-import { ERR_TYPE_API } from "#application/reducers/error.reducer.ts";
 import { useAppDispatch, useAppSelector } from "#application/hooks/use-app-redux.hook.ts";
 import type { NavigationState } from "#application/reducers/navigation.reducer.ts";
 import type { ConfirmAcceptColor } from "#application/reducers/confirm.reducer.ts";
@@ -62,7 +61,6 @@ const MemberPageBody = () => {
     const currentCatalog = useAppSelector((state) => state.catalogs.current);
     const loadFailedProjectId = useAppSelector((state) => state.projects.loadFailedProjectId);
     const loadFailedCatalogId = useAppSelector((state) => state.catalogs.loadFailedCatalogId);
-    const errorType = useAppSelector((state) => state.error.type);
 
     const isProject = projectId !== undefined;
     const targetId = isProject ? projectId : catalogId;
@@ -72,11 +70,8 @@ const MemberPageBody = () => {
     const isRoleLoaded = (isProject ? currentProject?.id : currentCatalog?.id) === projectCatalogId;
     const userProjectRole = isProject && isRoleLoaded ? currentProject?.role : undefined;
     const userCatalogRole = !isProject && isRoleLoaded ? currentCatalog?.role : undefined;
-    // The Alert component already shows the error and sends authentication errors to the login page.
-    const isLoadFailed =
-        !isRoleLoaded &&
-        (isProject ? loadFailedProjectId : loadFailedCatalogId) === projectCatalogId &&
-        errorType !== ERR_TYPE_API;
+    // The Alert component already shows the error.
+    const isLoadFailed = !isRoleLoaded && (isProject ? loadFailedProjectId : loadFailedCatalogId) === projectCatalogId;
     const headerConfig: NavigationState = useMemo(() => {
         return isProject
             ? {
@@ -94,6 +89,8 @@ const MemberPageBody = () => {
     }, [isProject]);
     const userRole = isProject ? userProjectRole : userCatalogRole;
     const isAccessDenied = isRoleLoaded && !checkUserRole(userRole, USER_ROLES.EDITOR);
+    // The backend answers the members request only for editors and owners.
+    const isAccessConfirmed = isRoleLoaded && !isAccessDenied;
 
     useEffect(() => {
         if (isAccessDenied) {
@@ -102,7 +99,7 @@ const MemberPageBody = () => {
                     text: "Users with Viewer role may not access the members page.",
                 })
             );
-            navigate(`/${memberPath}`);
+            navigate(`/${memberPath}`, { replace: true });
         } else if (isLoadFailed) {
             navigate(`/${memberPath}`, { replace: true });
         }
@@ -111,7 +108,8 @@ const MemberPageBody = () => {
     const { isPending, members, allMembers, onConfirmDeleteMember } = useMembersList(
         projectCatalogId,
         memberPath,
-        memberRole
+        memberRole,
+        isAccessConfirmed
     );
 
     useLayoutEffect(() => {
