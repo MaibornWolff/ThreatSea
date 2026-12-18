@@ -75,8 +75,11 @@ function checkedComponentTypePointsOfAttack(pointsOfAttack: unknown[], context: 
             type !== COMMUNICATION_INTERFACES &&
             !(CUSTOM_COMPONENT_TYPE_POINTS_OF_ATTACK as readonly unknown[]).includes(type)
         ) {
+            // Converting a list or an object to text can throw, so only text is quoted.
             throw new LegacyUpgradeError(
-                `${context} has an unknown point of attack type ${quoteValue(String(type))}`,
+                typeof type === "string"
+                    ? `${context} has an unknown point of attack type ${quoteValue(type)}`
+                    : `${context} has a point of attack type that is not text`,
                 pointerOfContext(`${context}.pointsOfAttack[${index}]`)
             );
         }

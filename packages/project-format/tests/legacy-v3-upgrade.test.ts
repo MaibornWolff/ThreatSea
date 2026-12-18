@@ -1495,6 +1495,12 @@ describe("a Legacy Export with wrong-typed or null fields", () => {
             "/componentTypes/0/pointsOfAttack/0",
             'componentTypes[0] has an unknown point of attack type "BOGUS"',
         ],
+        [
+            "component type point of attack that cannot be converted to text",
+            (legacy) => (legacy.componentTypes[0].pointsOfAttack = [{ toString: 1 }]),
+            "/componentTypes/0/pointsOfAttack/0",
+            "componentTypes[0] has a point of attack type that is not text",
+        ],
     ])("rejects a %s with a pointer into the uploaded file", (_case, breakField, pointer, message) => {
         expectUpgradeIssue(breakField, pointer, message);
     });
